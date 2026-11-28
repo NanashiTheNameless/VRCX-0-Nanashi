@@ -210,7 +210,8 @@ Mode** lets you select several friends and unfriend them at once.
 ### Moderation
 
 Your history of player moderation: blocks, mutes, interaction on and off, and chat mutes, with
-type filters and search.
+type filters and search. Long type labels are shortened to fit their column; hover over a
+label to read it in full.
 
 ### Reminders
 

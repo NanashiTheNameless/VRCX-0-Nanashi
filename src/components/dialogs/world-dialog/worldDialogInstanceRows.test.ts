@@ -4,54 +4,106 @@ import { offlinePresence, onlinePresence } from '@/test/presenceFixtures';
 
 import {
     buildWorldDialogDisplayInstanceRows,
+    friendOnlyWorldInstanceRows,
     worldDialogInstanceViewer
 } from './worldDialogInstanceRows';
 
 const anonymousViewer = { ageVerified: false, languages: [] };
 
 describe('worldDialogInstanceRows', () => {
-    it('adds a friend instance that is absent from the searched world profile', () => {
+    it('lists each unlisted friend instance of the world once so its details can be fetched', () => {
+        const rows = friendOnlyWorldInstanceRows({
+            friendsById: {
+                usr_a: {
+                    id: 'usr_a',
+                    $presence: onlinePresence(
+                        'wrld_test:12345~group(grp_owner)~groupAccessType(public)'
+                    )
+                },
+                usr_b: {
+                    id: 'usr_b',
+                    $presence: onlinePresence(
+                        'wrld_test:12345~group(grp_owner)~groupAccessType(public)'
+                    )
+                },
+                usr_listed: {
+                    id: 'usr_listed',
+                    $presence: onlinePresence('wrld_test:public')
+                },
+                usr_elsewhere: {
+                    id: 'usr_elsewhere',
+                    $presence: onlinePresence('wrld_other:12345')
+                },
+                usr_offline: {
+                    id: 'usr_offline',
+                    $presence: offlinePresence
+                }
+            },
+            instanceRows: [{ id: 'public', location: 'wrld_test:public' }],
+            world: { id: 'wrld_test' }
+        });
+
+        expect(rows).toEqual([
+            expect.objectContaining({
+                id: '12345~group(grp_owner)~groupAccessType(public)',
+                location:
+                    'wrld_test:12345~group(grp_owner)~groupAccessType(public)',
+                users: [],
+                creatorGroupId: 'grp_owner',
+                creatorUserId: ''
+            })
+        ]);
+    });
+
+    it('shows the friends inside a friend instance that is absent from the searched world profile', () => {
+        const friendsById = {
+            usr_friend: {
+                id: 'usr_friend',
+                displayName: 'Friend',
+                $presence: onlinePresence(
+                    'wrld_test:friends-room~friends(usr_owner)~region(jp)'
+                )
+            },
+            usr_roommate: {
+                id: 'usr_roommate',
+                displayName: 'Roommate',
+                $presence: onlinePresence(
+                    'wrld_test:friends-room~friends(usr_owner)~region(jp)'
+                )
+            },
+            usr_other_world: {
+                id: 'usr_other_world',
+                displayName: 'Elsewhere',
+                $presence: onlinePresence(
+                    'wrld_other:friends-room~friends(usr_owner)'
+                )
+            }
+        };
+        const world = { id: 'wrld_test', capacity: 40 };
+        const listedInstanceRows = [
+            {
+                id: 'public',
+                location: 'wrld_test:public',
+                occupants: 1,
+                users: []
+            }
+        ];
         const result = buildWorldDialogDisplayInstanceRows({
             creatorGroupsById: {},
             currentInstanceDetails: {},
-            friendsById: {
-                usr_friend: {
-                    id: 'usr_friend',
-                    displayName: 'Friend',
-                    $presence: onlinePresence(
-                        'wrld_test:friends-room~friends(usr_owner)~region(jp)'
-                    )
-                },
-                usr_roommate: {
-                    id: 'usr_roommate',
-                    displayName: 'Roommate',
-                    $presence: onlinePresence(
-                        'wrld_test:friends-room~friends(usr_owner)~region(jp)'
-                    )
-                },
-                usr_other_world: {
-                    id: 'usr_other_world',
-                    displayName: 'Elsewhere',
-                    $presence: onlinePresence(
-                        'wrld_other:friends-room~friends(usr_owner)'
-                    )
-                }
-            },
+            friendsById,
             instanceRows: [
-                {
-                    id: 'public',
-                    location: 'wrld_test:public',
-                    occupants: 1,
-                    users: []
-                }
+                ...listedInstanceRows,
+                ...friendOnlyWorldInstanceRows({
+                    friendsById,
+                    instanceRows: listedInstanceRows,
+                    world
+                })
             ],
             viewer: anonymousViewer,
             isInstanceLocation: false,
             normalizedWorldId: 'wrld_test',
-            world: {
-                id: 'wrld_test',
-                capacity: 40
-            }
+            world
         });
 
         expect(result.displayInstanceRows).toHaveLength(2);

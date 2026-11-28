@@ -108,6 +108,8 @@ The developer's own user dialog always uses a black, white and red color scheme.
   mostly speak a language on your profile, then the busiest. Languages show by name, with
   short codes in table columns. The pin button next to it pins the world to the side panel
   to keep watching its instances.
+  Instances where your friends are located also appear when absent from the world's public
+  list, with player counts and instance details loaded through the same lookup.
   Instance rows update when their details change; action and information tooltips appear
   when you hover over or focus their controls.
 - **Screenshots** you took in this world.

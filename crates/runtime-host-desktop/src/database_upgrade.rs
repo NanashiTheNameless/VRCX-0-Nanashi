@@ -28,6 +28,10 @@ impl DesktopDatabaseUpgradeRuntime {
         }
     }
 
+    pub fn is_ready(&self) -> bool {
+        self.runtime.is_ready()
+    }
+
     pub async fn preflight(&self) -> Result<DatabaseUpgradePreflight> {
         let runtime = self.runtime.clone();
         let preflight = tokio::task::spawn_blocking(move || runtime.preflight())

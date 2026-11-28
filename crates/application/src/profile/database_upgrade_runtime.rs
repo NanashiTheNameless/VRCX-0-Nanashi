@@ -84,6 +84,17 @@ impl DatabaseUpgradeRuntime {
         }
     }
 
+    pub fn is_ready(&self) -> bool {
+        matches!(
+            &*self.lock_state(),
+            DatabaseUpgradeRuntimeState::Finished(result)
+                if matches!(
+                    result.status,
+                    DatabaseUpgradeRunStatus::Current | DatabaseUpgradeRunStatus::Upgraded
+                )
+        )
+    }
+
     pub fn run(&self) -> DatabaseUpgradeRunResult {
         self.run_with(|store, on_progress| store.run(on_progress))
     }
@@ -420,6 +431,7 @@ mod tests {
             RuntimeDiagnostics::new(),
             background_jobs.clone(),
         );
+        assert!(!runtime.is_ready());
         let leader_runtime = runtime.clone();
         let (started_tx, started_rx) = mpsc::channel();
         let (release_tx, release_rx) = mpsc::channel();
@@ -434,6 +446,7 @@ mod tests {
             })
         });
         started_rx.recv().unwrap();
+        assert!(!runtime.is_ready());
 
         let preflight = runtime.preflight().unwrap();
         assert_eq!(preflight.status, DatabaseUpgradePreflightStatus::Running);
@@ -451,6 +464,7 @@ mod tests {
             waiter.join().unwrap().status,
             DatabaseUpgradeRunStatus::Upgraded
         );
+        assert!(runtime.is_ready());
         let finished = runtime.preflight().unwrap();
         assert_eq!(finished.status, DatabaseUpgradePreflightStatus::Finished);
         assert_eq!(
@@ -465,6 +479,36 @@ mod tests {
         assert_eq!(job.status, RuntimeOperationStatus::Idle);
         assert!(job.last_finished_at.is_some());
         assert!(job.last_detail.contains("Upgraded"));
+    }
+
+    #[test]
+    fn readiness_requires_a_successfully_completed_upgrade_run() {
+        for status in [
+            DatabaseUpgradeRunStatus::Current,
+            DatabaseUpgradeRunStatus::Upgraded,
+            DatabaseUpgradeRunStatus::Blocked,
+            DatabaseUpgradeRunStatus::NewerSchema,
+            DatabaseUpgradeRunStatus::Failed,
+        ] {
+            let dir = TestDir::new();
+            let runtime = DatabaseUpgradeRuntime::new(
+                test_store(&dir),
+                RuntimeDiagnostics::new(),
+                RuntimeBackgroundJobs::new(),
+            );
+            assert!(!runtime.is_ready());
+            runtime.run_with(|_, _| DatabaseUpgradeRunResult {
+                status,
+                ..success_result()
+            });
+            assert_eq!(
+                runtime.is_ready(),
+                matches!(
+                    status,
+                    DatabaseUpgradeRunStatus::Current | DatabaseUpgradeRunStatus::Upgraded
+                )
+            );
+        }
     }
 
     #[test]
@@ -486,7 +530,9 @@ mod tests {
         };
         *runtime.lock_state() = DatabaseUpgradeRuntimeState::Finished(Box::new(failed));
 
+        assert!(!runtime.is_ready());
         let retried = runtime.retry().unwrap();
+        assert!(runtime.is_ready());
 
         assert_eq!(retried.status, DatabaseUpgradeRunStatus::Upgraded);
         assert_eq!(
@@ -515,6 +561,7 @@ mod tests {
             }));
 
         let recovery_dir = runtime.start_fresh_database().unwrap();
+        assert!(!runtime.is_ready());
 
         assert!(recovery_dir.join("VRCX-0.sqlite3").is_file());
         assert_eq!(

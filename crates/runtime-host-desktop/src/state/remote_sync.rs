@@ -27,6 +27,9 @@ use crate::{Error, Result};
 mod setting_groups;
 use setting_groups::{setting_group, SETTING_GROUPS};
 
+#[cfg(test)]
+mod readiness_tests;
+
 pub const BACKEND_KEY: &str = "historySyncBackend";
 pub const BACKEND_REMOTESYNC: &str = "remotesync";
 pub const SYNC_INTERVAL_MINUTES_KEY: &str = "remoteSyncIntervalMinutes";
@@ -561,7 +564,8 @@ impl DesktopRuntimeHostState {
     /// scheduler considers a sync. Unlike the settings snapshot, this avoids
     /// loading recent sync history from the database on every scheduler tick.
     pub fn remote_sync_background_ready(&self) -> Result<bool> {
-        if !self.remote_sync_enabled()
+        if !self.database_upgrade.is_ready()
+            || !self.remote_sync_enabled()
             || !self.remote_sync_secret_exists(TOKEN_KEY)?
             || !self.remote_sync_secret_exists(SYNC_SECRET_KEY)?
         {
@@ -907,6 +911,11 @@ impl DesktopRuntimeHostState {
     /// overlap; a second caller waits for the first.
     pub async fn remote_sync_run(&self) -> Result<SyncReport> {
         let _running = self.remote_sync.running.lock().await;
+        if !self.database_upgrade.is_ready() {
+            return Err(sync_error(
+                "Wait for the database upgrade to finish before syncing.",
+            ));
+        }
         self.remote_sync.cancel.store(false, Ordering::Release);
         if !self.remote_sync_enabled() {
             return Err(Error::from(vrcx_0_application_core::Error::Custom(
@@ -1073,6 +1082,9 @@ impl DesktopRuntimeHostState {
     /// Claims a single best-effort exit flush when there is locally queued
     /// history. Returns true for the first exit request that should defer exit.
     pub fn remote_sync_exit_flush_begin(&self) -> bool {
+        if !self.database_upgrade.is_ready() {
+            return false;
+        }
         let ready = self.remote_sync_status().is_ok_and(|status| {
             status.enabled && status.paired && status.has_key && status.signed_in_to_vrchat
         });
@@ -1130,6 +1142,9 @@ impl DesktopRuntimeHostState {
     }
 
     fn remote_sync_coverage_tick(&self) -> Result<()> {
+        if !self.database_upgrade.is_ready() {
+            return Ok(());
+        }
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|elapsed| elapsed.as_millis() as i64)

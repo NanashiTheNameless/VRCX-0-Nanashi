@@ -693,6 +693,36 @@ async fn install_waits_for_another_download_before_switching() {
 }
 
 #[tokio::test]
+async fn install_resolves_a_same_channel_version_before_any_update_check() {
+    let mut context = app_update_test_context([]);
+    let inner = Arc::get_mut(&mut context.runtime.inner).unwrap();
+    inner.release_catalog = Arc::new(TestAppUpdateReleaseCatalog {
+        releases: vec![release(
+            "v3.0.2",
+            false,
+            vec![asset(
+                "version_manifest.json",
+                "uploaded",
+                "https://example.test/version_manifest.json",
+            )],
+        )],
+    });
+    *context.runtime.inner.status.lock().unwrap() = AppUpdateStatusSnapshot::idle();
+
+    let metadata = context
+        .runtime
+        .install("3.0.2")
+        .await
+        .expect("same-channel install resolves the release from the catalog");
+
+    assert_eq!(metadata.version, "3.0.2");
+    let requests = context.port.download_requests.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].expected_version, "3.0.2");
+    assert!(!requests[0].allow_downgrades);
+}
+
+#[tokio::test]
 async fn install_rejects_a_cross_channel_version_missing_from_the_catalog() {
     let context = app_update_test_context([]);
     assert!(context

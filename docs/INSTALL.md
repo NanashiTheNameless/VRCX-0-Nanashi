@@ -76,6 +76,21 @@ Older exports and profile backups remain importable. The updater blocks all
 releases with a base version below 3.0.1, including older nightly builds.
 Autostart entries are refreshed when the updated app starts.
 
+History Sync waits until the database upgrade completes successfully. It stays paused if
+an upgrade fails or the database belongs to an unsupported newer build.
+
+## Opening a database from a newer build
+
+If a newer build has already upgraded your database, startup stops before changing it.
+Choose **Update to latest version** to install the latest compatible nightly and restart.
+If an in-app update is unavailable or fails, the fork's releases page opens in your browser.
+Preview and Dev Kit builds also use the releases page because in-app updates are disabled.
+
+**Start with new database** is a secondary recovery option and requires confirmation. It
+archives the current database and failed upgrade files in a recovery folder, then restarts
+with an empty database. Settings, local history, and saved accounts from the old database
+will not appear in the new one.
+
 ## Windows startup
 
 If WebView2 reports that its data folder is still in use or a resource is busy,

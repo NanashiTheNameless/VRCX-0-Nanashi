@@ -660,10 +660,13 @@ impl AppUpdateRuntime {
             release.canonical_version == version
                 && release.updater_type == AppUpdateDeliveryKind::Tauri
         };
-        let latest = if channel != self.inner.channel {
-            self.latest_release_for_channel(channel).await?
-        } else {
-            self.snapshot().release
+        let checked = self
+            .snapshot()
+            .release
+            .filter(|release| channel == self.inner.channel && is_installable(release));
+        let latest = match checked {
+            Some(release) => Some(release),
+            None => self.latest_release_for_channel(channel).await?,
         };
         if let Some(release) = latest.filter(|release| is_installable(release)) {
             return Ok(release);
