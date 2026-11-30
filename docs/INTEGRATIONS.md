@@ -11,12 +11,18 @@ to avoid the two fighting (VRChat Config can do that for you). Options:
 - **Show Now Playing**: show the video playing in the world and its progress. Works in Popcorn
   Palace, PyPyDance, VRDancing and LS Media, and in worlds whose video player supports ProTV's
   now-playing information.
-- **Instance Type & Player Count**.
+- **Instance Type**: show the instance's access type and number.
+- **Show Player Count**: show the current player count and capacity, independently of the
+  instance details. On by default; it applies while Instance Type is on.
 - **Show Current Platform**.
 - **Show Details in Private Instances** (off keeps private instances private).
 - **Join Button**, shown only in public instances.
 - **Show World Images**.
 - **Use World Name as Activity**.
+- **Listening Mode**: optional, off by default. Show "Listening to VRChat" for your current
+  instance. Now Playing media in supported worlds takes priority.
+- **Custom Text**: an optional line in Listening Mode, such as an event description, up to
+  128 characters. Private-instance hiding removes this text along with the instance details.
 
 The app sends your status again every minute even when nothing changed, so it comes back on its
 own if Discord restarts or misses an update.

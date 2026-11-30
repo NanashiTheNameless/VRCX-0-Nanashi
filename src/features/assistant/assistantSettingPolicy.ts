@@ -143,6 +143,7 @@ export const INVERTED_SETTING_SWITCHES: ReadonlySet<string> = new Set([
     'interface.user-dialog.nicknames',
     'interface.user-dialog.vrchat-notes',
     'interface.user-dialog.memos',
+    'integrations.discord.show-player-count',
     'integrations.discord.show-private-details',
     'integrations.discord.show-images',
     'advanced.storage.gamelog',

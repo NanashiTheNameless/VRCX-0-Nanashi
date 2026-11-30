@@ -4,13 +4,22 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { FavoriteStore } from '@/domain/favorites/types';
+
 const mocks = vi.hoisted(() => {
-    const favoriteState: {
-        favoriteFriendIds: string[];
-        localFriendFavorites: Record<string, unknown>;
-    } = {
+    const favoriteState: Pick<
+        FavoriteStore,
+        | 'favoriteFriendIds'
+        | 'localFriendFavorites'
+        | 'favoriteFriendGroups'
+        | 'localFriendFavoriteGroups'
+        | 'remoteFavoritesByObjectId'
+    > = {
         favoriteFriendIds: [],
-        localFriendFavorites: {}
+        localFriendFavorites: {},
+        favoriteFriendGroups: [],
+        localFriendFavoriteGroups: [],
+        remoteFavoritesByObjectId: {}
     };
     return {
         favoriteState,
@@ -53,6 +62,9 @@ describe('DashboardGameLogWidget', () => {
     beforeEach(() => {
         mocks.favoriteState.favoriteFriendIds = [];
         mocks.favoriteState.localFriendFavorites = {};
+        mocks.favoriteState.favoriteFriendGroups = [];
+        mocks.favoriteState.localFriendFavoriteGroups = [];
+        mocks.favoriteState.remoteFavoritesByObjectId = {};
         mocks.runtimeState.runtimeEvents.addGameLogEvent.count = 0;
         mocks.queryGameLog.mockReset();
         mocks.queryGameLog.mockResolvedValue([]);
@@ -128,6 +140,12 @@ describe('DashboardGameLogWidget', () => {
 
     it('uses session-style day grouping and localized event labels', async () => {
         mocks.favoriteState.favoriteFriendIds = ['usr_one'];
+        mocks.favoriteState.favoriteFriendGroups = [
+            { key: 'friend:best', displayName: 'Best' }
+        ];
+        mocks.favoriteState.remoteFavoritesByObjectId = {
+            usr_one: { $groupKey: 'friend:best' }
+        };
         mocks.queryGameLog.mockResolvedValue([
             {
                 type: 'OnPlayerJoined',
@@ -166,6 +184,11 @@ describe('DashboardGameLogWidget', () => {
         expect(
             view.container.querySelector(
                 '[aria-label="common.affinity.favorite"]'
+            )
+        ).toBeTruthy();
+        expect(
+            view.container.querySelector(
+                '[title="common.affinity.favorite: Best"]'
             )
         ).toBeTruthy();
         const eventTypes = Array.from(

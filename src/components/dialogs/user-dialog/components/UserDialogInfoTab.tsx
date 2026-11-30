@@ -210,17 +210,17 @@ function InfoStat({
     const body = (
         <>
             <div className="min-w-0 flex-1">
-                <span className="text-muted-foreground block truncate text-xs leading-snug">
+                <span className="text-content-tertiary block truncate text-xs leading-snug">
                     {label}
                 </span>
                 {children || (
                     <span
                         className={cn(
-                            'block truncate text-sm leading-snug font-medium',
+                            'text-content-secondary block truncate text-sm leading-snug',
                             mono ? 'font-mono text-xs font-normal' : ''
                         )}
                     >
-                        {value || '\u2014'}
+                        {value || DASH}
                     </span>
                 )}
             </div>
@@ -280,7 +280,7 @@ function InfoStatGrid({
     );
 }
 
-const DASH = '\u2014';
+const DASH = '-';
 
 function formatLocalizedActivityDate(
     value: unknown,
@@ -546,7 +546,7 @@ function UserDialogNotesPanel({
                     {showNote ? (
                         <div className="min-w-0">
                             {showBoth ? (
-                                <span className="text-muted-foreground mb-1 block truncate text-xs">
+                                <span className="text-content-tertiary mb-1 block truncate text-xs">
                                     {t('dialog.user.info.note')}
                                 </span>
                             ) : null}
@@ -559,7 +559,7 @@ function UserDialogNotesPanel({
                     {showMemo ? (
                         <div className="min-w-0">
                             {showBoth ? (
-                                <span className="text-muted-foreground mb-1 block truncate text-xs">
+                                <span className="text-content-tertiary mb-1 block truncate text-xs">
                                     {t('dialog.user.info.memo')}
                                 </span>
                             ) : null}
@@ -702,11 +702,11 @@ function UserDialogProfileLinksPanel({
                                         </span>
                                     </HintTooltip>
                                 )}
-                                <span className="truncate">
+                                <span className="text-foreground truncate text-sm font-medium">
                                     {representedGroup.name || 'Group'}
                                 </span>
                             </span>
-                            <span className="text-muted-foreground block truncate">
+                            <span className="text-content-tertiary block truncate">
                                 {representedGroup.memberCount
                                     ? t(
                                           'host.tools_dialogs.group_moderation.member_count',
@@ -934,7 +934,10 @@ export function UserDialogActivitySummaryPanel({
         presenceActivityAt,
         dateLocale
     );
-    const timeSpentText = formatStatsDuration(userTimeSpent);
+    const timeSpentText =
+        typeof userTimeSpent === 'number' && userTimeSpent > 0
+            ? formatStatsDuration(userTimeSpent)
+            : DASH;
 
     return (
         <InfoPanel
@@ -977,7 +980,7 @@ export function UserDialogActivitySummaryPanel({
             }
         >
             <InfoStatGrid className="sm:grid-cols-1">
-                {!isCurrentUser && lastSeenText !== DASH ? (
+                {!isCurrentUser ? (
                     <InfoStat
                         label={t('dialog.user.info.last_seen')}
                         value={lastSeenText}
@@ -1000,19 +1003,19 @@ export function UserDialogActivitySummaryPanel({
                     ) : null
                 ) : (
                     <>
-                        {userJoinCount ? (
-                            <InfoStat
-                                label={t('dialog.user.info.join_count')}
-                                value={String(userJoinCount)}
-                                onClick={onOpenInstanceHistory}
-                            />
-                        ) : null}
-                        {timeSpentText !== DASH ? (
-                            <InfoStat
-                                label={t('dialog.user.info.time_together')}
-                                value={timeSpentText}
-                            />
-                        ) : null}
+                        <InfoStat
+                            label={t('dialog.user.info.join_count')}
+                            value={userJoinCount ? String(userJoinCount) : DASH}
+                            onClick={
+                                userJoinCount
+                                    ? onOpenInstanceHistory
+                                    : undefined
+                            }
+                        />
+                        <InfoStat
+                            label={t('dialog.user.info.time_together')}
+                            value={timeSpentText}
+                        />
                         <UserRelationshipStat
                             friendedAt={friendedAt}
                             history={relationshipHistory}

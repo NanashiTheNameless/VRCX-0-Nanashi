@@ -3,6 +3,9 @@
 How the window is laid out, how to move around quickly, and how to change the way the app
 looks.
 
+User, world, avatar and group dialogs use three text tones: bright names and titles,
+secondary text for values and descriptions, and quieter labels and helper text.
+
 ## The window
 
 - **Left navigation**: every page. It can be collapsed to icons (Ctrl+B, or Cmd+B on macOS).

@@ -220,6 +220,7 @@ function PlayerActivityRow({
             <AffinityBadge
                 isFriend={item?.isFriend}
                 isFavorite={item?.isFavorite}
+                userId={item?.userId}
                 iconOnly
             />
             <span className="flex min-w-0 items-center gap-1.5">
@@ -274,6 +275,7 @@ function SinglePlayerActivityRow({
             <AffinityBadge
                 isFriend={item?.isFriend}
                 isFavorite={item?.isFavorite}
+                userId={item?.userId}
                 iconOnly
             />
             <span className="flex min-w-0 items-center gap-1.5">

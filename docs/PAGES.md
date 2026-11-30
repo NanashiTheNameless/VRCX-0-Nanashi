@@ -144,13 +144,19 @@ The **Favorites** folder holds four pages.
   once among the groups you see, and renaming a group keeps its favorites and every setting
   that refers to it (feed columns, sidebar, auto-accept invites, notification filters, custom
   badge rules and presence rules).
+- Local user groups can include people who are not friends. Add them from their user dialog's
+  Favorites menu. Missing profiles are loaded when you view Favorite Friends, so names and
+  pictures can appear without opening each profile. These cards say **Not a friend** instead
+  of implying they are offline, and do not offer friend-only actions. This lookup does not
+  count as manually opening a profile for Profile History.
+- Hover over a favorite star to see the VRChat and local groups that contain that person.
 - You can select several favorites to move or copy them to another group, copy their IDs,
   unfavorite them in bulk, export them to CSV, or import favorites. VRChat favorites can only be
   moved between VRChat groups.
 - Sort by date, by player count (worlds) or by your own order; **Edit order** lets you drag
   cards. VRChat favorite groups can be renamed and set to public, friends or private.
-- Worlds can be searched by name or tag. Avatars have a **Local History** of avatars you wore,
-  and avatar styles; avatars that look like possible nuisances are flagged.
+- Worlds can be searched by name or tag. Avatars have a **Local History** of up to 1,000
+  recently worn avatars, and avatar styles; avatars that look like possible nuisances are flagged.
 - A world favorite group can be **shared** as a public page on the RemoteSync website, optionally
   listed in its public directory and with your world notes as comments. This needs a paired
   RemoteSync account. See [FEATURES.md](FEATURES.md).

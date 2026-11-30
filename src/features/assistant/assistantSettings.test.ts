@@ -165,6 +165,31 @@ describe('assistant settings', () => {
         expect(mocks.setBool).toHaveBeenCalledWith('hideNicknames', false);
     });
 
+    it('reads the Discord player count switch correctly while keeping new controls manual', () => {
+        for (const hidden of [false, true]) {
+            usePreferencesStore.setState({ discordHidePlayerCount: hidden });
+            expect(
+                describeAssistantSetting(
+                    entry('integrations.discord.show-player-count'),
+                    t
+                )
+            ).toMatchObject({
+                currentValue: !hidden,
+                canRequestChange: false,
+                changeBlockedReason: expect.stringContaining(
+                    'no explicitly approved assistant save action'
+                )
+            });
+        }
+        for (const id of [
+            'integrations.discord.show-player-count',
+            'integrations.discord.listening-mode',
+            'integrations.discord.listening-text'
+        ]) {
+            expect(canAssistantChangeSetting(entry(id)), id).toBe(false);
+        }
+    });
+
     it('rejects non-numeric values and non-primitive choices', () => {
         for (const value of [null, false, true, '', ' ', [], [5], {}]) {
             expect(

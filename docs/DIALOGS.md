@@ -26,6 +26,9 @@ preview so it looks good when pasted; the plain VRChat link is always available 
   (how long you have played together), play time, when they joined VRChat, when you became
   friends (and friendship history if you unfriended and re-friended), whether they allow
   avatar cloning and boops, and VRChat Credits.
+  For other users, last seen, join count and time together keep their rows even without
+  recorded encounters, showing `-` for missing values. Join count opens instance history
+  only when a count is available.
 - **Groups**: their groups, with owned and mutual groups first; sort alphabetically, by
   members or in their in-game order.
 - **Profile History**: observed changes to status, status text, bio, pronouns, display name,
@@ -58,6 +61,8 @@ back preserves their controls and scroll position. Hidden tabs catch up when you
 - **Edit Note and Local Note**. The VRChat note is stored by VRChat; the local note only in
   the app.
 - **Show Instance History** with this user.
+- **Favorites**: add friends or non-friends to local user groups. VRChat friend favorites
+  remain limited to friends. A favorite star shows the groups the person belongs to.
 - **Show Avatar Author** and fallback avatar details for the avatar they wear.
 - **Moderation**: block, mute, hide or show their avatar, reset avatar visibility, enable or
   disable avatar interaction, mute the chatbox, and **Report User**.

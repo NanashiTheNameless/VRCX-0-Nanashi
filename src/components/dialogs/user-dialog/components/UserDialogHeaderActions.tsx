@@ -167,12 +167,13 @@ export function UserDialogHeaderActions({
                     accountStandingAlert
                 }
             >
-                {!isCurrentUser && isFriend ? (
+                {!isCurrentUser ? (
                     <>
                         <FavoriteActionSub
                             kind="friend"
                             entityId={profile.id ?? ''}
                             entity={profile}
+                            localOnly={!isFriend}
                         />
                         <EntityActionSeparator />
                     </>

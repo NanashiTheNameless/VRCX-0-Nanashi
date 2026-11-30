@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -273,6 +274,21 @@ describe('presenceAutomationDialogUtils rule contracts', () => {
             ],
             actions: {}
         });
+    });
+
+    it('lists the pronouns action in the rule summary', () => {
+        const t = ((key: string) => key) as unknown as TFunction;
+        expect(
+            ruleActionSummary(
+                {
+                    id: 'cast-name',
+                    actions: { statusDescription: '', pronouns: '' }
+                },
+                t
+            )
+        ).toBe(
+            'view.tools.social_automation.signature / view.tools.social_automation.pronouns'
+        );
     });
 
     it('updates actions, game-running gates, and only the selected rule', () => {
