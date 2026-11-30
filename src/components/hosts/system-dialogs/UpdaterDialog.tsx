@@ -173,12 +173,19 @@ export function UpdaterDialog({ open, onOpenChange }: UpdaterDialogProps) {
         }
 
         let active = true;
-        setLoading(true);
-        setLatestRelease(null);
-        setHasNewerRelease(false);
+        const { hasAvailableUpdate, latestUpdaterRelease } =
+            useRuntimeStore.getState().updateLoop;
+        const knownRelease = hasAvailableUpdate
+            ? toNormalizedReleaseFromSnapshot(latestUpdaterRelease)
+            : null;
         setVersions([]);
         setSelectedVersion('');
-        setDetail(t('message.vrcx_updater.checking_update_state'));
+        setLatestRelease(knownRelease);
+        setHasNewerRelease(knownRelease !== null);
+        setLoading(knownRelease === null);
+        setDetail(
+            knownRelease ? '' : t('message.vrcx_updater.checking_update_state')
+        );
 
         commands
             .appAppUpdateReleasesList()
@@ -203,7 +210,7 @@ export function UpdaterDialog({ open, onOpenChange }: UpdaterDialogProps) {
         commands
             .appAppUpdateCheckRun()
             .then((snapshot) => {
-                if (!active) {
+                if (!active || (snapshot.error && knownRelease)) {
                     return;
                 }
 
@@ -235,7 +242,7 @@ export function UpdaterDialog({ open, onOpenChange }: UpdaterDialogProps) {
                 );
             })
             .catch((error: unknown) => {
-                if (active) {
+                if (active && !knownRelease) {
                     setDetail(
                         userFacingErrorMessage(
                             error,

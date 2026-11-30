@@ -48,7 +48,6 @@ tauri-plugin-updater = {
     default-features = false,
     features = ["rustls-tls", "system-proxy", "zip"],
 }
-sha2.workspace = true
 dirs = { workspace = true }
 vrcx-0-core = { path = "../crates/core" }
 vrcx-0-platform = { path = "../crates/platform" }

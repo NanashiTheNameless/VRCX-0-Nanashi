@@ -22,7 +22,7 @@ use super::{
     AppUpdateCatalogRelease, AppUpdateChannel, AppUpdateCheckContext, AppUpdateDeliveryKind,
     AppUpdateDownloadPhase, AppUpdateReleaseCatalogFuture, AppUpdateReleaseCatalogPort,
     AppUpdateReleaseSnapshot, AppUpdateRuntime, AppUpdateRuntimeDeps, AppUpdateStatusSnapshot,
-    DownloadState,
+    DownloadState, CONFIG_UPDATE_MODE,
 };
 use vrcx_0_application_core::MemoryConfigStore;
 
@@ -59,10 +59,15 @@ impl MockUpdaterPort {
 impl UpdaterPort for MockUpdaterPort {
     async fn check(
         &self,
-        _request: UpdaterCheckRequest,
+        request: UpdaterCheckRequest,
     ) -> vrcx_0_application_core::Result<Option<UpdaterMetadata>> {
         self.check_count.fetch_add(1, AtomicOrdering::Relaxed);
-        Ok(None)
+        Ok(Some(UpdaterMetadata {
+            current_version: request.current_version,
+            version: request.expected_version,
+            date: None,
+            body: None,
+        }))
     }
 
     async fn download(
@@ -720,6 +725,72 @@ async fn install_resolves_a_same_channel_version_before_any_update_check() {
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].expected_version, "3.0.2");
     assert!(!requests[0].allow_downgrades);
+}
+
+#[tokio::test]
+async fn only_the_startup_check_auto_installs_an_available_update() {
+    let mut context = app_update_test_context([]);
+    let inner = Arc::get_mut(&mut context.runtime.inner).unwrap();
+    inner
+        .config
+        .set_string(CONFIG_UPDATE_MODE, "Auto Install")
+        .unwrap();
+    inner.release_catalog = Arc::new(TestAppUpdateReleaseCatalog {
+        releases: vec![release(
+            "v3.0.2",
+            false,
+            vec![asset(
+                "version_manifest.json",
+                "uploaded",
+                "https://example.test/version_manifest.json",
+            )],
+        )],
+    });
+
+    let manual = context.runtime.check_now().await;
+    assert!(manual.has_available_update);
+    assert_eq!(context.port.install_count.load(AtomicOrdering::Relaxed), 0);
+
+    context.runtime.run_check_cycle(false, false).await;
+    assert_eq!(context.port.install_count.load(AtomicOrdering::Relaxed), 0);
+
+    context
+        .runtime
+        .inner
+        .config
+        .set_string(CONFIG_UPDATE_MODE, "Off")
+        .unwrap();
+    let checks = context.port.check_count.load(AtomicOrdering::Relaxed);
+    context.runtime.run_check_cycle(false, true).await;
+    assert_eq!(
+        context.port.check_count.load(AtomicOrdering::Relaxed),
+        checks
+    );
+    assert!(context.runtime.check_now().await.has_available_update);
+    assert_eq!(
+        context.port.check_count.load(AtomicOrdering::Relaxed),
+        checks + 1
+    );
+
+    for mode in ["Notify", "Auto Download"] {
+        context
+            .runtime
+            .inner
+            .config
+            .set_string(CONFIG_UPDATE_MODE, mode)
+            .unwrap();
+        context.runtime.run_check_cycle(false, true).await;
+        assert_eq!(context.port.install_count.load(AtomicOrdering::Relaxed), 0);
+    }
+
+    context
+        .runtime
+        .inner
+        .config
+        .set_string(CONFIG_UPDATE_MODE, "Auto Install")
+        .unwrap();
+    context.runtime.run_check_cycle(false, true).await;
+    assert_eq!(context.port.install_count.load(AtomicOrdering::Relaxed), 1);
 }
 
 #[tokio::test]

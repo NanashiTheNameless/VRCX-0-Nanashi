@@ -55,6 +55,22 @@ newest release has no `.dmg` yet, grab one from an earlier
 [release](https://github.com/NanashiTheNameless/VRCX-0-Nanashi/releases), or
 wait for the runners to wake up.
 
+## In-app updates
+
+Settings > System > Updates controls automatic checks: Off, Notify only, Auto
+download, or Auto install on startup. Manual checks still work when automatic
+checks are off. Auto install on startup installs an available update only during
+the startup check; opening the updater or a later background check does not trigger
+an automatic installation.
+
+The updater immediately offers an update already found in the background while
+checking again. If that check fails, the known update remains available. You can
+also select a compatible version to reinstall or downgrade.
+
+Verified downloads of newer versions survive restarts and are checked against the
+release signature before reuse and installation. Partial or invalid downloads are
+discarded. Stalled connections time out so you can retry.
+
 ## Upgrading from older builds
 
 An existing fork profile always takes priority. During normal startup with no fork profile, the app

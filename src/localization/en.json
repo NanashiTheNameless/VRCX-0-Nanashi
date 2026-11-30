@@ -8413,7 +8413,7 @@
             "downgrade_warning": "This is an older version. It may not be able to read data a newer version already upgraded, so export a backup of your data first.",
             "downgrade_confirm": {
                 "title": "Downgrade to {value}?",
-                "auto_update_note": "Your Updates setting will install a newer version again at the next update check. To stay on this version, set Updates to Notify only or Off in Settings first.",
+                "auto_update_note": "Your Updates setting can download a newer version again. Auto install on startup also installs it when the app starts. To stay on this version, set Updates to Notify only or Off in Settings first.",
                 "set_notify_only": "Set Updates to Notify only",
                 "set_notify_only_failed": "Could not change the Updates setting"
             }

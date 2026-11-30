@@ -461,7 +461,6 @@ struct AppUpdateRuntimeInner {
     download: Mutex<DownloadState>,
     download_notify: Notify,
     started: AtomicBool,
-    first_check_done: AtomicBool,
     hydration_notified_version: Mutex<Option<String>>,
 }
 
@@ -500,7 +499,6 @@ impl AppUpdateRuntime {
                 download: Mutex::new(DownloadState::idle()),
                 download_notify: Notify::new(),
                 started: AtomicBool::new(false),
-                first_check_done: AtomicBool::new(false),
                 hydration_notified_version: Mutex::new(None),
             }),
         }
@@ -546,7 +544,7 @@ impl AppUpdateRuntime {
     }
 
     pub async fn check_now(&self) -> AppUpdateStatusSnapshot {
-        self.run_check_cycle(true).await
+        self.run_check_cycle(true, false).await
     }
 
     pub async fn latest_release_for_channel(
@@ -996,11 +994,13 @@ impl AppUpdateRuntime {
 
         let runtime = self.clone();
         tasks.spawn_cancellable(move |stop_token| async move {
+            let mut startup_check = true;
             loop {
                 if stop_token.is_stop_requested() {
                     return;
                 }
-                runtime.run_check_cycle(false).await;
+                runtime.run_check_cycle(false, startup_check).await;
+                startup_check = false;
                 if !sleep_until_due_or_stopped(
                     Duration::from_secs(APP_UPDATE_CHECK_INTERVAL_SECONDS),
                     &stop_token,
@@ -1014,7 +1014,7 @@ impl AppUpdateRuntime {
     }
 
     /// `manual` checks come from the updater dialog and run in every mode.
-    async fn run_check_cycle(&self, manual: bool) -> AppUpdateStatusSnapshot {
+    async fn run_check_cycle(&self, manual: bool, startup_check: bool) -> AppUpdateStatusSnapshot {
         if self.inner.build.update_check_disabled {
             return self.snapshot();
         }
@@ -1049,11 +1049,7 @@ impl AppUpdateRuntime {
             .map(|release| release.canonical_version);
         let mut snapshot = run_check(&context).await;
 
-        let is_first_check = !self
-            .inner
-            .first_check_done
-            .swap(true, AtomicOrdering::AcqRel);
-        if is_first_check && mode == AppUpdateMode::AutoInstall {
+        if startup_check && mode == AppUpdateMode::AutoInstall {
             if let Some(installed) = self.maybe_auto_install_on_startup(&snapshot).await {
                 snapshot.has_available_update = false;
                 snapshot.detail = format!(

@@ -7,7 +7,6 @@ use vrcx_0_application_core::RuntimeOperationStatus;
 
 use async_trait::async_trait;
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use tauri::{Emitter, Manager, Url};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
@@ -395,7 +394,9 @@ fn checked_update_key(request: &UpdaterCheckRequest) -> String {
 impl TauriUpdaterPort {
     pub fn new(app_handle: tauri::AppHandle) -> Self {
         match update_cache_dir(&app_handle) {
-            Ok(cache_dir) => cleanup_update_cache_dir(&cache_dir),
+            Ok(cache_dir) => {
+                cleanup_update_cache_dir(&cache_dir, &app_handle.package_info().version)
+            }
             Err(error) => tracing::warn!(
                 error = %error,
                 "failed to resolve update cache directory during startup cleanup"
@@ -438,24 +439,14 @@ impl TauriUpdaterPort {
     }
 }
 
+const UPDATER_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const UPDATER_READ_TIMEOUT: Duration = Duration::from_secs(30);
+const UPDATE_ARTIFACT_PREFIX: &str = "vrcx-update-";
+const UPDATE_ARTIFACT_SUFFIX: &str = ".bin";
+
 struct TauriPendingUpdate {
     update: Update,
     artifact_path: PathBuf,
-    sha256: [u8; 32],
-}
-
-impl Drop for TauriPendingUpdate {
-    fn drop(&mut self) {
-        if let Err(error) = fs::remove_file(&self.artifact_path) {
-            if error.kind() != ErrorKind::NotFound {
-                tracing::warn!(
-                    path = %self.artifact_path.display(),
-                    error = %error,
-                    "failed to remove cached update artifact"
-                );
-            }
-        }
-    }
 }
 
 fn update_cache_dir(app_handle: &tauri::AppHandle) -> ApplicationResult<PathBuf> {
@@ -485,35 +476,111 @@ fn update_artifact_path(cache_dir: &Path, version: &str) -> PathBuf {
     } else {
         &safe_version
     };
-    cache_dir.join(format!("vrcx-update-{safe_version}.bin"))
+    cache_dir.join(format!(
+        "{UPDATE_ARTIFACT_PREFIX}{safe_version}{UPDATE_ARTIFACT_SUFFIX}"
+    ))
 }
 
-fn cleanup_update_cache_dir(cache_dir: &Path) {
-    if let Err(error) = fs::remove_dir_all(cache_dir) {
+fn cached_artifact_version(path: &Path) -> Option<semver::Version> {
+    let name = path.file_name()?.to_str()?;
+    let version = name
+        .strip_prefix(UPDATE_ARTIFACT_PREFIX)?
+        .strip_suffix(UPDATE_ARTIFACT_SUFFIX)?;
+    semver::Version::parse(version).ok()
+}
+
+fn remove_cache_entry(path: &Path) {
+    let result = if path.is_dir() {
+        fs::remove_dir_all(path)
+    } else {
+        fs::remove_file(path)
+    };
+    if let Err(error) = result {
         if error.kind() != ErrorKind::NotFound {
             tracing::warn!(
-                path = %cache_dir.display(),
+                path = %path.display(),
                 error = %error,
-                "failed to clean cached update artifacts during startup"
+                "failed to remove cached update entry"
             );
         }
     }
 }
 
+fn remove_cache_entries_except(cache_dir: &Path, keep: impl Fn(&Path) -> bool) {
+    let entries = match fs::read_dir(cache_dir) {
+        Ok(entries) => entries,
+        Err(error) => {
+            if error.kind() != ErrorKind::NotFound {
+                tracing::warn!(
+                    path = %cache_dir.display(),
+                    error = %error,
+                    "failed to read update cache directory"
+                );
+            }
+            return;
+        }
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !keep(&path) {
+            remove_cache_entry(&path);
+        }
+    }
+}
+
+fn cleanup_update_cache_dir(cache_dir: &Path, current_version: &semver::Version) {
+    remove_cache_entries_except(cache_dir, |path| {
+        path.is_file()
+            && cached_artifact_version(path).is_some_and(|version| &version > current_version)
+    });
+}
+
+async fn read_cached_update_artifact(update: &Update, artifact_path: &Path) -> bool {
+    let Ok(bytes) = tokio::fs::read(artifact_path).await else {
+        return false;
+    };
+    match update.verify(&bytes) {
+        Ok(()) => true,
+        Err(error) => {
+            tracing::warn!(
+                path = %artifact_path.display(),
+                error = %error,
+                "discarding cached update artifact that failed verification"
+            );
+            remove_cache_entry(artifact_path);
+            false
+        }
+    }
+}
+
+async fn persist_update_artifact(artifact_path: &Path, bytes: &[u8]) -> ApplicationResult<()> {
+    let partial_path = artifact_path.with_extension("part");
+    let written = match tokio::fs::write(&partial_path, bytes).await {
+        Ok(()) => tokio::fs::rename(&partial_path, artifact_path).await,
+        Err(error) => Err(error),
+    };
+    written.map_err(|error| {
+        remove_cache_entry(&partial_path);
+        ApplicationError::Custom(format!(
+            "Failed to persist downloaded update artifact: {error}"
+        ))
+    })
+}
+
 async fn read_verified_update_artifact(
+    update: &Update,
     artifact_path: &Path,
-    expected_sha256: &[u8; 32],
 ) -> ApplicationResult<Vec<u8>> {
     let bytes = tokio::fs::read(artifact_path).await.map_err(|error| {
         ApplicationError::UpdateArtifactInvalid(format!(
             "cached update file could not be read: {error}"
         ))
     })?;
-    let actual_sha256: [u8; 32] = Sha256::digest(&bytes).into();
-    if &actual_sha256 != expected_sha256 {
-        return Err(ApplicationError::UpdateArtifactInvalid(
-            "cached update file checksum did not match the downloaded artifact".into(),
-        ));
+    if let Err(error) = update.verify(&bytes) {
+        remove_cache_entry(artifact_path);
+        return Err(ApplicationError::UpdateArtifactInvalid(format!(
+            "cached update file failed signature verification: {error}"
+        )));
     }
     Ok(bytes)
 }
@@ -573,6 +640,11 @@ async fn find_update(
         .target(request.target.clone())
         .version_comparator(move |_native_version, release| {
             release.version == expected_manifest_version
+        })
+        .configure_client(|client| {
+            client
+                .connect_timeout(UPDATER_CONNECT_TIMEOUT)
+                .read_timeout(UPDATER_READ_TIMEOUT)
         });
 
     if let Some(proxy_url) = request
@@ -646,6 +718,18 @@ impl UpdaterPort for TauriUpdaterPort {
                     "No installable update was found.".into(),
                 ));
             };
+            let cache_dir = update_cache_dir(&self.app_handle)?;
+            let artifact_path = update_artifact_path(&cache_dir, &update.version);
+            if read_cached_update_artifact(&update, &artifact_path).await {
+                on_progress(UpdaterDownloadProgress::Finished);
+                return Ok(UpdaterDownloadOutcome {
+                    metadata: updater_metadata_from(&update),
+                    handle: UpdaterInstallHandle(Box::new(TauriPendingUpdate {
+                        update,
+                        artifact_path,
+                    })),
+                });
+            }
             let mut first_chunk = true;
             let progress_started = on_progress.clone();
             let progress_finished = on_progress.clone();
@@ -684,8 +768,8 @@ impl UpdaterPort for TauriUpdaterPort {
             }
         };
         let metadata = updater_metadata_from(&update);
-        let sha256: [u8; 32] = Sha256::digest(&bytes).into();
         let cache_dir = update_cache_dir(&self.app_handle)?;
+        let artifact_path = update_artifact_path(&cache_dir, &update.version);
         tokio::fs::create_dir_all(&cache_dir)
             .await
             .map_err(|error| {
@@ -693,21 +777,15 @@ impl UpdaterPort for TauriUpdaterPort {
                     "Failed to create update cache directory: {error}"
                 ))
             })?;
-        let artifact_path = update_artifact_path(&cache_dir, &update.version);
-        if let Err(error) = tokio::fs::write(&artifact_path, &bytes).await {
-            let _ = tokio::fs::remove_file(&artifact_path).await;
-            return Err(ApplicationError::Custom(format!(
-                "Failed to persist downloaded update artifact: {error}"
-            )));
-        }
+        persist_update_artifact(&artifact_path, &bytes).await?;
         drop(bytes);
+        remove_cache_entries_except(&cache_dir, |path| path == artifact_path);
 
         Ok(UpdaterDownloadOutcome {
             metadata,
             handle: UpdaterInstallHandle(Box::new(TauriPendingUpdate {
                 update,
                 artifact_path,
-                sha256,
             })),
         })
     }
@@ -719,7 +797,7 @@ impl UpdaterPort for TauriUpdaterPort {
             .map_err(|_| ApplicationError::Custom("Invalid pending update handle.".into()))?;
         vrcx_0_host_desktop::updater_policy::validate_update_version(&pending.update.version)
             .map_err(|error| ApplicationError::Custom(error.to_string()))?;
-        let bytes = read_verified_update_artifact(&pending.artifact_path, &pending.sha256).await?;
+        let bytes = read_verified_update_artifact(&pending.update, &pending.artifact_path).await?;
         pending.update.install(bytes).map_err(|error| {
             ApplicationError::Custom(format!("Failed to install pending update: {error}"))
         })
@@ -806,49 +884,65 @@ mod updater_artifact_tests {
     }
 
     #[tokio::test]
-    async fn update_artifact_is_revalidated_before_install() {
-        let dir = TestDir::new("verify");
-        let artifact_path = dir.0.join("update.bin");
-        let original = b"verified update";
-        let sha256: [u8; 32] = Sha256::digest(original).into();
-        tokio::fs::write(&artifact_path, original)
-            .await
-            .expect("write original artifact");
+    async fn completed_download_replaces_a_partial_artifact() {
+        let dir = TestDir::new("persist");
+        let artifact_path = update_artifact_path(&dir.0, "3.0.2");
+        let partial_path = artifact_path.with_extension("part");
+        fs::write(&partial_path, b"interrupted download").unwrap();
 
-        assert_eq!(
-            read_verified_update_artifact(&artifact_path, &sha256)
+        persist_update_artifact(&artifact_path, b"complete download")
+            .await
+            .unwrap();
+
+        assert_eq!(fs::read(&artifact_path).unwrap(), b"complete download");
+        assert!(!partial_path.exists());
+    }
+
+    #[tokio::test]
+    async fn failed_artifact_rename_removes_the_partial_download() {
+        let dir = TestDir::new("persist-failure");
+        let artifact_path = update_artifact_path(&dir.0, "3.0.2");
+        fs::create_dir(&artifact_path).unwrap();
+
+        assert!(
+            persist_update_artifact(&artifact_path, b"complete download")
                 .await
-                .expect("original artifact verifies"),
-            original
+                .is_err()
         );
 
-        tokio::fs::write(&artifact_path, b"tampered update")
-            .await
-            .expect("tamper artifact");
-        assert!(matches!(
-            read_verified_update_artifact(&artifact_path, &sha256).await,
-            Err(ApplicationError::UpdateArtifactInvalid(_))
-        ));
-
-        tokio::fs::remove_file(&artifact_path)
-            .await
-            .expect("remove artifact");
-        assert!(matches!(
-            read_verified_update_artifact(&artifact_path, &sha256).await,
-            Err(ApplicationError::UpdateArtifactInvalid(_))
-        ));
+        assert!(!artifact_path.with_extension("part").exists());
+        assert!(artifact_path.is_dir());
     }
 
     #[test]
-    fn startup_cleanup_removes_stale_update_artifacts() {
+    fn startup_cleanup_keeps_only_artifacts_newer_than_the_running_version() {
         let dir = TestDir::new("cleanup");
         let cache_dir = dir.0.join("updates");
-        fs::create_dir_all(&cache_dir).expect("create update cache");
-        fs::write(cache_dir.join("stale.bin"), b"stale").expect("write stale artifact");
+        fs::create_dir_all(cache_dir.join("nested")).expect("create update cache");
+        let current = update_artifact_path(&cache_dir, "2.36.0");
+        let newer = update_artifact_path(&cache_dir, "2.37.0-beta.1");
+        let partial = newer.with_extension("part");
+        let stray = cache_dir.join("stale.bin");
+        for path in [&current, &newer, &partial, &stray] {
+            fs::write(path, b"artifact").expect("write cache entry");
+        }
 
-        cleanup_update_cache_dir(&cache_dir);
+        cleanup_update_cache_dir(&cache_dir, &semver::Version::parse("2.36.0").unwrap());
 
-        assert!(!cache_dir.exists());
+        assert!(newer.exists());
+        assert!(!current.exists());
+        assert!(!partial.exists());
+        assert!(!stray.exists());
+        assert!(!cache_dir.join("nested").exists());
+    }
+
+    #[test]
+    fn startup_cleanup_tolerates_a_missing_cache_directory() {
+        let dir = TestDir::new("missing");
+        cleanup_update_cache_dir(
+            &dir.0.join("updates"),
+            &semver::Version::parse("2.36.0").unwrap(),
+        );
         assert!(dir.0.exists());
     }
 }
