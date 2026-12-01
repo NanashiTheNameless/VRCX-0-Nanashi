@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use super::SlintDesktopWidgetHost;
 use crate::{AvatarBitmap, DesktopWidgetAction, DesktopWidgetRow, DesktopWidgetSurfaceModel};
@@ -119,12 +119,43 @@ fn switching_the_order_repaints_exactly_like_a_freshly_opened_widget() {
 }
 
 #[test]
-#[cfg_attr(
-    not(windows),
-    ignore = "the desktop widget only ships on Windows and text placement follows the system fonts"
-)]
-fn every_rows_avatar_sits_level_with_its_text() {
-    let rows = vec![
+fn every_rows_avatar_sits_level_with_its_text_box() {
+    let mut rows = avatar_rows();
+    for row in &mut rows {
+        row.detail.clear();
+    }
+    let mut widget = Widget::new();
+    let frame = widget.settled(&model(rows, 0, true));
+
+    let avatars = frame.avatar_spans();
+    let actors = widget.actor_spans();
+    assert_eq!(avatars.len(), 4);
+    assert_eq!(actors.len(), avatars.len());
+    for ((top, bottom), (id, (text_top, text_bottom))) in avatars.into_iter().zip(actors) {
+        let avatar = (top + bottom) as f32 / 2.0;
+        let text = (text_top + text_bottom) as f32 / 2.0;
+        assert!(
+            (text - avatar).abs() <= 1.25,
+            "row {id}: avatar center {avatar} text box center {text}"
+        );
+    }
+}
+
+#[test]
+fn wrapping_the_details_keeps_the_avatar_at_the_first_line() {
+    for row in avatar_rows() {
+        let single = Widget::new().settled(&model(vec![row.clone()], 0, false));
+        let mut wrapped = row;
+        wrapped.detail = format!("{}\n{}\n{}", wrapped.detail, wrapped.detail, wrapped.detail);
+        let wrapped = Widget::new().settled(&model(vec![wrapped], 0, false));
+
+        assert_eq!(single.avatar_spans(), wrapped.avatar_spans());
+        assert!(wrapped.painted_rows().last().unwrap() > single.painted_rows().last().unwrap());
+    }
+}
+
+fn avatar_rows() -> Vec<DesktopWidgetRow> {
+    vec![
         DesktopWidgetRow {
             show_avatar_slot: true,
             actor: "スケムライク34".to_string(),
@@ -151,19 +182,7 @@ fn every_rows_avatar_sits_level_with_its_text() {
             avatar: Some(solid_avatar()),
             ..row(4, "", false)
         },
-    ];
-    let frame = Widget::new().settled(&model(rows, 0, false));
-
-    let avatars = frame.avatar_spans();
-    assert_eq!(avatars.len(), 4);
-    for (top, bottom) in avatars {
-        let avatar = (top + bottom) as f32 / 2.0;
-        let text = frame.first_text_line_centroid(top);
-        assert!(
-            (text - avatar).abs() <= 1.25,
-            "avatar centre {avatar} text centre {text}"
-        );
-    }
+    ]
 }
 
 #[test]
@@ -360,6 +379,20 @@ impl Widget {
         self.host.pointer_released(x, y);
         self.host.take_actions()
     }
+
+    fn actor_spans(&mut self) -> Vec<(u64, (u32, u32))> {
+        let mut spans = BTreeMap::new();
+        for y in 0..HEIGHT {
+            for action in self.click(34.0, y as f32 + 0.5) {
+                if let DesktopWidgetAction::Actor(id) = action {
+                    spans.entry(id).or_insert((y, y)).1 = y;
+                }
+            }
+        }
+        let mut spans: Vec<_> = spans.into_iter().collect();
+        spans.sort_by_key(|(_, (top, _))| *top);
+        spans
+    }
 }
 
 impl Frame {
@@ -410,24 +443,6 @@ impl Frame {
             spans.push((top, HEIGHT - 1));
         }
         spans
-    }
-
-    fn first_text_line_centroid(&self, from: u32) -> f32 {
-        let (weighted, total) = (from..HEIGHT)
-            .map(|y| {
-                let ink: f32 = (33..240)
-                    .map(|x| f32::from(self.0[((y * WIDTH + x) * 4 + 2) as usize]))
-                    .filter(|red| *red > 120.0)
-                    .sum();
-                (y, ink)
-            })
-            .skip_while(|(_, ink)| *ink == 0.0)
-            .take_while(|(_, ink)| *ink > 0.0)
-            .fold((0.0, 0.0), |(weighted, total), (y, ink)| {
-                (weighted + y as f32 * ink, total + ink)
-            });
-        assert!(total > 0.0, "no text found");
-        weighted / total
     }
 
     fn red_minus_blue_in_top_row(&self) -> i64 {
