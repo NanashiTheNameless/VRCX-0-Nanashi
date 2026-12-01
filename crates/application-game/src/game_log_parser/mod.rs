@@ -1,18 +1,18 @@
 // VRChat has no macOS client, so the log parser/watcher is unused there.
 #![cfg_attr(target_os = "macos", allow(dead_code))]
 
+mod adapter;
 mod context;
-mod media;
-mod presence;
 mod reader;
+mod rules;
 mod sink;
-mod system;
+mod text;
+mod world;
 
 pub use context::GameLogAuthenticatedUser;
 pub(crate) use context::LogContext;
 pub(crate) use reader::{parse_log, LogReader};
 pub(crate) use sink::GameLogParseSink;
-pub(crate) use system::APPLICATION_QUIT_MARKERS;
 pub use vrcx_0_core::game_log_parser::GameLogEvent;
 
 #[cfg(test)]

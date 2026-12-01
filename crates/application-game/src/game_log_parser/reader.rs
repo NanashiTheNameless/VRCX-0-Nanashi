@@ -2,26 +2,16 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
 
-use chrono::{Local, NaiveDateTime};
-use vrcx_0_core::game_log_parser::{parse_authenticated_user, parse_log_line_header};
+use chrono::NaiveDateTime;
+use vrchat_output_log::{recognize, recognize_continuation, LogEvent, LogLine};
 
+use super::adapter::emit;
 use super::context::{GameLogAuthenticatedUser, LogContext};
-use super::media::{
-    parse_api_request, parse_avatar_change, parse_avatar_pedestal_change, parse_avpro_video_change,
-    parse_join_blocked, parse_now_playing_log, parse_screenshot, parse_sdk2_video_play,
-    parse_usharp_video_play, parse_usharp_video_sync, parse_video_change, parse_video_error,
-    parse_world_data_vrcx, parse_world_vrcx,
-};
-use super::presence::{
-    parse_location, parse_location_destination, parse_notification, parse_player_joined_or_left,
-    parse_portal_spawn,
-};
+use super::rules::accepts_line_time;
 use super::sink::GameLogParseSink;
-use super::system::{
-    parse_application_quit, parse_audio_config, parse_desktop_mode, parse_failed_to_join,
-    parse_image_download, parse_instance_reset, parse_openvr_init, parse_osc_failed,
-    parse_shader_keywords_limit, parse_sticker_spawn, parse_string_download, parse_udon_exception,
-    parse_untrusted_url, parse_vote_kick, parse_vote_kick_init, parse_vote_kick_success,
+use super::world::{
+    parse_avpro_video_url, parse_now_playing_log, parse_pypy_dance, parse_usharp_video_play,
+    parse_usharp_video_sync, parse_video_url_added, parse_world_data_vrcx, parse_world_vrcx,
 };
 
 enum LogReaderSource {
@@ -136,7 +126,6 @@ fn parse_opened_log(
     let initial_position = ctx.position;
     ctx.at_end = true;
     let mut line_count = 0;
-    let now_local = Local::now().naive_local();
     loop {
         let line_start = reader.stream_position().unwrap_or(ctx.position);
         line.clear();
@@ -165,69 +154,68 @@ fn parse_opened_log(
             continue;
         }
 
-        if parse_udon_exception(out, file_name, trimmed) {
-            continue;
-        }
-
-        let Some((line_date, content)) = parse_log_line_header(trimmed) else {
-            continue;
-        };
-
-        if let Some((display_name, user_id)) = parse_authenticated_user(content) {
-            ctx.authenticated_user = Some(GameLogAuthenticatedUser {
-                user_id: user_id.to_string(),
-                display_name: display_name.to_string(),
-            });
-            continue;
-        }
-
-        if line_date <= till_date {
-            continue;
-        }
-
-        if line_date > now_local + chrono::Duration::minutes(61) {
-            continue;
-        }
-
-        if content.starts_with('[') {
-            let _ = parse_player_joined_or_left(out, file_name, trimmed, content)
-                || parse_location(out, file_name, trimmed, content, ctx)
-                || parse_location_destination(out, file_name, trimmed, content, ctx)
-                || parse_portal_spawn(out, file_name, trimmed)
-                || parse_notification(out, file_name, trimmed, content)
-                || parse_api_request(out, file_name, trimmed, content)
-                || parse_avatar_change(out, file_name, trimmed, content)
-                || parse_join_blocked(out, file_name, trimmed, content)
-                || parse_avatar_pedestal_change(out, file_name, trimmed, content)
-                || parse_video_error(out, file_name, trimmed, content, ctx)
-                || parse_video_change(out, file_name, trimmed, content)
-                || parse_avpro_video_change(out, file_name, trimmed, content)
-                || parse_usharp_video_play(out, file_name, trimmed, content)
-                || parse_usharp_video_sync(out, file_name, trimmed, content)
-                || parse_world_vrcx(out, file_name, trimmed, content)
-                || parse_world_data_vrcx(out, file_name, trimmed, content)
-                || parse_audio_config(out, file_name, trimmed, content, ctx)
-                || parse_screenshot(out, file_name, trimmed, content)
-                || parse_string_download(out, file_name, trimmed, content)
-                || parse_image_download(out, file_name, trimmed, content)
-                || parse_vote_kick(out, file_name, trimmed, content)
-                || parse_failed_to_join(out, file_name, trimmed, content)
-                || parse_instance_reset(out, file_name, trimmed, content)
-                || parse_vote_kick_init(out, file_name, trimmed, content)
-                || parse_vote_kick_success(out, file_name, trimmed, content)
-                || parse_sticker_spawn(out, file_name, trimmed, content);
-        } else {
-            let _ = parse_now_playing_log(out, file_name, trimmed, content)
-                || parse_shader_keywords_limit(out, file_name, trimmed, content, ctx)
-                || parse_sdk2_video_play(out, file_name, trimmed, content)
-                || parse_application_quit(out, file_name, trimmed, content)
-                || parse_openvr_init(out, file_name, trimmed, content)
-                || parse_desktop_mode(out, file_name, trimmed, content)
-                || parse_osc_failed(out, file_name, trimmed, content)
-                || parse_untrusted_url(out, file_name, trimmed, content, ctx);
-        }
+        parse_line(out, file_name, trimmed, ctx, till_date);
     }
 
     ctx.position = reader.stream_position().unwrap_or(ctx.position);
     ctx.position > initial_position
+}
+
+pub(super) fn parse_line(
+    out: &mut dyn GameLogParseSink,
+    file_name: &str,
+    line: &str,
+    ctx: &mut LogContext,
+    till_date: NaiveDateTime,
+) {
+    if parse_pypy_dance(out, file_name, line) {
+        return;
+    }
+    let Some(log_line) = LogLine::parse(line) else {
+        if let Some(event) = recognize_continuation(line) {
+            emit(out, file_name, line, ctx, event);
+        }
+        return;
+    };
+    let event = recognize(&log_line);
+
+    match event {
+        Some(event @ LogEvent::UdonException { .. }) => {
+            emit(out, file_name, line, ctx, event);
+            return;
+        }
+        Some(LogEvent::Authenticated {
+            ref display_name,
+            ref user_id,
+            ..
+        }) => {
+            ctx.authenticated_user = Some(GameLogAuthenticatedUser {
+                user_id: user_id.clone(),
+                display_name: display_name.clone(),
+            });
+            return;
+        }
+        _ => {}
+    }
+
+    if !accepts_line_time(log_line.time, till_date) {
+        return;
+    }
+
+    let content = log_line.content;
+    if parse_world_vrcx(out, file_name, line, content)
+        || parse_world_data_vrcx(out, file_name, line, content)
+        || (!matches!(event, Some(LogEvent::VideoError { .. }))
+            && parse_avpro_video_url(out, file_name, line, content))
+        || parse_now_playing_log(out, file_name, line, content)
+        || parse_usharp_video_play(out, file_name, line, content)
+        || parse_usharp_video_sync(out, file_name, line, content)
+        || parse_video_url_added(out, file_name, line, content)
+    {
+        return;
+    }
+
+    if let Some(event) = event {
+        emit(out, file_name, line, ctx, event);
+    }
 }

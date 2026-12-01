@@ -17,3 +17,7 @@ LICENSES/CC0-1.0.txt; the files are listed in crates/host-desktop/sounds/README.
 Fork (VRCX-0-Nanashi) uses the jpeg-encoder crate, parts of which are derived from
 the Independent JPEG Group's software. This software is based in part on the work
 of the Independent JPEG Group.
+
+The crate in crates/vrchat-output-log is licensed under either the MIT License
+or the Apache License 2.0, at your option. See its LICENSE-MIT and
+LICENSE-APACHE files.

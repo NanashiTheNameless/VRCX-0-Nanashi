@@ -240,7 +240,8 @@ the same person are grouped together.
 Types include invites and invite requests and their responses, friend requests, messages, boops,
 group announcements, updates, invites, join requests, transfers, queue-ready alerts, group events
 and posts, moderation warnings and notices, instance closed, badges earned, VRC+ and economy
-gifts, avatar review results, and app (System) notifications.
+gifts, avatar review results, and app (System) notifications. Notices with no sender or title,
+including moderation notices, show VRChat as the sender.
 
 Depending on the type you can accept, decline (optionally with a message), invite, send a boop,
 mark as read or delete. Friend requests offer **Ignore** instead of decline, which moves the

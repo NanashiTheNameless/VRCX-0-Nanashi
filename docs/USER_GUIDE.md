@@ -80,7 +80,8 @@ The Tools page groups helpers by kind:
   export ZIPs, add frames and send photos to Discord through webhooks), Gallery (photos,
   profile icons and prints), Inventory (emojis, stickers, items and cosmetics).
 - **VRChat**: VRChat Config, Launch Options, Chatbox (rotate status pages showing the time,
-  the song playing or your own text in the in-game chatbox, or type messages with optional
+  the song playing, your heart rate from a Bluetooth chest strap or armband, or your own
+  text in the in-game chatbox, or type messages with optional
   translation before sending). For a more capable chatbox, we recommend
   [VRCOSC](https://github.com/VolcanicArts/VRCOSC); the Chatbox page links to it.
 - **Automation**: App Launcher (start apps when VRChat starts) and Calendar (upcoming events
