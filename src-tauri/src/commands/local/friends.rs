@@ -51,17 +51,17 @@ pub async fn app__profile_history_query(
     .await
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 #[specta::specta]
-pub fn app__friend_log_current_list(
+pub async fn app__friend_log_current_list(
     state: State<'_, AppState>,
     user_id: String,
 ) -> Result<Vec<FriendLogCurrentOutput>, AppError> {
-    state
-        .runtime_host()
-        .local_data()
-        .friend_log_current_list(user_id)
-        .map_err(AppError::from)
+    let local_data = state.runtime_host().local_data().clone();
+    run_blocking("friend log current list", move || {
+        local_data.friend_log_current_list(user_id)
+    })
+    .await
 }
 
 #[tauri::command]

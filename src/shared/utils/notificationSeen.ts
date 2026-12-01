@@ -1,5 +1,6 @@
 import { DAY_MS } from '@/shared/constants/time';
 import { parseAbsoluteDateMs } from '@/shared/utils/displayTimeZone';
+import { isInviteNotificationType } from '@/shared/utils/notificationLifecycle';
 
 export const RECENT_WINDOW_MS = DAY_MS;
 const ACTION_REQUIRED_V1_TYPES = new Set<string>(['friendRequest']);
@@ -44,6 +45,16 @@ export function isUnseenNotification(
     return (
         (version === 2 || isActionRequiredV1) &&
         notification.seen === false &&
+        !isNotificationExpired(notification)
+    );
+}
+
+export function isUnreadInvite(
+    notification?: NotificationSeenLike | null
+): boolean {
+    return (
+        isInviteNotificationType(notification?.type) &&
+        notification?.seen !== true &&
         !isNotificationExpired(notification)
     );
 }
