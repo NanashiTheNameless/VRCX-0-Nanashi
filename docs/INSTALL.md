@@ -115,6 +115,10 @@ help when restarting just after closing the app.
 
 ## Linux
 
+The system tray uses the desktop's StatusNotifierItem support over D-Bus; an
+AppIndicator library is no longer required. If the tray cannot be created, the app
+continues running without it.
+
 On first launch, the AppImage removes its build version from the standard download
 filename, leaving `VRCX-0-Nanashi_linux_x86_64.AppImage`. Custom filenames are kept,
 and an existing file with the destination name is never replaced.

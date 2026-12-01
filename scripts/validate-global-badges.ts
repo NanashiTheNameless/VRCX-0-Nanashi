@@ -54,7 +54,12 @@ const validator = (await import(
 // The icons the app can draw (Lucide plus Lucide Lab, put together the way
 // src/components/badges/badgeIcons.ts does), so a misspelt or missing icon
 // fails here instead of showing as the default in the app.
-const { icons: lucideIcons } = await import('lucide-react');
+const { LUCIDE_ICONS: lucideIcons } = (await import(
+    new URL(
+        '../src/components/badges/badgeIconCatalogLucide.ts',
+        import.meta.url
+    ).href
+)) as { LUCIDE_ICONS: Record<string, unknown> };
 const { labIcons } = (await import(
     new URL('../src/components/badges/badgeIconCatalogLab.ts', import.meta.url)
         .href

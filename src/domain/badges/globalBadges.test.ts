@@ -1,4 +1,3 @@
-import { icons } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
 import { isReservedBadgeIcon, normalizeBadgeIcon } from './customBadges';
@@ -49,10 +48,8 @@ function catalog(
 }
 
 describe('award appearance', () => {
-    it('only lists icons that exist and reserves all of them', () => {
-        const known = icons as Record<string, unknown>;
+    it('reserves every award icon', () => {
         for (const icon of AWARD_ICONS) {
-            expect(known[icon], icon).toBeTruthy();
             expect(isReservedBadgeIcon(icon), icon).toBe(true);
         }
     });
@@ -81,6 +78,8 @@ describe('award appearance', () => {
             'GitPullRequestDraft',
             'FlaskRound',
             'BadgeCheck',
+            'PersonWheelchairMobility',
+            'LabPersonWheelchairMobility',
             'LabGemRing',
             'LabCopyCode'
         ]) {

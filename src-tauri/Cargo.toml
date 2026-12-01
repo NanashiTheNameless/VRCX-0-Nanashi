@@ -17,7 +17,7 @@ required-features = ["bindings-export"]
 
 [dependencies]
 async-trait = { workspace = true }
-tauri = { version = "2", features = ["tray-icon", "image-ico", "macos-proxy"] }
+tauri = { version = "2", features = ["tray-icon", "image-ico", "macos-proxy", "linux-ksni"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 semver = { workspace = true }
@@ -86,10 +86,8 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-libloading = "0.9"
-rust-ini = "=0.21.1"
 webkit2gtk-nvidia-quirk = "2"
-webkit2gtk = { version = "2", features = ["v2_34"] }
+webkit2gtk = { version = "3", features = ["v2_34"] }
 
 [target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
 libc = "0.2"

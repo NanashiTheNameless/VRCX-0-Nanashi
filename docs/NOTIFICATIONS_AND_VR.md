@@ -94,6 +94,9 @@ turn it off from the tray. Set its background opacity, whether the newest entry 
 or bottom, and its own filters. User [badges](BADGES.md#badges-in-vr-and-the-desktop-overlay)
 show after names.
 
+Avatars align with the first line of notification text, including entries that
+wrap onto multiple lines.
+
 ## Text-to-Speech
 
 Reads notifications aloud with a voice and volume you choose, under a when-to-play condition

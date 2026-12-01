@@ -85,6 +85,10 @@ the pointer leaves and comes back when you move the pointer to that edge.
 
 Ctrl is Cmd on macOS. **Keyboard Shortcuts** (Ctrl+/) lists them all.
 
+Windows release builds disable WebView2's built-in browser shortcuts, including
+printing. App shortcuts continue to work; builds with developer tools keep the
+browser shortcuts available.
+
 | Keys             | What it does                                                           |
 | ---------------- | ---------------------------------------------------------------------- |
 | Ctrl+K           | Quick Search                                                           |

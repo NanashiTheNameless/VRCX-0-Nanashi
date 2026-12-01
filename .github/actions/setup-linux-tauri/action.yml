@@ -31,18 +31,6 @@ runs:
                   return 1
               }
 
-              # Runner images point apt at azure.archive.ubuntu.com through this list.
-              # Prefer the kernel.org mirror, then the in-region Azure mirror, then
-              # Canonical's own servers.
-              if [[ "$(dpkg --print-architecture)" == "amd64" && -f /etc/apt/apt-mirrors.txt ]]; then
-                  printf '%s\tpriority:%s\n' \
-                      https://mirrors.edge.kernel.org/ubuntu/ 1 \
-                      http://azure.archive.ubuntu.com/ubuntu/ 2 \
-                      https://archive.ubuntu.com/ubuntu/ 3 \
-                      https://security.ubuntu.com/ubuntu/ 4 |
-                      sudo tee /etc/apt/apt-mirrors.txt >/dev/null
-              fi
-
               printf '%s\n' \
                   'Acquire::Retries "5";' \
                   'Acquire::http::Timeout "30";' \
@@ -57,16 +45,24 @@ runs:
               if [[ ! -f "$ubuntu_sources" ]]; then
                   ubuntu_sources=/etc/apt/sources.list
               fi
+              direct_sources=$(mktemp --suffix=".${ubuntu_sources##*.}")
+              trap 'rm -f "$direct_sources"' EXIT
+              sed \
+                  -e 's#mirror+file:/etc/apt/apt-mirrors.txt#https://archive.ubuntu.com/ubuntu/#g' \
+                  -e 's#mirror+file:/etc/apt/apt-mirrors-security.txt#https://security.ubuntu.com/ubuntu/#g' \
+                  "$ubuntu_sources" > "$direct_sources"
+              ubuntu_sources="$direct_sources"
               apt_options=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o "Dir::Etc::sourceparts=-")
 
               apt_update() {
-                  sudo apt-get "${apt_options[@]}" update --error-on=any
+                  sudo timeout --signal=TERM --kill-after=15s 180s \
+                      apt-get "${apt_options[@]}" update --error-on=any
               }
               apt_install() {
-                  sudo apt-get "${apt_options[@]}" install -y --no-install-recommends "$@"
+                  sudo timeout --signal=TERM --kill-after=15s 600s \
+                      apt-get "${apt_options[@]}" install -y --no-install-recommends "$@"
               }
-              # Drop half-downloaded files so a retry cannot reuse a corrupt or
-              # mismatched download from another mirror.
+              # Drop half-downloaded files so a retry cannot reuse a corrupt download.
               apt_reset() {
                   sudo rm -rf /var/lib/apt/lists/partial/* /var/cache/apt/archives/partial/*
               }

@@ -7,7 +7,7 @@ development packages, for example on Debian/Ubuntu:
 
 ```bash
 sudo apt install libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev \
-  librsvg2-dev libayatana-appindicator3-dev libasound2-dev libdbus-1-dev
+  librsvg2-dev libasound2-dev libdbus-1-dev
 ```
 
 Linux CI and AppImage builds use the maintained WebKitGTK and JavaScriptCore
@@ -26,9 +26,8 @@ on Ubuntu 24.04 with its current security updates to preserve the supported Linu
 baseline. The recorder container uses the maintained Distroless Debian 13 image.
 
 Some Rust versions stay pinned for compatibility: `tauri-specta` requires the
-matching Specta prerelease and TypeScript exporter, and the Linux deep-link plugin
-requires `rust-ini` 0.21.1. The RemoteSync protocol also stays pinned to a reviewed
-commit so desktop and server wire formats remain compatible.
+matching Specta prerelease and TypeScript exporter. The RemoteSync protocol also
+stays pinned to a reviewed commit so desktop and server wire formats remain compatible.
 
 ```bash
 git clone https://github.com/NanashiTheNameless/VRCX-0-Nanashi

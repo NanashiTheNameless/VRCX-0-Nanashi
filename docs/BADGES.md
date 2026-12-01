@@ -138,6 +138,9 @@ A custom badge has:
   [reserved ones](#reserved-icons). Lab icons show "(Lab)" in the picker.
 - **rules** that decide who gets it.
 
+Saved badge icons keep working when their Lucide names change. Reserved award
+icons stay reserved under both the old and new names.
+
 You can have as many custom badges as you like, turn each one on or off, and change their order.
 Above 50, Settings shows a warning: every name on screen checks every badge, and all of them
 sync as one value, so very many badges can slow down long lists and enlarge Settings Sync

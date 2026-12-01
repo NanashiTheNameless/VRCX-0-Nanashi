@@ -199,3 +199,18 @@ entries and one-click installs use that name too.
   token** makes old configs stop working.
 - **Allow VRChat account writes** lets connected tools add or move favorites on your real VRChat
   account. It turns itself off every time the server starts.
+
+Turn on **Enable MCP server**, then use **Connect AI tools** to copy the configuration for
+your client. The default Streamable HTTP endpoint is `http://127.0.0.1:8798/mcp`;
+requests need an `Authorization: Bearer <token>` header using the token from Settings.
+Claude Desktop uses `mcp-remote` and needs Node.js installed.
+
+Connected tools can look up encounters, visits, friend activity, notes, worlds,
+screenshots, favorites and Chatbox state. Try asking who you played with most this
+month, where you first met a friend, or when your friends are usually online.
+Answers cover only data recorded on this PC, including imported or synced history.
+
+Favorites and friend-note edits preview the change before the client confirms it.
+Chatbox actions take effect immediately and can be visible to people in your instance;
+review your external client's permission settings. **Allow LAN connections** uses plain
+HTTP, so enable it only on a network you trust.

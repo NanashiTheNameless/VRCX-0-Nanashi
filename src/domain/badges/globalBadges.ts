@@ -68,6 +68,7 @@ export const AWARD_ICONS = Object.freeze([
     'Megaphone',
     'Palette',
     'Accessibility',
+    'PersonWheelchairMobility',
     'PenTool',
     'Languages'
 ] as const);
