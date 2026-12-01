@@ -128,3 +128,8 @@ runs:
                   gir1.2-javascriptcoregtk-4.1 \
                   gir1.2-webkit2-4.1
           shell: bash
+
+        - name: Prepare validated AppImage tools
+          if: inputs.mode == 'package'
+          run: bash scripts/prepare-appimage-tools.sh
+          shell: bash
