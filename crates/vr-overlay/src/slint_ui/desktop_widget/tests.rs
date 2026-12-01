@@ -143,10 +143,16 @@ fn every_rows_avatar_sits_level_with_its_text_box() {
 
 #[test]
 fn wrapping_the_details_keeps_the_avatar_at_the_first_line() {
-    for row in avatar_rows() {
+    for avatar in [None, Some(solid_avatar())] {
+        let row = DesktopWidgetRow {
+            show_avatar_slot: true,
+            avatar,
+            detail: "joined".to_string(),
+            ..row(1, "Ada", false)
+        };
         let single = Widget::new().settled(&model(vec![row.clone()], 0, false));
         let mut wrapped = row;
-        wrapped.detail = format!("{}\n{}\n{}", wrapped.detail, wrapped.detail, wrapped.detail);
+        wrapped.detail = "joined\njoined\njoined".to_string();
         let wrapped = Widget::new().settled(&model(vec![wrapped], 0, false));
 
         assert_eq!(single.avatar_spans(), wrapped.avatar_spans());
