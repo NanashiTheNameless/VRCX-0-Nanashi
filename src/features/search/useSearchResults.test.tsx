@@ -157,3 +157,39 @@ it('cancels superseded and cleared avatar searches without accepting stale resul
     expect(toastAdd).not.toHaveBeenCalled();
     unmount();
 });
+
+it('shows progressive merged avatars and preserves the chosen page when the final provider finishes', async () => {
+    const pending = Promise.withResolvers<{ avatars: { id: string }[] }>();
+    searchAvatars.mockReturnValue(pending.promise);
+    const { result, unmount } = renderHook(() =>
+        useSearchResults({
+            ...options,
+            activeTab: 'avatar',
+            avatarProviderEnabled: true,
+            activeAvatarProviders: ['https://example.test/search']
+        })
+    );
+    act(() => result.current.handleSearch());
+    const publish = searchAvatars.mock.lastCall![0].onResults as (
+        avatars: { id: string }[]
+    ) => void;
+    const initial = Array.from({ length: 25 }, (_, index) => ({
+        id: `avtr_${index}`
+    }));
+    act(() => publish(initial));
+    expect(result.current.isAvatarLoading).toBe(true);
+    expect(result.current.avatarPageResults).toEqual(initial.slice(0, 10));
+    expect(result.current.pagination.show).toBe(true);
+    act(() => result.current.pagination.onNext());
+    expect(result.current.avatarPageResults).toEqual(initial.slice(10, 20));
+    const complete = [...initial, { id: 'avtr_late' }];
+    act(() => publish(complete));
+    await act(async () => pending.resolve({ avatars: complete }));
+    expect(result.current.pagination.page).toBe(2);
+    expect(result.current.avatarPageResults).toEqual(initial.slice(10, 20));
+    expect(result.current.isAvatarLoading).toBe(false);
+    act(() => result.current.handleClearSearch());
+    act(() => publish(complete));
+    expect(result.current.avatarPageResults).toEqual([]);
+    unmount();
+});

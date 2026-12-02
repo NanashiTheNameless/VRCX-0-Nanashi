@@ -206,21 +206,26 @@ export function useSearchResults({
             const sequence = searchSequence.avatar + 1;
             searchSequence.avatar = sequence;
             setIsAvatarLoading(true);
-            setAvatarRequest(nextRequest);
+            setAvatarResults([]);
+            setAvatarRequest({ ...nextRequest, offset: 0 });
 
             try {
                 const response = await avatarSearchProviderRepository.search({
                     ...nextRequest,
-                    signal: controller.signal
+                    signal: controller.signal,
+                    onResults: (avatars) => {
+                        if (
+                            searchSequence.avatar === sequence &&
+                            !controller.signal.aborted
+                        ) {
+                            setAvatarResults(avatars);
+                        }
+                    }
                 });
                 if (searchSequence.avatar !== sequence) {
                     return;
                 }
                 setAvatarResults(response.avatars);
-                setAvatarRequest({
-                    ...nextRequest,
-                    offset: 0
-                });
             } catch (error) {
                 if (
                     searchSequence.avatar === sequence &&

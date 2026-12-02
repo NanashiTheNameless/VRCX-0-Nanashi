@@ -308,8 +308,8 @@ function TextScroll({
     className?: string;
 }) {
     return (
-        <div className={cn('max-h-52 overflow-auto', className)}>
-            <pre className="text-muted-foreground m-0 min-w-0 font-sans text-xs whitespace-pre-wrap">
+        <div className={cn('min-w-0', className)}>
+            <pre className="text-muted-foreground m-0 min-w-0 font-sans text-xs [overflow-wrap:anywhere] whitespace-pre-wrap">
                 {children || '\u2014'}
             </pre>
         </div>
@@ -324,13 +324,8 @@ function AdaptiveTextBlock({
     className?: string;
 }) {
     return (
-        <div
-            className={cn(
-                'max-h-40 min-h-7 overflow-auto rounded-md',
-                className
-            )}
-        >
-            <pre className="text-muted-foreground m-0 min-w-0 font-sans text-xs whitespace-pre-wrap">
+        <div className={cn('min-h-7 min-w-0 rounded-md', className)}>
+            <pre className="text-muted-foreground m-0 min-w-0 font-sans text-xs [overflow-wrap:anywhere] whitespace-pre-wrap">
                 {children || '\u2014'}
             </pre>
         </div>

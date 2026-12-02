@@ -230,10 +230,13 @@ The parts most likely to be damaged by an unrelated edit, with where they live:
   The viewed author's public VRChat ID stays as the search term. Never generate, read or
   send an install/tracking ID for these requests or avatar searches; keep the fork's
   contact user agent. Your own avatar count uses VRChat, not external providers.
-  Optional providers are listed in `data/avatar-providers.json`; adding suggestions
-  must never enable them automatically or change the selected provider. Keep native
-  author queries, result limits, cache intervals, pacing, and cancellation shared
-  between search and counts. See `docs/AVATAR_PROVIDERS.md` for source policies.
+  Providers in `data/avatar-providers.json` join the existing built-ins and are
+  enabled by default. Add missing built-ins to existing configurations while
+  preserving the selected provider, order, custom URLs, and explicit off switches.
+  Keep native author queries, result limits, cache intervals, pacing, and
+  cancellation shared between search and counts. Search results arrive
+  progressively, deduplicate by avatar ID, and merge complementary metadata.
+  See `docs/AVATAR_PROVIDERS.md` for source policies.
 - **Adoption count** - `crates/runtime-host-desktop/src/adoption_census.rs`,
   `ExternalApiScope::AdoptionCensus` in `crates/contracts/src/external_api.rs`,
   the card at the bottom of Settings > Advanced. The only thing the app

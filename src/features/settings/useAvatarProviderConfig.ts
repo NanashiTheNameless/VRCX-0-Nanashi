@@ -92,20 +92,11 @@ export function useAvatarProviderConfig({ commit }: AvatarProviderConfigDeps) {
         );
     }
 
-    function addAvatarProvider(provider = '') {
-        const nextConfig: AvatarProviderConfig = {
+    function addAvatarProvider() {
+        applyAvatarProviderConfig({
             ...avatarProviderConfigRef.current,
-            providerList: [
-                ...avatarProviderConfigRef.current.providerList.filter(
-                    (entry) => entry || !provider
-                ),
-                provider
-            ]
-        };
-        applyAvatarProviderConfig(nextConfig);
-        if (provider) {
-            commit(() => saveAvatarProviderConfig(nextConfig));
-        }
+            providerList: [...avatarProviderConfigRef.current.providerList, '']
+        });
     }
 
     function removeAvatarProvider(index: number) {

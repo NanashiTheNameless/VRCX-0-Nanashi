@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { AvatarSearchProviderConfig } from '@/repositories/avatarSearchProviderRepository';
-import avatarSearchProviderRepository from '@/repositories/avatarSearchProviderRepository';
+import avatarSearchProviderRepository, {
+    isDefaultAvatarProvider
+} from '@/repositories/avatarSearchProviderRepository';
 import { toast } from '@/services/toastService';
 import { HintTooltip } from '@/ui/hint-tooltip';
 import { Button } from '@/ui/shadcn/button';
@@ -21,8 +23,6 @@ import {
     InputGroupButton,
     InputGroupInput
 } from '@/ui/shadcn/input-group';
-
-import { AvatarProviderSuggestions } from './AvatarProviderSuggestions';
 
 function providerListKey(providerList: unknown) {
     return JSON.stringify(
@@ -137,18 +137,6 @@ export function AvatarProviderSettingsDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <FieldGroup className="gap-2">
-                    <AvatarProviderSuggestions
-                        providerList={draftProviderList}
-                        disabled={isSaving}
-                        onAdd={(url) => {
-                            const next = [
-                                ...draftProviderList.filter(Boolean),
-                                url
-                            ];
-                            setDraftProviderList(next);
-                            void saveProviderList(next);
-                        }}
-                    />
                     {draftProviderList.map((provider, index) => (
                         <Field
                             key={`avatar-provider-${index}`}
@@ -166,6 +154,7 @@ export function AvatarProviderSettingsDialog({
                                     id={`avatar-provider-${index}`}
                                     value={provider}
                                     disabled={isSaving}
+                                    readOnly={isDefaultAvatarProvider(provider)}
                                     onChange={(event) =>
                                         updateProvider(
                                             index,
@@ -176,25 +165,27 @@ export function AvatarProviderSettingsDialog({
                                         saveProviderList();
                                     }}
                                 />
-                                <InputGroupAddon align="inline-end">
-                                    <HintTooltip
-                                        label={t(
-                                            'accessibility.remove_avatar_provider',
-                                            { number: index + 1 }
-                                        )}
-                                    >
-                                        <InputGroupButton
-                                            type="button"
-                                            size="icon-xs"
-                                            disabled={isSaving}
-                                            onClick={() =>
-                                                removeProvider(index)
-                                            }
+                                {!isDefaultAvatarProvider(provider) ? (
+                                    <InputGroupAddon align="inline-end">
+                                        <HintTooltip
+                                            label={t(
+                                                'accessibility.remove_avatar_provider',
+                                                { number: index + 1 }
+                                            )}
                                         >
-                                            <Trash2Icon data-icon="inline-start" />
-                                        </InputGroupButton>
-                                    </HintTooltip>
-                                </InputGroupAddon>
+                                            <InputGroupButton
+                                                type="button"
+                                                size="icon-xs"
+                                                disabled={isSaving}
+                                                onClick={() =>
+                                                    removeProvider(index)
+                                                }
+                                            >
+                                                <Trash2Icon data-icon="inline-start" />
+                                            </InputGroupButton>
+                                        </HintTooltip>
+                                    </InputGroupAddon>
+                                ) : null}
                             </InputGroup>
                         </Field>
                     ))}

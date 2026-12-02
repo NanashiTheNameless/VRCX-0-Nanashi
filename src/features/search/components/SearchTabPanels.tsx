@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { SearchPagination } from '@/components/search/SearchPagination';
 import { cn } from '@/lib/utils';
 import type { LanguageOption } from '@/shared/utils/userLanguage';
@@ -175,6 +177,7 @@ export function SearchAvatarTabPanel({
     onClear: () => void;
     onConfigureAvatarProvider: () => void;
 }) {
+    const { t } = useTranslation();
     return (
         <TabsContent
             value="avatar"
@@ -188,7 +191,7 @@ export function SearchAvatarTabPanel({
                         pagination.show && 'pb-14'
                     )}
                 >
-                    {isLoading ? (
+                    {isLoading && results.length === 0 ? (
                         <SearchLoadingState />
                     ) : results.length > 0 ? (
                         <div className="grid [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))] gap-4">
@@ -207,6 +210,14 @@ export function SearchAvatarTabPanel({
                             }
                         />
                     )}
+                    {isLoading && results.length > 0 ? (
+                        <p
+                            role="status"
+                            className="text-muted-foreground py-2 text-center text-sm"
+                        >
+                            {t('view.search.avatar.searching_providers')}
+                        </p>
+                    ) : null}
                 </div>
             </div>
             <SearchPagination

@@ -6,18 +6,26 @@ lookup sends the viewed author's public VRChat ID. The app does not create or
 send a VRCX-ID or another install/tracking ID with avatar searches or counts.
 
 Manage providers in Settings > Integrations > Remote Avatar Database, or in the
-Avatar search provider dialog. VRCDB, avtrDB, and VRCNDb remain the existing
-built-in providers. Existing order, selected provider, disabled providers, and
-custom URLs are preserved. New optional providers are added only when you click
-Add; their buttons do not contact the services.
+Avatar search provider dialog. VRCDB, avtrDB, VRCNDb, AviSeek, NekoSuneVR, and
+VRCove are built-in providers, enabled by default. Missing built-ins are added to
+existing configurations. Existing order, selected provider, custom URLs, the
+Remote Avatar Database master switch, and explicit provider off switches are
+preserved. Built-ins can be switched off; custom URLs can still be added.
 
-Search queries all active providers and merges matching avatar IDs. The selected
-provider supplies other users' avatar counts while enabled; switched-off
+Search queries all active providers in parallel and shows results as each one
+finishes. Matching avatar IDs produce a single result: earlier providers retain
+priority for conflicting values, while missing fields, nested metadata, tags,
+and platform lists are combined for more complete records. Results can be paged
+while other providers are still searching. A provider that takes more than 15
+seconds is canceled without losing results from the others. Starting another
+search or clearing it cancels pending requests and ignores late responses.
+
+The selected provider supplies other users' avatar counts while enabled; switched-off
 providers are not contacted for counts. Your own count comes from VRChat.
 Third-party indexes can be incomplete or stale, so a count is the number of
 matching indexed avatars returned, not a guaranteed total of all uploads.
 
-## Optional providers
+## Additional built-in providers
 
 | Provider                  | Native VRCX endpoint                                   | Request policy in this app                                                                 |
 | ------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
@@ -35,8 +43,9 @@ user agent, and no Referer, authorization, or VRCX-ID header. Request pacing,
 server-directed `Retry-After` pauses, and cached responses are shared between
 search and profile counts. A canceled search drops its HTTP request or queued
 wait. Cancellation tokens stay inside the app and never reach a provider.
-Requests have a 45-second deadline and an 8 MiB response limit. Failed requests
-are not cached; successful providers still contribute results if another fails.
+The search interface imposes a 15-second deadline per provider. Native requests
+have a 45-second safety deadline and an 8 MiB response limit. Failed requests are
+not cached; successful providers still contribute results if another fails.
 
 The native endpoints return bounded result arrays without a documented search
 cursor. The app paginates that returned set locally, without inventing offset
@@ -60,9 +69,9 @@ availability guarantee or a complete audit of each provider's data sources.
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | [avtrDB](https://avtrdb.com/)                           | Existing `/v3/avatar/search/vrcx` returned HTTP 200 and a valid avatar before its agent-access restriction was discovered.                                                                                        | Already supported; no duplicate. No further automated requests after reading the restriction.                                                 |
 | [VRCNDb](https://db.vrcnext.com/)                       | Existing `/api/vrcx` returned HTTP 403 with a usage-limit ban message. Without an ID, with a temporary VRCX-ID, and with that ID plus the repository Referer, every comparison returned the same 403 ban message. | Preserve existing configuration; availability could not be verified here. Do not bypass the restriction or infer that VRCX-ID is required.    |
-| [AviSeek](https://aviseek.vrchatlegends.com/)           | HTTP 200; text and author queries returned valid arrays without IDs or Referer.                                                                                                                                   | Added as an optional provider.                                                                                                                |
-| [NekoSuneVR](https://vrcavatarsearch.nekosunevr.co.uk/) | HTTP 200; text and author queries returned valid arrays without IDs or Referer.                                                                                                                                   | Added as an optional provider.                                                                                                                |
-| [VRCove](https://vrcove.st/)                            | HTTP 200; text and author queries returned valid arrays without IDs or Referer.                                                                                                                                   | Added as an optional provider.                                                                                                                |
+| [AviSeek](https://aviseek.vrchatlegends.com/)           | HTTP 200; text and author queries returned valid arrays without IDs or Referer.                                                                                                                                   | Built in and enabled by default.                                                                                                              |
+| [NekoSuneVR](https://vrcavatarsearch.nekosunevr.co.uk/) | HTTP 200; text and author queries returned valid arrays without IDs or Referer.                                                                                                                                   | Built in and enabled by default.                                                                                                              |
+| [VRCove](https://vrcove.st/)                            | HTTP 200; text and author queries returned valid arrays without IDs or Referer.                                                                                                                                   | Built in and enabled by default.                                                                                                              |
 | [Cute Avatar Database](https://avtr.icu/)               | The canonical host failed local TLS certificate validation. Its official `avtr.zuxi.dev` alias returned HTTP 403 asking for a different user-agent format, both without Referer and with the repository URL.      | Excluded pending successful verification with the fork's normal identity and valid TLS. Do not disable TLS checks or impersonate another app. |
 | [VRCDB](https://vrcdb.com/)                             | Existing `https://vrcx.vrcdb.com/avatars/Avatar/VRCX` returned HTTP 200 and 1000 valid search records despite `n=1`.                                                                                              | Already supported; normalized `avatarName` for display. No default change.                                                                    |
 
@@ -141,7 +150,7 @@ bypassed a ban or challenge or submitted avatars or account information.
 | [VRC Nexus](https://vrc-nexus.com/)                                | AviSeek already documents coverage of its index. No separate documented, verified public VRCX endpoint was located; avoid an overlapping additional provider.                                                                                                                                                                                      |
 | [just-h.party](https://github.com/vrcx-team/VRCX/discussions/1819) | The upstream VRCX maintainer confirms the service was shut down. Existing migration away from its old URL remains in place.                                                                                                                                                                                                                        |
 
-To repeat the optional providers' native HTTP check manually, run
+To repeat the three additional providers' native HTTP check manually, run
 `cargo test -p vrcx-0-vrchat-client --lib live_optional_avatar_provider_searches_without_ids_or_referer -- --ignored --nocapture`.
 It contacts only the three documented optional public endpoints; ordinary unit
 tests use no live providers. Do not extend automated checks to avtrDB without

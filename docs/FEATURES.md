@@ -50,8 +50,10 @@ avatar counts while Remote Avatar Database is enabled. The search needs the view
 public VRChat ID; it never generates or sends an install or tracking ID. Your own avatar
 count comes from VRChat. Avatar searches also send no install or tracking ID.
 
-External avatar search also offers optional AviSeek (VRChat Legends), NekoSuneVR,
-and VRCove providers. Adding one is a manual choice and keeps the existing default.
+All six supported avatar databases are enabled by default, including AviSeek
+(VRChat Legends), NekoSuneVR, and VRCove. Existing off switches and the selected
+provider are preserved. Search shows results as providers respond, deduplicates
+avatar IDs, and merges complementary metadata for more complete results.
 See [External avatar providers](AVATAR_PROVIDERS.md) for privacy, limits, and the
 provider investigation.
 

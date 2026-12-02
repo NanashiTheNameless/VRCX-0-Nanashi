@@ -124,9 +124,10 @@ Search VRChat by:
   public, private or all, and sort by name. If the provider's server blocks the request (for
   example a Cloudflare block or challenge page), the app says so with the HTTP status; try again
   later or switch providers. Other failed searches also show the HTTP status.
-  Optional AviSeek (VRChat Legends), NekoSuneVR, and VRCove providers can be added
-  from the provider dialog. Results from active providers are combined and
-  deduplicated. See [External avatar providers](AVATAR_PROVIDERS.md) for limits
+  All six built-in providers are enabled by default, with individual off switches
+  preserved. Results appear as each provider responds and are deduplicated by
+  avatar ID, combining missing metadata from other providers. Slow providers
+  time out after 15 seconds without holding up results from the others. See [External avatar providers](AVATAR_PROVIDERS.md) for limits
   and privacy.
 - **Group**.
 - **Explore** shows popular and newly discovered worlds with their instance counts, and can

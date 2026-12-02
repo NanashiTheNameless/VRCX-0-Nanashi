@@ -34,7 +34,6 @@ export function useSearchPagination<
     avatarResults,
     groupRequest,
     groupResults,
-    isAvatarLoading,
     isGroupLoading,
     isUserLoading,
     isWorldLoading,
@@ -201,7 +200,7 @@ export function useSearchPagination<
         if (activeTab === 'avatar') {
             const offset = avatarRequest?.offset ?? 0;
             return {
-                show: avatarResults.length > 0 && !isAvatarLoading,
+                show: avatarResults.length > 0,
                 page: pageOf(offset, avatarPageSize),
                 prevDisabled: offset <= 0,
                 nextDisabled: offset + avatarPageSize >= avatarResults.length,
@@ -241,7 +240,6 @@ export function useSearchPagination<
         avatarResults.length,
         groupRequest,
         groupResults.length,
-        isAvatarLoading,
         isGroupLoading,
         isUserLoading,
         isWorldLoading,

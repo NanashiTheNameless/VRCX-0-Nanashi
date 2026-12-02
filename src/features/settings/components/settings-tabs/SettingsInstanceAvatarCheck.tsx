@@ -83,7 +83,8 @@ export function SettingsInstanceAvatarCheck() {
                 try {
                     const search = await avatarSearchProviderRepository.search({
                         providers: config.activeProviders,
-                        query: avatarName
+                        query: avatarName,
+                        signal: controller.signal
                     });
                     candidates = search.avatars.filter(
                         (avatar) =>

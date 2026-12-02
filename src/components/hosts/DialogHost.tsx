@@ -130,6 +130,8 @@ export function DialogHost() {
                         isAvatarDialog
                         ? 'entity-dialog bg-(--entity-dialog-ground) sm:w-[min(96vw,72rem)] sm:!max-w-[min(96vw,72rem)]'
                         : 'sm:w-[65rem] sm:!max-w-[65rem]',
+                    isUserDialog &&
+                        'sm:w-max sm:!max-w-[96vw] sm:min-w-[min(96vw,72rem)]',
                     isForkMaintainerDialog && 'fork-maintainer-dialog dark'
                 )}
             >

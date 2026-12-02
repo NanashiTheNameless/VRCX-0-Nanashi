@@ -1,5 +1,6 @@
 import {
     ChevronRightIcon,
+    ChevronLeftIcon,
     CopyIcon,
     MoreHorizontalIcon,
     ExternalLinkIcon
@@ -9,6 +10,8 @@ import {
     type ComponentType,
     type CSSProperties,
     createContext,
+    useCallback,
+    useRef,
     type ReactNode,
     use,
     useEffect,
@@ -166,18 +169,100 @@ function EntityDialogTabs({
     keptTabs?: ReadonlySet<string>;
     children?: ReactNode;
 }) {
+    const { t } = useTranslation();
+    const tabListRef = useRef<HTMLDivElement>(null);
+    const [scrollable, setScrollable] = useState({ left: false, right: false });
+    const updateScroll = useCallback(() => {
+        const list = tabListRef.current;
+        if (!list) return;
+        const left = list.scrollLeft > 1;
+        const right = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+        setScrollable((current) =>
+            current.left === left && current.right === right
+                ? current
+                : { left, right }
+        );
+    }, []);
+    useEffect(() => {
+        const list = tabListRef.current;
+        if (!list) return;
+        const onWheel = (event: WheelEvent) => {
+            if (event.deltaX || event.shiftKey || !event.deltaY) return;
+            const units =
+                event.deltaMode === 1
+                    ? 16
+                    : event.deltaMode === 2
+                      ? list.clientWidth
+                      : 1;
+            const next = Math.max(
+                0,
+                Math.min(
+                    list.scrollWidth - list.clientWidth,
+                    list.scrollLeft + event.deltaY * units
+                )
+            );
+            if (next !== list.scrollLeft) {
+                event.preventDefault();
+                list.scrollLeft = next;
+                updateScroll();
+            }
+        };
+        const observer =
+            typeof ResizeObserver === 'undefined'
+                ? null
+                : new ResizeObserver(updateScroll);
+        observer?.observe(list);
+        for (const child of list.children) {
+            if (child.getAttribute('role') === 'tab') observer?.observe(child);
+        }
+        list.addEventListener('wheel', onWheel, { passive: false });
+        window.addEventListener('resize', updateScroll);
+        updateScroll();
+        return () => {
+            observer?.disconnect();
+            list.removeEventListener('wheel', onWheel);
+            window.removeEventListener('resize', updateScroll);
+        };
+    }, [tabs, updateScroll]);
+    useEffect(() => {
+        const selected = Array.from(
+            tabListRef.current?.querySelectorAll<HTMLElement>(
+                '[data-entity-tab]'
+            ) ?? []
+        ).find((tab) => tab.dataset.entityTab === value);
+        selected?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        updateScroll();
+    }, [value, updateScroll]);
+    function scrollTabs(direction: number) {
+        const list = tabListRef.current;
+        if (!list) return;
+        list.scrollLeft = Math.max(
+            0,
+            Math.min(
+                list.scrollWidth - list.clientWidth,
+                list.scrollLeft + direction * list.clientWidth * 0.75
+            )
+        );
+        updateScroll();
+    }
     const tabList = (
         <TabsList
+            ref={tabListRef}
             variant="underline"
-            className={cn(
-                'no-scrollbar relative flex h-11 min-h-11 w-full justify-start overflow-x-auto overflow-y-hidden rounded-none bg-transparent p-0',
-                actions ? 'min-w-0 flex-1' : 'border-b'
-            )}
+            onScroll={updateScroll}
+            onFocusCapture={(event) => {
+                (event.target as HTMLElement).scrollIntoView?.({
+                    block: 'nearest',
+                    inline: 'nearest'
+                });
+            }}
+            className="no-scrollbar relative flex h-11 min-h-11 max-w-full min-w-0 flex-1 justify-start overflow-x-auto overflow-y-hidden rounded-none bg-transparent p-0"
         >
             {tabs.map((tab) => (
                 <TabsTrigger
                     key={tab.value}
                     value={tab.value}
+                    data-entity-tab={tab.value}
                     className="text-muted-foreground hover:text-foreground h-11 flex-none rounded-none border-0 bg-transparent px-2.5 shadow-none after:hidden data-active:bg-transparent data-active:shadow-none"
                 >
                     {tab.label}
@@ -189,18 +274,42 @@ function EntityDialogTabs({
         <Tabs
             value={value}
             onValueChange={onValueChange}
-            className="flex min-h-0 flex-1 flex-col gap-0"
+            className="flex min-h-0 min-w-0 flex-1 flex-col gap-0"
         >
-            {actions ? (
-                <div className="flex min-w-0 items-center gap-2 border-b">
-                    {tabList}
+            <div className="flex min-w-0 shrink-0 items-center gap-1 border-b">
+                {scrollable.left || scrollable.right ? (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="shrink-0"
+                        aria-label={t('accessibility.scroll_tabs_left')}
+                        disabled={!scrollable.left}
+                        onClick={() => scrollTabs(-1)}
+                    >
+                        <ChevronLeftIcon />
+                    </Button>
+                ) : null}
+                {tabList}
+                {scrollable.left || scrollable.right ? (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="shrink-0"
+                        aria-label={t('accessibility.scroll_tabs_right')}
+                        disabled={!scrollable.right}
+                        onClick={() => scrollTabs(1)}
+                    >
+                        <ChevronRightIcon />
+                    </Button>
+                ) : null}
+                {actions ? (
                     <div className="flex shrink-0 items-center gap-1">
                         {actions}
                     </div>
-                </div>
-            ) : (
-                tabList
-            )}
+                ) : null}
+            </div>
             <EntityDialogKeptTabsContext value={keptTabs}>
                 {children}
             </EntityDialogKeptTabsContext>

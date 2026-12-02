@@ -1959,7 +1959,8 @@
                 "all": "All",
                 "public": "Public",
                 "private": "Private",
-                "sort_name": "Sort by name"
+                "sort_name": "Sort by name",
+                "searching_providers": "Searching other providers..."
             },
             "group": {
                 "header": "Group"
@@ -8473,9 +8474,7 @@
         "avatar_database_provider": {
             "header": "Avatar Database Provider",
             "description": "Manage avatar search provider endpoints.",
-            "add_provider": "Add Provider",
-            "available_providers": "Optional providers. Adding one sends searches to that service.",
-            "add_named_provider": "Add {name}"
+            "add_provider": "Add Provider"
         },
         "favorite_import": {
             "action": {
@@ -9193,7 +9192,9 @@
         "player": "player",
         "remove_value": "Remove {value}",
         "add_table_page_size": "Add table page size",
-        "column_width_value": "{value} pixels"
+        "column_width_value": "{value} pixels",
+        "scroll_tabs_left": "Scroll tabs left",
+        "scroll_tabs_right": "Scroll tabs right"
     },
     "status_bar": {
         "do_not_disturb": "Do Not Disturb",

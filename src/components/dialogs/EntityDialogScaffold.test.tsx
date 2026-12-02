@@ -105,3 +105,75 @@ describe('EntityDialogTabContent', () => {
         expect(screen.getByText('groups panel')).not.toBeNull();
     });
 });
+
+describe('EntityDialogTabs scrolling', () => {
+    afterEach(cleanup);
+    const tabs = [
+        { value: 'info', label: 'Info' },
+        { value: 'profile-history', label: 'Profile History' },
+        { value: 'mutual', label: 'Mutual Friends' },
+        { value: 'groups', label: 'Groups' },
+        { value: 'avatars', label: 'Avatars' },
+        { value: 'json', label: 'JSON' }
+    ];
+    it('scrolls overflowing tabs with the wheel and arrow controls and stops at each boundary', () => {
+        render(
+            <EntityDialogTabs
+                value="info"
+                onValueChange={vi.fn()}
+                tabs={tabs}
+            />
+        );
+        const list = screen.getByRole('tablist');
+        Object.defineProperties(list, {
+            clientWidth: { value: 200, configurable: true },
+            scrollWidth: { value: 900, configurable: true }
+        });
+        fireEvent.scroll(list);
+        const left = screen.getByRole('button', {
+            name: 'accessibility.scroll_tabs_left'
+        }) as HTMLButtonElement;
+        const right = screen.getByRole('button', {
+            name: 'accessibility.scroll_tabs_right'
+        }) as HTMLButtonElement;
+        expect(left.disabled).toBe(true);
+        expect(right.disabled).toBe(false);
+        fireEvent.click(right);
+        expect(list.scrollLeft).toBeGreaterThan(0);
+        expect(left.disabled).toBe(false);
+        expect(fireEvent.wheel(list, { deltaY: 1000, cancelable: true })).toBe(
+            false
+        );
+        expect(list.scrollLeft).toBe(700);
+        expect(right.disabled).toBe(true);
+        expect(fireEvent.wheel(list, { deltaY: 10, cancelable: true })).toBe(
+            true
+        );
+        fireEvent.wheel(list, { deltaY: -1000, cancelable: true });
+        expect(list.scrollLeft).toBe(0);
+        expect(left.disabled).toBe(true);
+    });
+    it('reveals the selected tab when its value changes', () => {
+        const view = render(
+            <EntityDialogTabs
+                value="info"
+                onValueChange={vi.fn()}
+                tabs={tabs}
+            />
+        );
+        const last = screen.getByRole('tab', { name: 'JSON' });
+        const reveal = vi.fn();
+        Object.defineProperty(last, 'scrollIntoView', { value: reveal });
+        view.rerender(
+            <EntityDialogTabs
+                value="json"
+                onValueChange={vi.fn()}
+                tabs={tabs}
+            />
+        );
+        expect(reveal).toHaveBeenCalledWith({
+            block: 'nearest',
+            inline: 'nearest'
+        });
+    });
+});

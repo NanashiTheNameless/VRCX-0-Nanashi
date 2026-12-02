@@ -28,19 +28,29 @@ vi.mock('./avatarProfileRepository', () => ({
     }
 }));
 
-import { OPTIONAL_AVATAR_PROVIDERS } from '@/domain/avatars/avatarProviders';
+import { CATALOG_AVATAR_PROVIDERS } from '@/domain/avatars/avatarProviders';
 import { commands } from '@/platform/tauri/bindings';
 import { publishPreferenceChanged } from '@/shared/events/preferenceEvents';
 
 import avatarProfileRepository from './avatarProfileRepository';
 import avatarSearchProviderRepository, {
-    isDefaultAvatarProvider
+    isDefaultAvatarProvider,
+    mergeAvatarResults
 } from './avatarSearchProviderRepository';
 import configRepository from './configRepository';
 
 const AVTRDB_PROVIDER = 'https://api.avtrdb.com/v3/avatar/search/vrcx';
 const VRCDB_PROVIDER = 'https://vrcx.vrcdb.com/avatars/Avatar/VRCX';
 const VRCNDB_PROVIDER = 'https://db.vrcnext.com/api/vrcx';
+const CATALOG_PROVIDER_URLS = CATALOG_AVATAR_PROVIDERS.map(
+    (provider) => provider.url
+);
+const ALL_DEFAULT_PROVIDERS = [
+    VRCDB_PROVIDER,
+    AVTRDB_PROVIDER,
+    VRCNDB_PROVIDER,
+    ...CATALOG_PROVIDER_URLS
+];
 const DISABLED_PROVIDERS_KEY = 'VRCX_0_Nanashi_avatarSearchDisabledProviders';
 type ConfigFallback = string | number | boolean | null;
 type NormalizedAvatar = { id: string };
@@ -109,6 +119,7 @@ describe('AvatarSearchProviderRepository', () => {
             customProvider,
             VRCDB_PROVIDER,
             VRCNDB_PROVIDER,
+            ...CATALOG_PROVIDER_URLS,
             selectedProvider
         ];
         vi.mocked(configRepository.getString).mockImplementation(
@@ -183,7 +194,8 @@ describe('AvatarSearchProviderRepository', () => {
         );
         expect(url.searchParams.get('search')).toBe('alpha');
         expect(url.searchParams.get('n')).toBe('5000');
-        expect(Object.keys(request)).toEqual(['url']);
+        expect(Object.keys(request)).toEqual(['url', 'requestId']);
+        expect(request.requestId).toBeTruthy();
         expect(configRepository.setString).not.toHaveBeenCalled();
         expect(avatarProfileRepository.normalize).toHaveBeenNthCalledWith(
             1,
@@ -246,16 +258,69 @@ describe('AvatarSearchProviderRepository', () => {
             avatarSearchProviderRepository.getConfig()
         ).resolves.toMatchObject({
             enabled: true,
-            providerList: [VRCDB_PROVIDER, AVTRDB_PROVIDER, VRCNDB_PROVIDER],
+            providerList: ALL_DEFAULT_PROVIDERS,
             selectedProvider: VRCDB_PROVIDER,
-            activeProviders: [VRCDB_PROVIDER, AVTRDB_PROVIDER, VRCNDB_PROVIDER]
+            activeProviders: ALL_DEFAULT_PROVIDERS
         });
 
         expect(configRepository.setString).toHaveBeenCalledWith(
             'VRCX_avatarRemoteDatabaseProviderList',
-            JSON.stringify([VRCDB_PROVIDER, AVTRDB_PROVIDER, VRCNDB_PROVIDER])
+            JSON.stringify(ALL_DEFAULT_PROVIDERS)
         );
     });
+
+    it.each([true, false])(
+        'adds missing providers to existing settings and preserves explicit opt-outs (enabled=%s)',
+        async (enabled) => {
+            const selected = 'https://custom.example.test/search';
+            const initial = [
+                AVTRDB_PROVIDER,
+                selected,
+                VRCDB_PROVIDER,
+                VRCNDB_PROVIDER
+            ];
+            const disabled = [AVTRDB_PROVIDER, CATALOG_PROVIDER_URLS[2]];
+            const stored: Record<string, string> = {
+                VRCX_avatarRemoteDatabaseProviderList: JSON.stringify(initial),
+                VRCX_avatarRemoteDatabaseProvider: selected,
+                [DISABLED_PROVIDERS_KEY]: JSON.stringify(disabled)
+            };
+            vi.mocked(configRepository.getBool).mockResolvedValue(enabled);
+            vi.mocked(configRepository.getString).mockImplementation(
+                (key, fallback = '') =>
+                    Promise.resolve(stored[key] ?? String(fallback))
+            );
+            vi.mocked(configRepository.setString).mockImplementation(
+                async (key, value) => {
+                    stored[key] = value;
+                    return null;
+                }
+            );
+            const config = await avatarSearchProviderRepository.getConfig();
+            expect(config.providerList).toEqual([
+                ...initial,
+                ...CATALOG_PROVIDER_URLS
+            ]);
+            expect(config.selectedProvider).toBe(selected);
+            expect(config.enabled).toBe(enabled);
+            expect(config.disabledProviders).toEqual(disabled);
+            expect(config.activeProviders).toEqual([
+                selected,
+                VRCDB_PROVIDER,
+                VRCNDB_PROVIDER,
+                ...CATALOG_PROVIDER_URLS.slice(0, 2)
+            ]);
+            expect(
+                JSON.parse(stored.VRCX_avatarRemoteDatabaseProviderList)
+            ).toEqual(config.providerList);
+            vi.mocked(configRepository.setString).mockClear();
+            expect(
+                (await avatarSearchProviderRepository.getConfig())
+                    .activeProviders
+            ).toEqual(config.activeProviders);
+            expect(configRepository.setString).not.toHaveBeenCalled();
+        }
+    );
 
     it('validates provider and English-equivalent query length', async () => {
         await expect(
@@ -300,7 +365,8 @@ describe('AvatarSearchProviderRepository', () => {
                 AVTRDB_PROVIDER,
                 'https://custom.example.test/search',
                 VRCDB_PROVIDER,
-                VRCNDB_PROVIDER
+                VRCNDB_PROVIDER,
+                ...CATALOG_PROVIDER_URLS
             ],
             selectedProvider: AVTRDB_PROVIDER,
             disabledProviders: [],
@@ -308,7 +374,8 @@ describe('AvatarSearchProviderRepository', () => {
                 AVTRDB_PROVIDER,
                 'https://custom.example.test/search',
                 VRCDB_PROVIDER,
-                VRCNDB_PROVIDER
+                VRCNDB_PROVIDER,
+                ...CATALOG_PROVIDER_URLS
             ]
         });
 
@@ -319,7 +386,8 @@ describe('AvatarSearchProviderRepository', () => {
                     AVTRDB_PROVIDER,
                     'https://custom.example.test/search',
                     VRCDB_PROVIDER,
-                    VRCNDB_PROVIDER
+                    VRCNDB_PROVIDER,
+                    ...CATALOG_PROVIDER_URLS
                 ])
             ],
             ['VRCX_avatarRemoteDatabase', 'true'],
@@ -334,7 +402,8 @@ describe('AvatarSearchProviderRepository', () => {
                     AVTRDB_PROVIDER,
                     'https://custom.example.test/search',
                     VRCDB_PROVIDER,
-                    VRCNDB_PROVIDER
+                    VRCNDB_PROVIDER,
+                    ...CATALOG_PROVIDER_URLS
                 ],
                 selectedProvider: AVTRDB_PROVIDER,
                 disabledProviders: [],
@@ -342,7 +411,8 @@ describe('AvatarSearchProviderRepository', () => {
                     AVTRDB_PROVIDER,
                     'https://custom.example.test/search',
                     VRCDB_PROVIDER,
-                    VRCNDB_PROVIDER
+                    VRCNDB_PROVIDER,
+                    ...CATALOG_PROVIDER_URLS
                 ]
             }
         );
@@ -386,12 +456,13 @@ describe('AvatarSearchProviderRepository', () => {
         expect(readded.activeProviders).toEqual([
             removed,
             VRCDB_PROVIDER,
-            VRCNDB_PROVIDER
+            VRCNDB_PROVIDER,
+            ...CATALOG_PROVIDER_URLS
         ]);
     });
 
-    it('preserves the selected optional provider and its disabled state when normalizing a trailing slash', async () => {
-        const provider = OPTIONAL_AVATAR_PROVIDERS[0].url;
+    it('preserves the selected catalog provider and its disabled state when normalizing a trailing slash', async () => {
+        const provider = CATALOG_AVATAR_PROVIDERS[0].url;
         vi.mocked(configRepository.getString).mockImplementation(
             (key, fallback = '') =>
                 Promise.resolve(
@@ -411,6 +482,41 @@ describe('AvatarSearchProviderRepository', () => {
         ).toHaveLength(1);
         expect(config.disabledProviders).toEqual([provider]);
         expect(config.activeProviders).not.toContain(provider);
+    });
+
+    it('adds defaults without duplicating a native endpoint configured with a query, preserving its selection and off switch', async () => {
+        const canonical = CATALOG_PROVIDER_URLS[0];
+        const custom = canonical + '/?source=user-configured';
+        vi.mocked(configRepository.getString).mockImplementation(
+            (key, fallback = '') =>
+                Promise.resolve(
+                    key === 'VRCX_avatarRemoteDatabaseProviderList'
+                        ? JSON.stringify([VRCDB_PROVIDER, custom])
+                        : key === 'VRCX_avatarRemoteDatabaseProvider'
+                          ? canonical
+                          : key === DISABLED_PROVIDERS_KEY
+                            ? JSON.stringify([canonical])
+                            : String(fallback)
+                )
+        );
+        const config = await avatarSearchProviderRepository.getConfig();
+        expect(config.providerList).toHaveLength(6);
+        expect(config.providerList).toContain(custom);
+        expect(config.providerList).not.toContain(canonical);
+        expect(config.selectedProvider).toBe(custom);
+        expect(config.disabledProviders).toEqual([custom]);
+        expect(config.activeProviders).not.toContain(custom);
+    });
+
+    it('contacts each native endpoint once even when equivalent URLs are supplied', async () => {
+        await avatarSearchProviderRepository.search({
+            providers: [
+                CATALOG_PROVIDER_URLS[0] + '/?n=1',
+                CATALOG_PROVIDER_URLS[0]
+            ],
+            query: 'cat'
+        });
+        expect(commands.appExternalApiAvatarSearchGet).toHaveBeenCalledTimes(1);
     });
 
     it('reads VRCDB avatarName without losing existing name formats', async () => {
@@ -438,7 +544,7 @@ describe('AvatarSearchProviderRepository', () => {
             ]
         });
         const result = await avatarSearchProviderRepository.search({
-            provider: OPTIONAL_AVATAR_PROVIDERS[1].url,
+            provider: CATALOG_AVATAR_PROVIDERS[1].url,
             query: 'cat'
         });
         expect(result.avatars[0].imageUrl).toBe(
@@ -456,18 +562,193 @@ describe('AvatarSearchProviderRepository', () => {
             'https://custom.example.test/search',
             VRCDB_PROVIDER,
             AVTRDB_PROVIDER,
-            VRCNDB_PROVIDER
+            VRCNDB_PROVIDER,
+            ...CATALOG_PROVIDER_URLS
         ]);
         for (const provider of [
             VRCDB_PROVIDER,
             AVTRDB_PROVIDER,
-            VRCNDB_PROVIDER
+            VRCNDB_PROVIDER,
+            ...CATALOG_PROVIDER_URLS
         ]) {
             expect(isDefaultAvatarProvider(provider)).toBe(true);
         }
         expect(
             isDefaultAvatarProvider('https://custom.example.test/search')
         ).toBe(false);
+    });
+
+    it('merges complementary nested metadata and lists without duplicating avatars or mutating inputs', () => {
+        const first = {
+            ...avatarProfileRepository.normalize({
+                id: 'avtr_shared',
+                name: 'Preferred',
+                authorName: ''
+            }),
+            tags: ['cat'],
+            platforms: ['pc'],
+            performance: { standalonewindows: 'Good' },
+            styles: { primary: 'Furry', secondary: '' }
+        };
+        const second = {
+            ...avatarProfileRepository.normalize({
+                id: 'avtr_shared',
+                name: 'Later',
+                authorName: 'Creator'
+            }),
+            tags: ['cat', 'quest'],
+            platforms: ['quest'],
+            performance: { standalonewindows: 'Poor', android: 'Excellent' },
+            styles: { primary: 'Other', secondary: 'Animal' }
+        };
+        const original = structuredClone(first);
+        const merged = mergeAvatarResults([[first], [second]]);
+        expect(merged).toHaveLength(1);
+        expect(merged[0]).toMatchObject({
+            id: 'avtr_shared',
+            name: 'Preferred',
+            authorName: 'Creator',
+            tags: ['cat', 'quest'],
+            platforms: ['pc', 'quest'],
+            performance: { standalonewindows: 'Good', android: 'Excellent' },
+            styles: { primary: 'Furry', secondary: 'Animal' }
+        });
+        expect(first).toEqual(original);
+    });
+
+    it('publishes deduplicated results before a slow provider finishes, then enriches them in provider order', async () => {
+        const slow = Promise.withResolvers<{
+            status: number;
+            avatars: { id: string; name?: string; authorName?: string }[];
+            serverBlocked: boolean;
+        }>();
+        vi.mocked(commands.appExternalApiAvatarSearchGet).mockImplementation(
+            ({ url }) =>
+                url?.startsWith('https://slow.example')
+                    ? slow.promise
+                    : Promise.resolve({
+                          status: 200,
+                          avatars: [
+                              {
+                                  id: 'avtr_shared',
+                                  name: 'Fast name',
+                                  authorName: 'Creator'
+                              },
+                              { id: 'avtr_fast', name: 'Fast only' }
+                          ],
+                          serverBlocked: false
+                      })
+        );
+        const onResults = vi.fn();
+        let finished = false;
+        const pending = avatarSearchProviderRepository
+            .search({
+                providers: [
+                    'https://slow.example/search',
+                    'https://fast.example/search'
+                ],
+                query: 'cat',
+                onResults
+            })
+            .then((result) => {
+                finished = true;
+                return result;
+            });
+        await vi.waitFor(() => expect(onResults).toHaveBeenCalledTimes(1));
+        expect(finished).toBe(false);
+        expect(
+            onResults.mock.calls[0][0].map(
+                (avatar: { id: string }) => avatar.id
+            )
+        ).toEqual(['avtr_shared', 'avtr_fast']);
+        slow.resolve({
+            status: 200,
+            avatars: [
+                { id: 'avtr_shared', name: 'Preferred name' },
+                { id: 'avtr_slow', name: 'Slow only' }
+            ],
+            serverBlocked: false
+        });
+        const result = await pending;
+        expect(result.avatars.map((avatar) => avatar.id)).toEqual([
+            'avtr_shared',
+            'avtr_slow',
+            'avtr_fast'
+        ]);
+        expect(result.avatars[0]).toMatchObject({
+            name: 'Preferred name',
+            authorName: 'Creator'
+        });
+        expect(onResults.mock.lastCall![0]).toEqual(result.avatars);
+    });
+
+    it('stops a stalled provider after 15 seconds while retaining completed results', async () => {
+        vi.useFakeTimers();
+        try {
+            vi.mocked(
+                commands.appExternalApiAvatarSearchGet
+            ).mockImplementation(({ url }) =>
+                url?.startsWith('https://stalled.example')
+                    ? new Promise(() => {})
+                    : Promise.resolve({
+                          status: 200,
+                          avatars: [{ id: 'avtr_fast', name: 'Fast' }],
+                          serverBlocked: false
+                      })
+            );
+            const onResults = vi.fn();
+            let finished = false;
+            const pending = avatarSearchProviderRepository
+                .search({
+                    providers: [
+                        'https://stalled.example/search',
+                        'https://fast.example/search'
+                    ],
+                    query: 'cat',
+                    onResults
+                })
+                .then((result) => {
+                    finished = true;
+                    return result;
+                });
+            await vi.advanceTimersByTimeAsync(0);
+            expect(onResults).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(14_999);
+            expect(finished).toBe(false);
+            await vi.advanceTimersByTimeAsync(1);
+            expect((await pending).avatars.map((avatar) => avatar.id)).toEqual([
+                'avtr_fast'
+            ]);
+            expect(
+                commands.appExternalApiAvatarSearchCancel
+            ).toHaveBeenCalledExactlyOnceWith(
+                vi.mocked(commands.appExternalApiAvatarSearchGet).mock
+                    .calls[0][0].requestId
+            );
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('cancels immediately even when the native request never settles', async () => {
+        vi.mocked(commands.appExternalApiAvatarSearchGet).mockReturnValue(
+            new Promise(() => {})
+        );
+        const controller = new AbortController();
+        const onResults = vi.fn();
+        const pending = avatarSearchProviderRepository.search({
+            provider: VRCDB_PROVIDER,
+            query: 'cat',
+            signal: controller.signal,
+            onResults
+        });
+        controller.abort();
+        await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+        expect(onResults).not.toHaveBeenCalled();
+        expect(commands.appExternalApiAvatarSearchCancel).toHaveBeenCalledTimes(
+            1
+        );
     });
 
     it('searches every provider in parallel and merges duplicate avatars', async () => {
@@ -543,7 +824,7 @@ describe('AvatarSearchProviderRepository', () => {
     });
 });
 
-describe('optional avatar providers', () => {
+describe('catalog avatar providers', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue({
@@ -556,7 +837,7 @@ describe('optional avatar providers', () => {
         );
     });
 
-    it.each(OPTIONAL_AVATAR_PROVIDERS)(
+    it.each(CATALOG_AVATAR_PROVIDERS)(
         'uses $name native parameters and result caps',
         async (provider) => {
             await avatarSearchProviderRepository.search({
@@ -589,7 +870,10 @@ describe('optional avatar providers', () => {
             expect(
                 vi.mocked(commands.appExternalApiAvatarSearchGet).mock
                     .lastCall![0]
-            ).toEqual({ url: authorUrl.toString() });
+            ).toEqual({
+                url: authorUrl.toString(),
+                requestId: expect.any(String)
+            });
         }
     );
 
@@ -623,7 +907,7 @@ describe('optional avatar providers', () => {
         );
         const controller = new AbortController();
         const search = avatarSearchProviderRepository.search({
-            providers: OPTIONAL_AVATAR_PROVIDERS.map(
+            providers: CATALOG_AVATAR_PROVIDERS.map(
                 (provider) => provider.url!
             ),
             query: 'cat',
@@ -648,7 +932,7 @@ describe('optional avatar providers', () => {
         controller.abort();
         await expect(
             avatarSearchProviderRepository.search({
-                provider: OPTIONAL_AVATAR_PROVIDERS[0].url,
+                provider: CATALOG_AVATAR_PROVIDERS[0].url,
                 query: 'cat',
                 signal: controller.signal
             })

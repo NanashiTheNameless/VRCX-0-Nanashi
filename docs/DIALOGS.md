@@ -11,6 +11,11 @@ preview so it looks good when pasted; the plain VRChat link is always available 
 
 ## User dialog
 
+The user dialog expands within the available window width for long content.
+When its tabs overflow, use the arrow buttons, mouse wheel, trackpad, or keyboard
+to reach every tab. Selecting a tab brings it into view. Long bios, notes, and
+memos grow with their contents; the tab scrolls when it reaches the window limit.
+
 ### What it shows
 
 - The user's name, status (Online, Join Me, Ask Me, Do Not Disturb, online on another

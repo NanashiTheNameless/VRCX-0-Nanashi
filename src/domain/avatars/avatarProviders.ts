@@ -1,12 +1,12 @@
 import providerCatalog from '../../../data/avatar-providers.json';
 
-export const OPTIONAL_AVATAR_PROVIDERS = providerCatalog;
+export const CATALOG_AVATAR_PROVIDERS = providerCatalog;
 
-export function optionalAvatarProvider(value: string) {
+export function catalogAvatarProvider(value: string) {
     try {
         const url = new URL(value);
         if (url.username || url.password) return undefined;
-        return OPTIONAL_AVATAR_PROVIDERS.find((provider) => {
+        return CATALOG_AVATAR_PROVIDERS.find((provider) => {
             const base = new URL(provider.url);
             return (
                 url.origin === base.origin &&
@@ -18,8 +18,8 @@ export function optionalAvatarProvider(value: string) {
     }
 }
 
-export function normalizeOptionalAvatarProvider(value: string): string {
-    const provider = optionalAvatarProvider(value);
+export function normalizeCatalogAvatarProvider(value: string): string {
+    const provider = catalogAvatarProvider(value);
     if (!provider) return value;
     const url = new URL(value);
     return url.search || url.hash ? value : provider.url;
