@@ -501,6 +501,10 @@ Things upstream merges keep bringing back or breaking:
 - **MCP and reminders**: upstream builds the MCP runtime without the fork's
   `reminders` field; make sure the assistant still gets it.
 - **Shared world collections and relay links** stay on RemoteSync.
+- **Desktop Overlay**: preserve avatar alignment with the first text line's
+  layout box in `crates/vr-overlay/ui/desktop_widget.slint`. Upstream cap-height
+  offsets break mixed-script alignment with DejaVu Sans. Run the `slint-ui`
+  tests with that font as well as the system default.
 - **Recorder**: keep the fork's install script, compose file, image, guide
   (`docs/RECORDER.md`), the Settings > Sync Options card, no beta channel,
   and the status bar icon hidden until a recorder is set up.
