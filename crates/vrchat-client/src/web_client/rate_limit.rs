@@ -14,8 +14,8 @@ const MIN_RATE_LIMIT_WAIT: Duration = Duration::from_secs(5);
 const MAX_BACKOFF: Duration = Duration::from_secs(15 * 60);
 const MAX_RETRY_AFTER: Duration = Duration::from_secs(60 * 60);
 
-// Only a server pause is shared across requests. Ordinary requests run
-// concurrently; bulk jobs pace themselves with their own RequestPacer.
+// VRChat shares only server pauses; ordinary API reads remain concurrent.
+// Public avatar providers also reserve a per-origin slot to respect their quotas.
 #[derive(Default)]
 pub(super) struct VrchatRateLimits {
     origins: Mutex<HashMap<String, Arc<Mutex<ApiRateLimit>>>>,
@@ -23,6 +23,7 @@ pub(super) struct VrchatRateLimits {
 
 pub(super) struct ApiRateLimit {
     not_before: Option<Instant>,
+    next_request: Option<Instant>,
     backoff: Duration,
 }
 
@@ -30,6 +31,7 @@ impl Default for ApiRateLimit {
     fn default() -> Self {
         Self {
             not_before: Some(Instant::now()),
+            next_request: None,
             backoff: MIN_RATE_LIMIT_WAIT,
         }
     }
@@ -42,10 +44,14 @@ impl VrchatRateLimits {
         vrchat_api: bool,
         can_wait: bool,
     ) -> Result<Option<Arc<Mutex<ApiRateLimit>>>, Duration> {
+        let spacing = vrcx_0_contracts::avatar_providers::avatar_provider(url)
+            .map(|provider| Duration::from_secs(provider.interval_seconds));
         let state = {
             let mut origins = self.origins.lock().await;
             let origin = url.origin().ascii_serialization();
-            if vrchat_api || (super::is_vrchat_url(url.as_str()) && url.path().starts_with("/api/"))
+            if spacing.is_some()
+                || vrchat_api
+                || (super::is_vrchat_url(url.as_str()) && url.path().starts_with("/api/"))
             {
                 Arc::clone(origins.entry(origin).or_default())
             } else {
@@ -56,22 +62,33 @@ impl VrchatRateLimits {
             }
         };
         loop {
-            let not_before = state.lock().await.not_before;
+            let mut guard = state.lock().await;
+            let not_before = guard
+                .not_before
+                .map(|until| until.max(guard.next_request.unwrap_or(until)));
             let now = Instant::now();
             match not_before {
                 Some(until) if until > now => {
                     if !can_wait {
                         return Err(until.duration_since(now));
                     }
+                    drop(guard);
                     tokio::time::sleep_until(until).await;
                 }
                 None => {
                     if !can_wait {
                         return Err(Duration::MAX);
                     }
+                    drop(guard);
                     std::future::pending::<()>().await;
                 }
-                _ => return Ok(Some(state)),
+                _ => {
+                    if let Some(spacing) = spacing {
+                        guard.next_request = Some(now + spacing);
+                    }
+                    drop(guard);
+                    return Ok(Some(state));
+                }
             }
         }
     }
@@ -116,6 +133,40 @@ fn retry_after_delay(headers: &HeaderMap, now: SystemTime) -> Option<Duration> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn avatar_provider_spacing_backoff_and_cancellation_are_shared_by_origin() {
+        let limits = VrchatRateLimits::default();
+        let url = Url::parse("https://vrcove.st/api/vrcx/avatars?search=cat").unwrap();
+        let first = limits.acquire(&url, false, true).await.unwrap().unwrap();
+        assert_eq!(
+            limits.acquire(&url, false, false).await.err(),
+            Some(Duration::from_secs(5))
+        );
+        let mut headers = HeaderMap::new();
+        headers.insert(RETRY_AFTER, "120".parse().unwrap());
+        first
+            .lock()
+            .await
+            .observe(StatusCode::TOO_MANY_REQUESTS, &headers);
+        let start = Instant::now();
+        assert!(
+            tokio::time::timeout(Duration::from_secs(10), limits.acquire(&url, false, true))
+                .await
+                .is_err()
+        );
+        let other = Url::parse("https://aviapi.vrchatlegends.com/api/vrcx?search=cat").unwrap();
+        assert!(limits
+            .acquire(&other, false, false)
+            .await
+            .unwrap()
+            .is_some());
+        limits.acquire(&url, false, true).await.unwrap();
+        assert_eq!(start.elapsed(), Duration::from_secs(120));
+        let start = Instant::now();
+        limits.acquire(&url, false, true).await.unwrap();
+        assert_eq!(start.elapsed(), Duration::from_secs(5));
+    }
 
     #[test]
     fn retry_after_accepts_seconds_and_http_dates_with_server_clock_skew() {

@@ -78,6 +78,10 @@ export const commands = {
             'log_watcher__get_current_location'
         ),
     appIsGameRunning: () => __TAURI_INVOKE<boolean>('app__is_game_running'),
+    appCheckGameLaunchProfile: (launchArguments: string) =>
+        __TAURI_INVOKE<LaunchProfileCheck>('app__check_game_launch_profile', {
+            launchArguments
+        }),
     appStartGame: (launchArguments: string) =>
         __TAURI_INVOKE<boolean>('app__start_game', { launchArguments }),
     appStartGameFromPath: (path: string, launchArguments: string) =>
@@ -986,6 +990,11 @@ export const commands = {
         ),
     appAvatarGet: (input: AvatarGetInput) =>
         __TAURI_INVOKE<RawJson | null>('app__avatar_get', { input }),
+    appAvatarResolveSummaries: (avatarIds: string[]) =>
+        __TAURI_INVOKE<{ [key in string]: RawJson }>(
+            'app__avatar_resolve_summaries',
+            { avatarIds }
+        ),
     appAvatarFindByImageUrl: (imageUrl: string) =>
         __TAURI_INVOKE<RawJson | null>('app__avatar_find_by_image_url', {
             imageUrl
@@ -1356,6 +1365,10 @@ export const commands = {
             'app__external_api_avatar_search_get',
             { input }
         ),
+    appExternalApiAvatarSearchCancel: (requestId: string) =>
+        __TAURI_INVOKE<null>('app__external_api_avatar_search_cancel', {
+            requestId
+        }),
     appExternalApiGithubContributorsGet: (input: ExternalApiUrlInput) =>
         __TAURI_INVOKE<ExternalApiExecuteResponse>(
             'app__external_api_github_contributors_get',
@@ -2237,6 +2250,11 @@ export const commands = {
         __TAURI_INVOKE<HttpApiExecuteResponse>('app__vrchat_user_get', {
             input
         }),
+    appVrchatUsersGetCached: (userIds: string[]) =>
+        __TAURI_INVOKE<{ [key in string]: RawJson }>(
+            'app__vrchat_users_get_cached',
+            { userIds }
+        ),
     appVrchatUserProfileGet: (input: VrchatUserProfileInput) =>
         __TAURI_INVOKE<HttpApiExecuteResponse>('app__vrchat_user_profile_get', {
             input
@@ -3904,8 +3922,7 @@ export type BackgroundImageConfigureInput =
     | { kind: 'enableCustom' }
     | { kind: 'setCustomFiles'; paths: string[] }
     | { kind: 'setCustomFolder'; folderPath: string }
-    | { kind: 'setRotationIntervalMinutes'; rotationIntervalMinutes: number }
-    | { kind: 'migrateLegacyNasaApod' };
+    | { kind: 'setRotationIntervalMinutes'; rotationIntervalMinutes: number };
 
 export type BackgroundImageCustomSource = {
     kind: BackgroundImageCustomSourceKind;
@@ -3928,10 +3945,7 @@ export type BackgroundImageProjection = {
     error: string | null;
 };
 
-export type BackgroundImageProviderId =
-    | 'nasa-epic'
-    | 'aic-public-domain'
-    | 'nasa-apod-safe';
+export type BackgroundImageProviderId = 'nasa-epic';
 
 export type BackgroundImageSnapshot = {
     mode: BackgroundImageMode;
@@ -4253,6 +4267,7 @@ export type CommunityThemeDebugLocalThemeOutput = {
     version: string;
     darkMode: boolean;
     accentMode: boolean;
+    modeSwitch: boolean;
     css: string;
 };
 
@@ -4266,6 +4281,7 @@ export type CommunityThemeInstallMetadata = {
     updatedAt: number;
     darkMode: boolean;
     accentMode: boolean;
+    modeSwitch: boolean;
 };
 
 export type CommunityThemeManifest = {
@@ -4279,6 +4295,7 @@ export type CommunityThemeManifest = {
     remoteAssets: boolean;
     darkMode: boolean;
     accentMode: boolean;
+    modeSwitch: boolean;
     previewUrl: string;
     readmeUrl: string;
 };
@@ -4648,13 +4665,12 @@ export type EntityKind = 'user' | 'world';
 
 export type ExternalApiAvatarSearchInput = {
     url?: string;
-    vrcxId?: string;
+    requestId?: string | null;
 };
 
 export type ExternalApiAvatarSearchResponse = {
     status: number;
-    data: string;
-    raw: JsonValue;
+    avatars: JsonValue[] | null;
     serverBlocked: boolean;
 };
 
@@ -6628,6 +6644,11 @@ export type IpcStatus = {
     error: string | null;
 };
 
+export type LaunchProfileCheck =
+    | { status: 'available' }
+    | { status: 'alreadyRunning'; profile: number }
+    | { status: 'unknown' };
+
 export type LeaveTarget = 'offline' | 'active';
 
 export type LegacyVrcxMigrationStatus = {
@@ -7183,6 +7204,11 @@ export type NotificationInviteResponseInput = {
     imageData?: string;
 };
 
+export type NotificationListCursor = {
+    createdAt: number;
+    id: string;
+};
+
 export type NotificationListItemOutput = {
     id: string;
     version: number;
@@ -7215,6 +7241,7 @@ export type NotificationListQueryInput = {
     perTableLimit?: number;
     limit?: number;
     includeUnseen?: boolean;
+    cursor?: NotificationListCursor | null;
 };
 
 export type NotificationMarkSeenBatchInput = {
@@ -7765,6 +7792,7 @@ export type QuickSearchMatchedField = 'name' | 'memo' | 'note';
 
 export type QuickSearchQueryInput = {
     query: string;
+    includeRemote: boolean;
 };
 
 export type QuickSearchQueryOutput = {
@@ -9197,6 +9225,9 @@ export type VrchatGroupLogsInput = {
     n?: number;
     offset?: number;
     eventTypes?: string;
+    startDate?: string;
+    endDate?: string;
+    targetIds?: string;
 };
 
 export type VrchatGroupMemberPropsInput = {

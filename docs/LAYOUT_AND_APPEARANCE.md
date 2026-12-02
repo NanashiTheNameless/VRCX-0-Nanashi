@@ -77,7 +77,8 @@ the pointer leaves and comes back when you move the pointer to that edge.
 
 - **Quick Search** (Ctrl+K) jumps to any page, opens a tool, or searches your friends (by name,
   local note and VRChat note), your own and favorite avatars and worlds, your groups and joined
-  groups. Recently opened items show first.
+  groups. Recently opened items show first. Local matches appear while remote sources load;
+  a spinner in the search input shows when more results are still arriving.
 - **Direct Access** (Ctrl+D) opens a pasted link or ID straight away: a `usr_`, `wrld_`,
   `avtr_`, `grp_` ID or a `vrchat.com` link. If your clipboard holds one, press Enter to open it.
 
@@ -151,13 +152,20 @@ Open **Settings > Interface > Appearance**, or the **Themes** dialog, to change 
 - **Theme**: light, dark, or following the system. The title bar has a quick toggle.
 - **Accent color**: pick a preset or any color.
 - **Source**: the **Default** themes, a **Background image**, or a **Community theme**.
-- **Background image**: NASA's daily Astronomy Picture of the Day (only images without a
-  copyright notice), your own image, several images or a folder (including subfolders) that
-  rotates every few minutes, or a VRChat profile decoration. **Dimming** (subtle, balanced or
-  strong) keeps text readable.
-- **Community themes**: browse the catalog (from GitHub), install and enable a theme, update it,
-  or disable and delete it. A theme tested with an older app version is marked. Some themes
-  control the accent color themselves; the accent picker then says which theme provides it,
+- **Background image**: daily Earth images from NASA EPIC, your own image, several images or
+  a folder (including subfolders) that rotates every few minutes, or a VRChat profile
+  decoration. **Dimming** (subtle, balanced or
+  strong) keeps text readable. The unavailable NASA APOD and Art Institute sources are
+  removed; saved selections fall back to NASA EPIC. Slow provider requests time out, and
+  switching sources ignores an older request's result.
+- **Community themes**: browse the catalog (from GitHub) in one searchable list, filtered by
+  **All**, **Installed** or **Updates**. The current theme bar shows what is active. Open a
+  theme for its preview, author, tested version and install, enable, update, disable or
+  delete actions. **Check for updates** refreshes the catalog; **Update all** updates the
+  installed themes with available updates. Theme download counts and install reporting stay
+  removed. Themes can support both light and dark modes; when they do, the mode switch
+  stays available. Some themes control the accent color themselves; the accent picker then
+  says which theme provides it,
   and **Override theme accent** lets you use your own color anyway (it may clash with the
   theme's colors). Theme authors can preview a local theme folder that
   reloads as they edit it.

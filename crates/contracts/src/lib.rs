@@ -2,6 +2,7 @@ pub mod activity;
 pub mod activity_page;
 pub mod activity_view;
 mod avatar;
+pub mod avatar_providers;
 pub mod background_image;
 pub mod browse_history;
 mod community_theme;

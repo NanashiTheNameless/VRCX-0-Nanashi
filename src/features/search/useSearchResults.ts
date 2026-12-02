@@ -195,17 +195,24 @@ export function useSearchResults({
         [setIsGroupLoading, setGroupRequest, setGroupResults, t]
     );
 
+    const avatarAbortController = useRef<AbortController | null>(null);
+
     const runAvatarSearch = useCallback(
         async (nextRequest: AvatarSearchRequest) => {
             const searchSequence = useSearchPageStore.getState().searchSequence;
+            avatarAbortController.current?.abort();
+            const controller = new AbortController();
+            avatarAbortController.current = controller;
             const sequence = searchSequence.avatar + 1;
             searchSequence.avatar = sequence;
             setIsAvatarLoading(true);
             setAvatarRequest(nextRequest);
 
             try {
-                const response =
-                    await avatarSearchProviderRepository.search(nextRequest);
+                const response = await avatarSearchProviderRepository.search({
+                    ...nextRequest,
+                    signal: controller.signal
+                });
                 if (searchSequence.avatar !== sequence) {
                     return;
                 }
@@ -215,7 +222,10 @@ export function useSearchResults({
                     offset: 0
                 });
             } catch (error) {
-                if (searchSequence.avatar === sequence) {
+                if (
+                    searchSequence.avatar === sequence &&
+                    !controller.signal.aborted
+                ) {
                     toast.add({
                         type: 'error',
                         title:
@@ -337,6 +347,7 @@ export function useSearchResults({
     }, [activeTab, handleSearch, searchText]);
 
     const handleClearSearch = useCallback(() => {
+        avatarAbortController.current?.abort();
         const searchSequence = useSearchPageStore.getState().searchSequence;
         searchSequence.user += 1;
         searchSequence.world += 1;

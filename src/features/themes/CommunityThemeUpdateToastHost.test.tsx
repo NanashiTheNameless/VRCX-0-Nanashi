@@ -45,7 +45,8 @@ function installedTheme(themeId: string): CommunityThemeInstallMetadata {
         installedAt: 0,
         updatedAt: 0,
         darkMode: true,
-        accentMode: false
+        accentMode: false,
+        modeSwitch: false
     };
 }
 

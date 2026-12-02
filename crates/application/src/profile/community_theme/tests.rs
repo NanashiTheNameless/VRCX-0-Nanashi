@@ -75,6 +75,7 @@ impl CommunityThemeRemote for DelayedCommunityThemeRemote {
                 remote_assets: false,
                 dark_mode: true,
                 accent_mode: false,
+                mode_switch: false,
                 preview_url: String::new(),
                 readme_url: String::new(),
             })
@@ -247,6 +248,7 @@ impl VersionedCommunityThemeRemote {
             remote_assets: false,
             dark_mode: true,
             accent_mode: false,
+            mode_switch: false,
             preview_url: String::new(),
             readme_url: String::new(),
         }

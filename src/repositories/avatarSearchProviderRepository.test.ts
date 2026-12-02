@@ -17,7 +17,8 @@ vi.mock('./configRepository', () => ({
 
 vi.mock('@/platform/tauri/bindings', () => ({
     commands: {
-        appExternalApiAvatarSearchGet: vi.fn()
+        appExternalApiAvatarSearchGet: vi.fn(),
+        appExternalApiAvatarSearchCancel: vi.fn()
     }
 }));
 
@@ -27,6 +28,7 @@ vi.mock('./avatarProfileRepository', () => ({
     }
 }));
 
+import { OPTIONAL_AVATAR_PROVIDERS } from '@/domain/avatars/avatarProviders';
 import { commands } from '@/platform/tauri/bindings';
 import { publishPreferenceChanged } from '@/shared/events/preferenceEvents';
 
@@ -46,6 +48,9 @@ type NormalizedAvatar = { id: string };
 describe('AvatarSearchProviderRepository', () => {
     beforeEach(() => {
         vi.resetAllMocks();
+        vi.mocked(commands.appExternalApiAvatarSearchCancel).mockResolvedValue(
+            null
+        );
         vi.mocked(configRepository.getBool).mockResolvedValue(true);
         vi.mocked(configRepository.getString).mockImplementation(
             (_key: string, fallback: ConfigFallback = '') =>
@@ -57,8 +62,7 @@ describe('AvatarSearchProviderRepository', () => {
         vi.mocked(configRepository.has).mockResolvedValue(true);
         vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue({
             status: 200,
-            data: '[]',
-            raw: [],
+            avatars: [],
             serverBlocked: false
         });
         vi.mocked(avatarProfileRepository.normalize).mockImplementation(
@@ -143,17 +147,9 @@ describe('AvatarSearchProviderRepository', () => {
     });
 
     it('builds provider search requests and deduplicates normalized avatar ids', async () => {
-        vi.mocked(configRepository.getString).mockImplementation(
-            (key: string, fallback: ConfigFallback = '') => {
-                if (key === 'id') {
-                    return Promise.resolve('client-id');
-                }
-                return Promise.resolve(String(fallback ?? ''));
-            }
-        );
         vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue({
             status: 200,
-            data: JSON.stringify([
+            avatars: [
                 {
                     Id: 'avtr_alpha',
                     Name: 'Alpha',
@@ -170,8 +166,7 @@ describe('AvatarSearchProviderRepository', () => {
                     CreatedAt: '2024-01-01T00:00:00Z',
                     updatedAt: '2024-01-02T00:00:00Z'
                 }
-            ]),
-            raw: { provider: true },
+            ],
             serverBlocked: false
         });
 
@@ -188,9 +183,8 @@ describe('AvatarSearchProviderRepository', () => {
         );
         expect(url.searchParams.get('search')).toBe('alpha');
         expect(url.searchParams.get('n')).toBe('5000');
-        expect(request).toMatchObject({
-            vrcxId: 'client-id'
-        });
+        expect(Object.keys(request)).toEqual(['url']);
+        expect(configRepository.setString).not.toHaveBeenCalled();
         expect(avatarProfileRepository.normalize).toHaveBeenNthCalledWith(
             1,
             expect.objectContaining({
@@ -204,8 +198,7 @@ describe('AvatarSearchProviderRepository', () => {
         expect(result).toMatchObject({
             provider: 'https://avatars.example.test/search',
             query: 'alpha',
-            status: 200,
-            raw: { provider: true }
+            status: 200
         });
         expect(
             (result.avatars as NormalizedAvatar[]).map((avatar) => avatar.id)
@@ -219,7 +212,7 @@ describe('AvatarSearchProviderRepository', () => {
         'rejects with status $status and blocked=$serverBlocked when the provider fails',
         async ({ status, serverBlocked }) => {
             vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue(
-                { status, data: '', raw: {}, serverBlocked }
+                { status, avatars: null, serverBlocked }
             );
 
             await expect(
@@ -230,6 +223,21 @@ describe('AvatarSearchProviderRepository', () => {
             ).rejects.toMatchObject({ status, blocked: serverBlocked });
         }
     );
+
+    it('rejects a successful response without an avatar array', async () => {
+        vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue({
+            status: 200,
+            avatars: null,
+            serverBlocked: false
+        });
+
+        await expect(
+            avatarSearchProviderRepository.search({
+                provider: VRCDB_PROVIDER,
+                query: 'alpha'
+            })
+        ).rejects.toThrow('unsupported response');
+    });
 
     it('persists the default provider list when no provider list is configured', async () => {
         vi.mocked(configRepository.has).mockResolvedValue(false);
@@ -382,6 +390,62 @@ describe('AvatarSearchProviderRepository', () => {
         ]);
     });
 
+    it('preserves the selected optional provider and its disabled state when normalizing a trailing slash', async () => {
+        const provider = OPTIONAL_AVATAR_PROVIDERS[0].url;
+        vi.mocked(configRepository.getString).mockImplementation(
+            (key, fallback = '') =>
+                Promise.resolve(
+                    key === 'VRCX_avatarRemoteDatabaseProviderList'
+                        ? JSON.stringify([provider + '/', provider])
+                        : key === 'VRCX_avatarRemoteDatabaseProvider'
+                          ? provider + '/'
+                          : key === DISABLED_PROVIDERS_KEY
+                            ? JSON.stringify([provider + '/'])
+                            : String(fallback)
+                )
+        );
+        const config = await avatarSearchProviderRepository.getConfig();
+        expect(config.selectedProvider).toBe(provider);
+        expect(
+            config.providerList.filter((entry) => entry === provider)
+        ).toHaveLength(1);
+        expect(config.disabledProviders).toEqual([provider]);
+        expect(config.activeProviders).not.toContain(provider);
+    });
+
+    it('reads VRCDB avatarName without losing existing name formats', async () => {
+        vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue({
+            status: 200,
+            serverBlocked: false,
+            avatars: [{ id: 'avtr_vrcdb', avatarName: 'VRCDB cat' }]
+        });
+        const result = await avatarSearchProviderRepository.search({
+            provider: VRCDB_PROVIDER,
+            query: 'cat'
+        });
+        expect(result.avatars[0].name).toBe('VRCDB cat');
+    });
+
+    it('uses a thumbnail when a provider omits the full image URL', async () => {
+        vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue({
+            status: 200,
+            serverBlocked: false,
+            avatars: [
+                {
+                    id: 'avtr_thumbnail',
+                    thumbnailImageUrl: 'https://example.test/thumbnail.png'
+                }
+            ]
+        });
+        const result = await avatarSearchProviderRepository.search({
+            provider: OPTIONAL_AVATAR_PROVIDERS[1].url,
+            query: 'cat'
+        });
+        expect(result.avatars[0].imageUrl).toBe(
+            'https://example.test/thumbnail.png'
+        );
+    });
+
     it('never lets built-in providers be removed, only switched off', async () => {
         const saved = await avatarSearchProviderRepository.saveConfig({
             enabled: true,
@@ -424,8 +488,7 @@ describe('AvatarSearchProviderRepository', () => {
                       ];
                 return {
                     status: 200,
-                    data: JSON.stringify(avatars),
-                    raw: '',
+                    avatars,
                     serverBlocked: false
                 };
             }
@@ -456,14 +519,12 @@ describe('AvatarSearchProviderRepository', () => {
                 url?.startsWith('https://down.example.test')
                     ? {
                           status: 500,
-                          data: '',
-                          raw: '',
+                          avatars: null,
                           serverBlocked: false
                       }
                     : {
                           status: 200,
-                          data: JSON.stringify([{ id: 'avtr_ok', name: 'Ok' }]),
-                          raw: '',
+                          avatars: [{ id: 'avtr_ok', name: 'Ok' }],
                           serverBlocked: false
                       }
         );
@@ -479,5 +540,119 @@ describe('AvatarSearchProviderRepository', () => {
         expect(
             (result.avatars as NormalizedAvatar[]).map((avatar) => avatar.id)
         ).toEqual(['avtr_ok']);
+    });
+});
+
+describe('optional avatar providers', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue({
+            status: 200,
+            avatars: [],
+            serverBlocked: false
+        });
+        vi.mocked(commands.appExternalApiAvatarSearchCancel).mockResolvedValue(
+            null
+        );
+    });
+
+    it.each(OPTIONAL_AVATAR_PROVIDERS)(
+        'uses $name native parameters and result caps',
+        async (provider) => {
+            await avatarSearchProviderRepository.search({
+                provider: provider.url,
+                query: 'cat & fox'
+            });
+            const textUrl = new URL(
+                vi.mocked(commands.appExternalApiAvatarSearchGet).mock
+                    .lastCall![0].url!
+            );
+            expect(textUrl.searchParams.get('search')).toBe('cat & fox');
+            expect(textUrl.searchParams.get(provider.limitParameter)).toBe(
+                String(provider.maxResults)
+            );
+            const author = 'usr_00000000-1111-2222-3333-444444444444';
+            await avatarSearchProviderRepository.search({
+                provider:
+                    provider.url +
+                    '?search=old&authorId=old&fileId=old&n=1&limit=1',
+                query: author
+            });
+            const authorUrl = new URL(
+                vi.mocked(commands.appExternalApiAvatarSearchGet).mock
+                    .lastCall![0].url!
+            );
+            expect([...authorUrl.searchParams]).toEqual([
+                ['authorId', author],
+                [provider.limitParameter, String(provider.maxResults)]
+            ]);
+            expect(
+                vi.mocked(commands.appExternalApiAvatarSearchGet).mock
+                    .lastCall![0]
+            ).toEqual({ url: authorUrl.toString() });
+        }
+    );
+
+    it('preserves custom URL parameters and the legacy search contract', async () => {
+        await avatarSearchProviderRepository.search({
+            provider:
+                'https://custom.example/search?token=user-configured&authorId=fixed&limit=10',
+            query: 'usr_target'
+        });
+        const url = new URL(
+            vi.mocked(commands.appExternalApiAvatarSearchGet).mock.lastCall![0]
+                .url!
+        );
+        expect(Object.fromEntries(url.searchParams)).toEqual({
+            token: 'user-configured',
+            authorId: 'fixed',
+            limit: '10',
+            search: 'usr_target',
+            n: '5000'
+        });
+    });
+
+    it('cancels all pending native requests using IPC-only identifiers', async () => {
+        const pending = Promise.withResolvers<{
+            status: number;
+            avatars: [];
+            serverBlocked: boolean;
+        }>();
+        vi.mocked(commands.appExternalApiAvatarSearchGet).mockReturnValue(
+            pending.promise
+        );
+        const controller = new AbortController();
+        const search = avatarSearchProviderRepository.search({
+            providers: OPTIONAL_AVATAR_PROVIDERS.map(
+                (provider) => provider.url!
+            ),
+            query: 'cat',
+            signal: controller.signal
+        });
+        controller.abort();
+        expect(commands.appExternalApiAvatarSearchCancel).toHaveBeenCalledTimes(
+            3
+        );
+        for (const [input] of vi.mocked(commands.appExternalApiAvatarSearchGet)
+            .mock.calls) {
+            expect(input.requestId).toBeTruthy();
+            expect(input.url).not.toContain(input.requestId!);
+            expect(input).not.toHaveProperty('headers');
+        }
+        pending.resolve({ status: 200, avatars: [], serverBlocked: false });
+        await expect(search).rejects.toMatchObject({ name: 'AbortError' });
+    });
+
+    it('never starts a request for an already canceled search', async () => {
+        const controller = new AbortController();
+        controller.abort();
+        await expect(
+            avatarSearchProviderRepository.search({
+                provider: OPTIONAL_AVATAR_PROVIDERS[0].url,
+                query: 'cat',
+                signal: controller.signal
+            })
+        ).rejects.toMatchObject({ name: 'AbortError' });
+        expect(commands.appExternalApiAvatarSearchGet).not.toHaveBeenCalled();
     });
 });

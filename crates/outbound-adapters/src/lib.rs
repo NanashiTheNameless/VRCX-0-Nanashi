@@ -6,6 +6,7 @@ mod authenticated_session_maintenance;
 mod authenticated_session_storage;
 mod avatar;
 mod avatar_cache;
+mod avatar_provider_requests;
 mod background_group_remote;
 mod background_image_remote;
 mod collections;

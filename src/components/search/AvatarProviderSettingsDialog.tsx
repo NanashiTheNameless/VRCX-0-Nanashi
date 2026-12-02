@@ -22,6 +22,8 @@ import {
     InputGroupInput
 } from '@/ui/shadcn/input-group';
 
+import { AvatarProviderSuggestions } from './AvatarProviderSuggestions';
+
 function providerListKey(providerList: unknown) {
     return JSON.stringify(
         (Array.isArray(providerList) ? providerList : [])
@@ -135,6 +137,18 @@ export function AvatarProviderSettingsDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <FieldGroup className="gap-2">
+                    <AvatarProviderSuggestions
+                        providerList={draftProviderList}
+                        disabled={isSaving}
+                        onAdd={(url) => {
+                            const next = [
+                                ...draftProviderList.filter(Boolean),
+                                url
+                            ];
+                            setDraftProviderList(next);
+                            void saveProviderList(next);
+                        }}
+                    />
                     {draftProviderList.map((provider, index) => (
                         <Field
                             key={`avatar-provider-${index}`}

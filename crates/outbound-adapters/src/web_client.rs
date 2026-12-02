@@ -39,6 +39,7 @@ pub struct WebClient {
     realtime_origin: String,
     image_fetcher: Arc<ImageFetcher>,
     vrchat_config: VrchatConfigCache,
+    avatar_providers: crate::avatar_provider_requests::AvatarProviderRequests,
     drop_other_machine_cookies: AtomicBool,
 }
 
@@ -103,6 +104,7 @@ impl WebClient {
             realtime_origin,
             image_fetcher,
             vrchat_config: VrchatConfigCache::default(),
+            avatar_providers: crate::avatar_provider_requests::AvatarProviderRequests::default(),
             drop_other_machine_cookies: AtomicBool::new(false),
         })
     }
@@ -192,6 +194,46 @@ impl WebClient {
     }
 
     pub async fn execute_external(
+        &self,
+        request: ExternalWebExecuteRequest,
+    ) -> Result<(i32, String)> {
+        let policy = url::Url::parse(&request.url).ok().and_then(|url| {
+            vrcx_0_contracts::avatar_providers::avatar_provider(&url)
+                .map(|provider| (url, provider.cache_seconds))
+        });
+        if let Some((url, cache_seconds)) = policy.filter(|_| {
+            request.method == "GET"
+                && request.body.is_none()
+                && request.headers.iter().all(|(key, _)| {
+                    key.eq_ignore_ascii_case(external_api::IDENTIFY_WITH_CONTACT_HEADER)
+                })
+                && url::Url::parse(&request.url).is_ok_and(|url| {
+                    url.query_pairs().all(|(key, _)| {
+                        matches!(
+                            key.as_ref(),
+                            "search" | "authorId" | "fileId" | "n" | "limit"
+                        )
+                    })
+                })
+        }) {
+            let mut request = request;
+            request.response_body_limit = Some(8 * 1024 * 1024);
+            return tokio::time::timeout(
+                std::time::Duration::from_secs(45),
+                self.avatar_providers.execute(
+                    request.url.clone(),
+                    url.origin().ascii_serialization(),
+                    std::time::Duration::from_secs(cache_seconds),
+                    || self.execute_external_uncached(request),
+                ),
+            )
+            .await
+            .map_err(|_| crate::Error::Custom("Avatar provider request timed out.".into()))?;
+        }
+        self.execute_external_uncached(request).await
+    }
+
+    async fn execute_external_uncached(
         &self,
         request: ExternalWebExecuteRequest,
     ) -> Result<(i32, String)> {

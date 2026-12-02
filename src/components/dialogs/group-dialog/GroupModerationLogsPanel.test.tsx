@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/dateTime', () => ({
     formatDateFilter: (value: string) => `formatted:${value}`
@@ -32,17 +32,34 @@ vi.mock('@/ui/shadcn/button', async () => {
 
 import type { AppCellContext } from '@/components/data-table/appTable';
 import { openUserDialog } from '@/services/dialogService';
+import { setDisplayTimeZone } from '@/shared/utils/displayTimeZone';
 
 import {
     createGroupAuditLogColumns,
     filterGroupAuditLogs,
     formatGroupAuditLogTypeName,
+    groupAuditLogDateBound,
+    groupAuditLogTargetUserId,
+    groupAuditLogUserName,
     type GroupModerationLogRow,
     openGroupAuditLogActor,
     toggleGroupAuditLogType
 } from './GroupModerationLogsPanel';
 
 describe('GroupModerationLogsPanel', () => {
+    afterEach(() => setDisplayTimeZone(''));
+
+    it('filters a full day in the display timezone across DST', () => {
+        setDisplayTimeZone('America/New_York');
+        expect(groupAuditLogDateBound('2026-03-08', 'start')).toBe(
+            '2026-03-08T05:00:00.000Z'
+        );
+        expect(groupAuditLogDateBound('2026-03-08', 'end')).toBe(
+            '2026-03-09T03:59:59.999Z'
+        );
+        expect(groupAuditLogDateBound('', 'start')).toBe('');
+        expect(groupAuditLogDateBound('', 'end')).toBe('');
+    });
     const row = {
         id: 'log_1',
         actorDisplayName: 'Moderator Alice',
@@ -70,6 +87,23 @@ describe('GroupModerationLogsPanel', () => {
         expect(
             toggleGroupAuditLogType(['group.member.ban'], 'group.member.ban')
         ).toEqual([]);
+    });
+
+    it('offers only user targets for the user filter and names them from loaded actors', () => {
+        const userRow = { ...row, id: 'log_2', targetId: 'usr_bob' };
+        const bobActorRow = {
+            ...row,
+            id: 'log_3',
+            actorId: 'usr_bob',
+            actorDisplayName: 'Bob'
+        };
+
+        expect(groupAuditLogTargetUserId(row)).toBe('');
+        expect(groupAuditLogTargetUserId(userRow)).toBe('usr_bob');
+        expect(groupAuditLogUserName([userRow, bobActorRow], 'usr_bob')).toBe(
+            'Bob'
+        );
+        expect(groupAuditLogUserName([userRow], 'usr_bob')).toBe('usr_bob');
     });
 
     it('filters logs by description only', () => {

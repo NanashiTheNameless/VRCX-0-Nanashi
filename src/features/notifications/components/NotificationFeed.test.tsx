@@ -36,17 +36,13 @@ it.each([
         ];
         const props = {
             rows,
-            table: { getPageCount: () => 1 } as ComponentProps<
-                typeof NotificationFeed
-            >['table'],
             detail: '',
             loadStatus: 'idle',
             sourceRowsCount: 2,
             hasActiveFilters: false,
-            rowsCount: 2,
-            pagination: { pageIndex: 0, pageSize: 20 },
-            pageSizes: [20],
-            onPageSizeChange: vi.fn(),
+            hasMoreRows: false,
+            loadingMore: false,
+            onShowMore: vi.fn(),
             onClearFilters: vi.fn(),
             canInviteFromCurrentLocation: false,
             handlers: {

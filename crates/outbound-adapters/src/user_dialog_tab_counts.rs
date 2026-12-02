@@ -5,7 +5,6 @@ use serde::de::{IgnoredAny, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use url::Url;
-use uuid::Uuid;
 use vrcx_0_application::social::{
     AvatarProviderConfig, AvatarReleaseStatus, UserDialogCountPage, UserDialogFavoriteGroupPage,
     UserDialogTabCountsFuture, UserDialogTabCountsSource, AVTRDB_AVATAR_PROVIDER,
@@ -28,7 +27,6 @@ use vrcx_0_vrchat_protocol::{
 const AVATAR_PROVIDER_ENABLED_KEY: &str = "avatarRemoteDatabase";
 const AVATAR_PROVIDER_LIST_KEY: &str = "VRCX_avatarRemoteDatabaseProviderList";
 const AVATAR_PROVIDER_SELECTED_KEY: &str = "VRCX_avatarRemoteDatabaseProvider";
-const VRCX_ID_KEY: &str = "id";
 
 pub struct LocalUserDialogTabCountsSource {
     db: Arc<DatabaseService>,
@@ -183,29 +181,17 @@ impl UserDialogTabCountsSource for LocalUserDialogTabCountsSource {
         target_user_id: &'a str,
     ) -> UserDialogTabCountsFuture<'a, usize> {
         Box::pin(async move {
-            let mut url = Url::parse(provider)
-                .map_err(|error| Error::Custom(format!("Invalid avatar provider URL: {error}")))?;
-            let retained_query = url
-                .query_pairs()
-                .filter(|(key, _)| key != "search" && key != "n")
-                .map(|(key, value)| (key.into_owned(), value.into_owned()))
-                .collect::<Vec<_>>();
-            url.set_query(None);
+            let disabled = config::get_json(
+                &self.db,
+                "VRCX_0_Nanashi_avatarSearchDisabledProviders",
+                serde_json::json!([]),
+            )?;
+            if !config::get_bool(&self.db, AVATAR_PROVIDER_ENABLED_KEY, true)?
+                || avatar_provider_disabled(provider, &disabled)
             {
-                let mut query = url.query_pairs_mut();
-                query.extend_pairs(retained_query);
-                query.append_pair("search", target_user_id);
-                query.append_pair("n", "5000");
+                return Ok(0);
             }
-
-            let mut vrcx_id = config::get_string(&self.db, VRCX_ID_KEY, "")?
-                .trim()
-                .to_string();
-            if vrcx_id.is_empty() {
-                vrcx_id = Uuid::new_v4().to_string();
-                config::set_string(&self.db, VRCX_ID_KEY, &vrcx_id)?;
-            }
-            let input = external_api::avatar_search_get_input(url.as_str(), &vrcx_id);
+            let input = external_avatar_count_get_input(provider, target_user_id)?;
             let request =
                 external_api::build_web_execute_request(input, ExternalApiScope::AvatarSearch)
                     .map_err(|error| Error::Custom(error.to_string()))?;
@@ -213,6 +199,53 @@ impl UserDialogTabCountsSource for LocalUserDialogTabCountsSource {
             parse_external_avatar_count(status, &payload, target_user_id)
         })
     }
+}
+
+fn avatar_provider_disabled(provider: &str, disabled: &Value) -> bool {
+    let normalized = |value: &str| {
+        Url::parse(value.trim()).ok().and_then(|url| {
+            vrcx_0_contracts::avatar_providers::avatar_provider(&url)
+                .map(|provider| provider.url.as_str())
+        })
+    };
+    disabled.as_array().is_some_and(|entries| {
+        entries.iter().filter_map(Value::as_str).any(|entry| {
+            entry.trim() == provider.trim()
+                || normalized(provider).is_some_and(|url| normalized(entry) == Some(url))
+        })
+    })
+}
+
+fn external_avatar_count_get_input(
+    provider: &str,
+    target_user_id: &str,
+) -> Result<external_api::ExternalHttpRequestInput> {
+    let mut url = Url::parse(provider)
+        .map_err(|error| Error::Custom(format!("Invalid avatar provider URL: {error}")))?;
+    let provider = vrcx_0_contracts::avatar_providers::avatar_provider(&url);
+    let retained_query = url
+        .query_pairs()
+        .filter(|(key, _)| {
+            key != "search"
+                && key != "n"
+                && (provider.is_none() || (key != "authorId" && key != "fileId" && key != "limit"))
+        })
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect::<Vec<_>>();
+    url.set_query(None);
+    {
+        let mut query = url.query_pairs_mut();
+        query.extend_pairs(retained_query);
+        if let Some(provider) = provider {
+            query.append_pair("authorId", target_user_id);
+            query.append_pair(&provider.limit_parameter, &provider.max_results.to_string());
+        } else {
+            query.append_pair("search", target_user_id);
+            query.append_pair("n", "5000");
+        }
+    }
+
+    Ok(external_api::avatar_search_get_input(url.as_str()))
 }
 
 fn validate_vrchat_payload(status: i32, payload: &str, source: &str) -> Result<()> {
@@ -434,6 +467,84 @@ mod tests {
                 world_group_names: vec!["worlds1".into(), "worlds2".into()],
             }
         );
+    }
+
+    #[test]
+    fn avatar_count_request_sends_the_author_search_without_an_install_identifier() {
+        let input = external_avatar_count_get_input(
+            "https://avatars.example.test/search?search=old&n=1&source=custom",
+            "usr_target",
+        )
+        .unwrap();
+        let url = Url::parse(input.url.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            url.query_pairs().into_owned().collect::<Vec<_>>(),
+            vec![
+                ("source".into(), "custom".into()),
+                ("search".into(), "usr_target".into()),
+                ("n".into(), "5000".into()),
+            ]
+        );
+        let headers = input.headers.unwrap();
+        assert_eq!(headers.len(), 1);
+        assert_eq!(
+            headers
+                .get(external_api::IDENTIFY_WITH_CONTACT_HEADER)
+                .map(String::as_str),
+            Some("1")
+        );
+        assert!(!headers.contains_key("VRCX-ID"));
+    }
+
+    #[test]
+    fn disabled_avatar_provider_matching_preserves_custom_urls_and_normalizes_native_aliases() {
+        let disabled = serde_json::json!([
+            "https://vrcove.st/api/vrcx/avatars",
+            "https://custom.example/search?key=one"
+        ]);
+        assert!(avatar_provider_disabled(
+            "https://vrcove.st/api/vrcx/avatars/",
+            &disabled
+        ));
+        assert!(avatar_provider_disabled(
+            "https://custom.example/search?key=one",
+            &disabled
+        ));
+        assert!(!avatar_provider_disabled(
+            "https://custom.example/search?key=two",
+            &disabled
+        ));
+        assert!(!avatar_provider_disabled(
+            "https://vrcove.st.evil.example/api/vrcx/avatars",
+            &disabled
+        ));
+    }
+
+    #[test]
+    fn optional_providers_use_native_author_queries_and_bounded_limits() {
+        for provider in vrcx_0_contracts::avatar_providers::avatar_providers() {
+            let input = external_avatar_count_get_input(
+                &format!(
+                    "{}?search=old&authorId=old&fileId=old&n=2&limit=2",
+                    provider.url
+                ),
+                "usr_target",
+            )
+            .unwrap();
+            let url = Url::parse(input.url.as_deref().unwrap()).unwrap();
+            let params = url.query_pairs().into_owned().collect::<Vec<_>>();
+            assert_eq!(
+                params,
+                vec![
+                    ("authorId".into(), "usr_target".into()),
+                    (
+                        provider.limit_parameter.clone(),
+                        provider.max_results.to_string()
+                    ),
+                ]
+            );
+            assert_eq!(input.headers.unwrap().len(), 1);
+        }
     }
 
     #[test]

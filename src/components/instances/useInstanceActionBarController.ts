@@ -177,15 +177,14 @@ function groupBannerUrl(instance: InstanceActionRecord | null): string {
 
 function canRenameInstance(
     instance: InstanceActionRecord | null,
-    currentUserId: string | null,
-    isVrcPlusSupporter: boolean
+    currentUserId: string | null
 ) {
     const ownerId = normalizeLocationText(instance?.ownerId);
     if (!ownerId || !currentUserId) {
         return false;
     }
     if (ownerId === currentUserId) {
-        return isVrcPlusSupporter;
+        return true;
     }
     return (
         hasGroupIdPrefix(ownerId) &&
@@ -227,15 +226,6 @@ export function useInstanceActionBarController({
     );
     const confirm = useModalStore((state) => state.confirm);
     const prompt = useModalStore((state) => state.prompt);
-    const isVrcPlusSupporter = useRuntimeStore((state) =>
-        Boolean(
-            state.auth.currentUserSnapshot?.$isVRCPlus ||
-            state.auth.currentUserSnapshot?.tags?.includes?.(
-                'system_supporter'
-            ) ||
-            globalThis.$debug?.debugVrcPlus
-        )
-    );
     const showLaunchDialog = useLaunchStore((state) => state.showLaunchDialog);
     const [busy, setBusy] = useState('');
     const [instanceInfo, setInstanceInfo] = useState(() =>
@@ -266,11 +256,7 @@ export function useInstanceActionBarController({
         currentUserId
     );
     const canLinkCalendarEvent = canLinkInstanceCalendarEvent(instanceInfo);
-    const canRename = canRenameInstance(
-        instanceInfo,
-        currentUserId,
-        isVrcPlusSupporter
-    );
+    const canRename = canRenameInstance(instanceInfo, currentUserId);
     const canAnnounce = canAnnounceInInstance(
         instanceInfo,
         actionTarget.instanceLocation,

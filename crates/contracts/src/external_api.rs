@@ -11,8 +11,6 @@ const TRANSLATION_GOOGLE_ORIGIN: &str = "https://translation.googleapis.com";
 const TRANSLATION_DEEPL_FREE_ORIGIN: &str = "https://api-free.deepl.com";
 const TRANSLATION_DEEPL_PRO_ORIGIN: &str = "https://api.deepl.com";
 const BACKGROUND_IMAGE_EPIC_ORIGIN: &str = "https://epic.gsfc.nasa.gov";
-const BACKGROUND_IMAGE_AIC_ORIGIN: &str = "https://api.artic.edu";
-const BACKGROUND_IMAGE_APOD_ORIGIN: &str = "https://api.nasa.gov";
 const COMMUNITY_THEME_CATALOG_ORIGIN: &str = "https://raw.githubusercontent.com";
 const ADOPTION_CENSUS_ORIGIN: &str = "https://telemetry.namelessnanashi.dev";
 const CODE_SEARCH_BRAVE_ORIGIN: &str = "https://api.search.brave.com";
@@ -154,8 +152,7 @@ pub struct ExternalApiExecuteResponse {
 #[serde(rename_all = "camelCase")]
 pub struct ExternalApiAvatarSearchResponse {
     pub status: i32,
-    pub data: String,
-    pub raw: Value,
+    pub avatars: Option<Vec<Value>>,
     pub server_blocked: bool,
 }
 
@@ -196,13 +193,10 @@ fn external_get_input(url: String, headers: HashMap<String, String>) -> External
 /// the project contact link. The web client removes it; it is never sent.
 pub const IDENTIFY_WITH_CONTACT_HEADER: &str = "X-VRCX-0-Identify-With-Contact";
 
-pub fn avatar_search_get_input(url: &str, vrcx_id: &str) -> ExternalHttpRequestInput {
+pub fn avatar_search_get_input(url: &str) -> ExternalHttpRequestInput {
     external_get_input(
         url.to_string(),
-        HashMap::from([
-            ("VRCX-ID".to_string(), vrcx_id.to_string()),
-            (IDENTIFY_WITH_CONTACT_HEADER.to_string(), "1".to_string()),
-        ]),
+        HashMap::from([(IDENTIFY_WITH_CONTACT_HEADER.to_string(), "1".to_string())]),
     )
 }
 
@@ -542,11 +536,7 @@ fn external_url_allowed(url: &Url, scope: ExternalApiScope, policy: &ExternalApi
                 && url.path().ends_with("/contributors")
         }
         ExternalApiScope::BackgroundImage => {
-            (origin == BACKGROUND_IMAGE_EPIC_ORIGIN && url.path().starts_with("/api/natural"))
-                || (origin == BACKGROUND_IMAGE_AIC_ORIGIN
-                    && url.path().starts_with("/api/v1/artworks/search"))
-                || (origin == BACKGROUND_IMAGE_APOD_ORIGIN
-                    && url.path().starts_with("/planetary/apod"))
+            origin == BACKGROUND_IMAGE_EPIC_ORIGIN && url.path().starts_with("/api/natural")
         }
         ExternalApiScope::CommunityTheme => {
             origin == COMMUNITY_THEME_CATALOG_ORIGIN

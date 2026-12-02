@@ -34,6 +34,7 @@ vrcx-0-vrchat-client = { path = "../vrchat-client" }
 vrcx-0-vrchat-protocol = { path = "../vrchat-protocol" }
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 base64 = { workspace = true }
 image = { workspace = true }
 rusqlite = { workspace = true, features = ["bundled"] }

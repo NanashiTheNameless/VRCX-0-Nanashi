@@ -336,4 +336,34 @@ describe('backgroundImageService', () => {
             'https://epic.gsfc.nasa.gov/b.jpg'
         );
     });
+
+    it('ignores a slow daily image request once the user has switched away', async () => {
+        let rejectSlowProvider: (error: Error) => void = () => {};
+        mocks.appBackgroundImageConfigure.mockImplementationOnce(
+            () =>
+                new Promise((_, reject) => {
+                    rejectSlowProvider = reject;
+                })
+        );
+        const slow = setBackgroundImageMode('daily');
+        await vi.waitFor(() =>
+            expect(useBackgroundImageStore.getState().loading).toBe(true)
+        );
+
+        mocks.appBackgroundImageConfigure.mockResolvedValueOnce(
+            dailyProjection({ enabled: false, mode: 'off', snapshot: null })
+        );
+        await disableBackgroundImage({ restoreAppTheme: false });
+        expect(useBackgroundImageStore.getState().loading).toBe(false);
+        mocks.syncBackgroundImageAppearance.mockClear();
+
+        rejectSlowProvider(
+            new Error('Failed to load Background Image provider: 503')
+        );
+        await expect(slow).resolves.toBe(false);
+
+        expect(useBackgroundImageStore.getState().error).toBeNull();
+        expect(useBackgroundImageStore.getState().loading).toBe(false);
+        expect(mocks.syncBackgroundImageAppearance).not.toHaveBeenCalled();
+    });
 });

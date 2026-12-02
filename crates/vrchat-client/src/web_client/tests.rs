@@ -514,17 +514,14 @@ fn vrchat_and_avatar_search_requests_carry_the_contact_link() -> Result<()> {
     let request = built_user_agent(
         &web,
         "https://db.vrcnext.com/api/vrcx?search=x",
-        vec![
-            (IDENTIFY_WITH_CONTACT_HEADER.into(), "1".into()),
-            ("VRCX-ID".into(), "id".into()),
-        ],
+        vec![(IDENTIFY_WITH_CONTACT_HEADER.into(), "1".into())],
     );
     assert_eq!(request.headers()[USER_AGENT], contact);
     assert!(request
         .headers()
         .get(IDENTIFY_WITH_CONTACT_HEADER)
         .is_none());
-    assert_eq!(request.headers()["VRCX-ID"], "id");
+    assert!(request.headers().get("VRCX-ID").is_none());
     Ok(())
 }
 
@@ -543,5 +540,72 @@ fn other_requests_keep_the_plain_user_agent() -> Result<()> {
         assert!(request.headers().get(USER_AGENT).is_none(), "{url}");
     }
     assert_eq!(web.user_agent, ua_292());
+    Ok(())
+}
+
+#[test]
+fn optional_avatar_requests_are_public_and_keep_only_the_contact_header() -> Result<()> {
+    let web = WebClient::new(None, None, "3.0.1")?;
+    for provider in vrcx_0_contracts::avatar_providers::avatar_providers() {
+        let mut request = WebExecuteRequest::new(provider.url.clone(), "GET".into());
+        request.headers = vec![(IDENTIFY_WITH_CONTACT_HEADER.into(), "1".into())];
+        assert!(public_avatar_request(&request));
+        let built = web.build_standard_request(&mut request)?;
+        assert!(built.headers().get("VRCX-ID").is_none());
+        assert!(built.headers().get("Referer").is_none());
+        assert!(built.headers().get("Authorization").is_none());
+        assert!(built.headers().get("Cookie").is_none());
+        assert!(built.headers().get(IDENTIFY_WITH_CONTACT_HEADER).is_none());
+        request
+            .headers
+            .push(("Authorization".into(), "Bearer user-key".into()));
+        assert!(!public_avatar_request(&request));
+    }
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "manual live verification; contacts the three documented optional public providers"]
+async fn live_optional_avatar_provider_searches_without_ids_or_referer() -> Result<()> {
+    let web = WebClient::new(None, None, "3.0.1")?;
+    for provider in vrcx_0_contracts::avatar_providers::avatar_providers() {
+        let mut url = reqwest::Url::parse(&provider.url).unwrap();
+        url.query_pairs_mut()
+            .append_pair("search", "cat")
+            .append_pair(&provider.limit_parameter, "1");
+        let mut request = WebExecuteRequest::new(url.to_string(), "GET".into());
+        request.headers = vec![(IDENTIFY_WITH_CONTACT_HEADER.into(), "1".into())];
+        request.response_body_limit = Some(8 * 1024 * 1024);
+        let (status, body) =
+            tokio::time::timeout(std::time::Duration::from_secs(45), web.execute(request))
+                .await
+                .expect("provider deadline")?;
+        assert_eq!(status, 200, "{}: {body}", provider.name);
+        let avatars: Vec<serde_json::Value> =
+            serde_json::from_str(&body).expect("provider JSON array");
+        assert!(
+            !avatars.is_empty(),
+            "{} returned no test results",
+            provider.name
+        );
+        assert!(
+            avatars.iter().all(|avatar| {
+                avatar["id"]
+                    .as_str()
+                    .is_some_and(|id| id.starts_with("avtr_") && id.len() == 41)
+                    && avatar["authorId"]
+                        .as_str()
+                        .is_some_and(|id| id.starts_with("usr_") && id.len() == 40)
+                    && avatar["name"].is_string()
+            }),
+            "{} returned invalid records",
+            provider.name
+        );
+        println!(
+            "{}: HTTP {status}, {} valid records, no VRCX-ID or Referer",
+            provider.name,
+            avatars.len()
+        );
+    }
     Ok(())
 }

@@ -38,7 +38,9 @@ preview so it looks good when pasted; the plain VRChat link is always available 
 - **Worlds** they made, sortable by name, update, creation, favorites or popularity, and their
   public **Favorite Worlds**.
 - **Avatars** they uploaded that are public (all of yours, including purchased, on your own
-  profile).
+  profile). When Remote Avatar Database is enabled, other users' avatar counts query the
+  selected external provider using the viewed author's public VRChat ID. These requests
+  send no install or tracking ID.
 - **Mutual Friends**, sortable by last active or your friend order. Friends who hide the
   connection show as undisclosed. Switch from **Friends** to **Mutual Friend Graph** to see how
   those friends know each other, with each friend's profile picture on their dot and the
@@ -115,6 +117,7 @@ The developer's own user dialog always uses a black, white and red color scheme.
   to keep watching its instances.
   Instances where your friends are located also appear when absent from the world's public
   list, with player counts and instance details loaded through the same lookup.
+  Public instances show their owner when the fetched instance details identify one.
   Instance rows update when their details change; action and information tooltips appear
   when you hover over or focus their controls.
 - **Screenshots** you took in this world.
@@ -183,6 +186,11 @@ when you return, and switching to another group clears the set of retained tabs.
   (members, bans, invites and join requests), edit the group's details, banner and icon, and
   delete it.
 
+The moderation audit log can filter by event type, date range in your selected display
+timezone, and target user. Right-click a member in the moderation tables and choose
+**View group history** to open that user's audit entries. Clear the user filter to return to
+the full log.
+
 ## New instance
 
 Choose the **access type** (Public, Friends+, Friends, Invite+, Invite, or Group with Group
@@ -204,6 +212,16 @@ The launch dialog opens an instance: in VR, in desktop mode, or in your running 
 yourself an invite. **Switch avatar before joining** changes your avatar first, from your
 current, own or favorite avatars. You can copy the VRChat link, the VRCX-0-Nanashi link or the
 instance ID, or share it.
+
+Expand **Launch profile** to enter a VRChat profile number. Each profile keeps its own login;
+the dialog remembers the five most recently used numbers. This selection replaces any
+`--profile` in Launch Options. Keep `--profile` out of Steam's launch options, since the app
+cannot inspect them. Starting a profile that is already running is refused; if running
+profiles cannot be identified, the app asks before starting another client. The avatar
+switch runs after that check.
+
+Instance owners can rename their own instances without VRC+. Group instance renaming still
+requires the group's permission.
 
 ## Send Announcement
 

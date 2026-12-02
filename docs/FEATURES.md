@@ -43,6 +43,18 @@ App-managed HTTP clients try HTTP/3 when a direct HTTPS connection supports it, 
 - **Not covered.** WebSocket handshakes and WebView resources retain
   their own protocol handling.
 
+### External avatar counts without install IDs
+
+The user dialog keeps querying the selected external avatar provider for other users'
+avatar counts while Remote Avatar Database is enabled. The search needs the viewed author's
+public VRChat ID; it never generates or sends an install or tracking ID. Your own avatar
+count comes from VRChat. Avatar searches also send no install or tracking ID.
+
+External avatar search also offers optional AviSeek (VRChat Legends), NekoSuneVR,
+and VRCove providers. Adding one is a manual choice and keeps the existing default.
+See [External avatar providers](AVATAR_PROVIDERS.md) for privacy, limits, and the
+provider investigation.
+
 ## Sync and sharing
 
 There are two ways to keep history beyond one PC, and they cannot be on at the same time:

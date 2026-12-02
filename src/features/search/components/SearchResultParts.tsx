@@ -6,8 +6,10 @@ import {
     UsersRoundIcon
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { memo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { shallow } from 'zustand/shallow';
 
 import { GroupCard } from '@/components/groups/GroupCard';
 import { useLanguageNames } from '@/components/language/useLanguageNames';
@@ -473,15 +475,17 @@ function HotWorldSubtitle({
     );
 }
 
-export function HotWorldCard({
-    entry,
-    friends,
-    recentFriendCount
-}: {
+type HotWorldCardProps = {
     entry: SearchHotWorld;
     friends: readonly FriendRecord[];
     recentFriendCount: number;
-}) {
+};
+
+export const HotWorldCard = memo(function HotWorldCard({
+    entry,
+    friends,
+    recentFriendCount
+}: HotWorldCardProps) {
     return (
         <WorldCard
             world={entry.world}
@@ -494,6 +498,17 @@ export function HotWorldCard({
             }
             overlay={<HotWorldFriends friends={friends} />}
         />
+    );
+}, areHotWorldCardPropsEqual);
+
+function areHotWorldCardPropsEqual(
+    previous: HotWorldCardProps,
+    next: HotWorldCardProps
+): boolean {
+    return (
+        previous.entry === next.entry &&
+        previous.recentFriendCount === next.recentFriendCount &&
+        shallow(previous.friends, next.friends)
     );
 }
 

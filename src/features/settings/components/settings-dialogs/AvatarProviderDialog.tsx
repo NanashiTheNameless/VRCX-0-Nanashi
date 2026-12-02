@@ -1,6 +1,7 @@
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { AvatarProviderSuggestions } from '@/components/search/AvatarProviderSuggestions';
 import { isDefaultAvatarProvider } from '@/repositories/avatarSearchProviderRepository';
 import { HintTooltip } from '@/ui/hint-tooltip';
 import { Button } from '@/ui/shadcn/button';
@@ -60,6 +61,10 @@ export function AvatarProviderDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <FieldGroup>
+                    <AvatarProviderSuggestions
+                        providerList={avatarProviderConfig.providerList}
+                        onAdd={addAvatarProvider}
+                    />
                     {avatarProviderConfig.providerList.length > 0 ? (
                         avatarProviderConfig.providerList.map(
                             (provider, index) => (
@@ -142,7 +147,7 @@ export function AvatarProviderDialog({
                             type="button"
                             size="sm"
                             variant="outline"
-                            onClick={addAvatarProvider}
+                            onClick={() => addAvatarProvider()}
                         >
                             <PlusIcon data-icon="inline-start" />
                             {t('dialog.avatar_database_provider.add_provider')}

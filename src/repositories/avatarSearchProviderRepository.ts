@@ -1,6 +1,11 @@
+import {
+    normalizeOptionalAvatarProvider,
+    optionalAvatarProvider
+} from '@/domain/avatars/avatarProviders';
 import { commands } from '@/platform/tauri/bindings';
 import { recordErrorLog } from '@/services/errorLogService';
 import { AVTRDB_AVATAR_SEARCH_URL } from '@/shared/constants/link';
+import { isUserId } from '@/shared/constants/vrchatIds';
 import { publishPreferenceChanged } from '@/shared/events/preferenceEvents';
 import { isAvatarSearchQueryLongEnough } from '@/shared/utils/avatarSearchQuery';
 import { safeJsonParse } from '@/shared/utils/json';
@@ -27,7 +32,6 @@ type AvatarSearchProviderResult = {
     provider: string;
     query: string;
     status: number;
-    raw: unknown;
 };
 
 interface SaveConfigInput {
@@ -42,6 +46,7 @@ interface SearchInput {
     /** Search these providers in parallel and merge duplicate avatars. */
     providers?: readonly string[];
     query: string;
+    signal?: AbortSignal;
 }
 
 export class AvatarProviderHttpError extends Error {
@@ -115,7 +120,9 @@ function normalizeProviderList(values: unknown): string[] {
 
     const providers: string[] = [];
     for (const rawValue of values) {
-        const value = normalizeString(rawValue);
+        const value = normalizeOptionalAvatarProvider(
+            normalizeString(rawValue)
+        );
         if (!value) {
             continue;
         }
@@ -136,17 +143,19 @@ function normalizeProviderList(values: unknown): string[] {
 
 function buildProviderSearchUrl(providerUrl: string, query: string): string {
     const url = new URL(providerUrl);
-    url.searchParams.set('search', query);
-    url.searchParams.set('n', '5000');
-    return url.toString();
-}
-
-function parseResponse(data: unknown): unknown {
-    if (typeof data === 'string') {
-        return safeJsonParse(data);
+    const provider = optionalAvatarProvider(providerUrl);
+    const authorSearch = provider && isUserId(query);
+    if (provider) {
+        for (const key of ['search', 'authorId', 'fileId', 'n', 'limit']) {
+            url.searchParams.delete(key);
+        }
     }
-
-    return data;
+    url.searchParams.set(authorSearch ? 'authorId' : 'search', query);
+    url.searchParams.set(
+        provider?.limitParameter ?? 'n',
+        String(provider?.maxResults ?? 5000)
+    );
+    return url.toString();
 }
 
 function publishAvatarSearchProviderConfig(
@@ -161,11 +170,18 @@ function normalizeAvatarProviderItem(
     const normalized = avatarProfileRepository.normalize({
         ...avatar,
         id: pick(avatar, 'id', 'Id', '_id', 'avatarId', 'AvatarId'),
-        name: pick(avatar, 'name', 'Name'),
+        name: pick(avatar, 'name', 'Name', 'avatarName', 'AvatarName'),
         description: pick(avatar, 'description', 'Description'),
         authorId: pick(avatar, 'authorId', 'AuthorId', 'author_id'),
         authorName: pick(avatar, 'authorName', 'AuthorName', 'author_name'),
-        imageUrl: pick(avatar, 'imageUrl', 'ImageUrl', 'image_url'),
+        imageUrl:
+            pick(avatar, 'imageUrl', 'ImageUrl', 'image_url') ||
+            pick(
+                avatar,
+                'thumbnailImageUrl',
+                'ThumbnailImageUrl',
+                'thumbnail_image_url'
+            ),
         thumbnailImageUrl: pick(
             avatar,
             'thumbnailImageUrl',
@@ -204,7 +220,9 @@ async function getConfig(): Promise<AvatarSearchProviderConfig> {
         configRepository.has('VRCX_avatarRemoteDatabaseProviderList'),
         configRepository.getString(DISABLED_PROVIDERS_KEY, '[]')
     ]);
-    const selectedProviderValue = normalizeString(rawSelectedProviderValue);
+    const selectedProviderValue = normalizeOptionalAvatarProvider(
+        normalizeString(rawSelectedProviderValue)
+    );
 
     let parsedProviderList: unknown = safeJsonParse(
         String(providerListValue ?? '')
@@ -247,7 +265,17 @@ async function getConfig(): Promise<AvatarSearchProviderConfig> {
 function parseDisabledProviders(value: unknown): string[] {
     const parsed: unknown = safeJsonParse(String(value ?? ''));
     return Array.isArray(parsed)
-        ? Array.from(new Set(parsed.map(normalizeString).filter(Boolean)))
+        ? Array.from(
+              new Set(
+                  parsed
+                      .map((entry) =>
+                          normalizeOptionalAvatarProvider(
+                              normalizeString(entry)
+                          )
+                      )
+                      .filter(Boolean)
+              )
+          )
         : [];
 }
 
@@ -270,7 +298,9 @@ async function setProviderEnabled(
     provider: string,
     enabled: boolean
 ): Promise<AvatarSearchProviderConfig> {
-    const normalizedProvider = normalizeString(provider);
+    const normalizedProvider = normalizeOptionalAvatarProvider(
+        normalizeString(provider)
+    );
     const current = parseDisabledProviders(
         await configRepository.getString(DISABLED_PROVIDERS_KEY, '[]')
     );
@@ -293,14 +323,15 @@ async function saveConfig({
     const normalizedProviderList = normalizeProviderList(
         withDefaultProviders(normalizeProviderList(providerList))
     );
-    const persistedSelectedProvider =
+    const persistedSelectedProvider = normalizeOptionalAvatarProvider(
         normalizeString(selectedProvider) ||
-        normalizeString(
-            await configRepository.getString(
-                'VRCX_avatarRemoteDatabaseProvider',
-                ''
+            normalizeString(
+                await configRepository.getString(
+                    'VRCX_avatarRemoteDatabaseProvider',
+                    ''
+                )
             )
-        );
+    );
     const resolvedSelectedProvider = normalizedProviderList.includes(
         persistedSelectedProvider
     )
@@ -337,7 +368,9 @@ async function saveConfig({
 }
 
 async function saveSelectedProvider(provider: string): Promise<string> {
-    const normalizedProvider = normalizeString(provider);
+    const normalizedProvider = normalizeOptionalAvatarProvider(
+        normalizeString(provider)
+    );
     if (!normalizedProvider) {
         return '';
     }
@@ -352,22 +385,14 @@ async function saveSelectedProvider(provider: string): Promise<string> {
     return normalizedProvider;
 }
 
-async function getVrcxId(): Promise<string> {
-    let id = normalizeString(await configRepository.getString('id', ''));
-    if (!id) {
-        id = globalThis.crypto?.randomUUID?.() || '';
-        if (id) {
-            await configRepository.setString('id', id);
-        }
-    }
-    return id;
-}
-
 async function searchProvider(
     provider: string,
-    query: string
+    query: string,
+    signal?: AbortSignal
 ): Promise<AvatarSearchProviderResult> {
-    const normalizedProvider = normalizeString(provider);
+    const normalizedProvider = normalizeOptionalAvatarProvider(
+        normalizeString(provider)
+    );
     const normalizedQuery = normalizeString(query);
     if (!normalizedProvider) {
         throw new Error('Avatar provider is not configured.');
@@ -378,31 +403,42 @@ async function searchProvider(
         );
     }
 
-    const [url, vrcxId] = await Promise.all([
-        Promise.resolve(
-            buildProviderSearchUrl(normalizedProvider, normalizedQuery)
-        ),
-        getVrcxId()
-    ]);
-
-    const response = await commands.appExternalApiAvatarSearchGet({
-        url,
-        vrcxId
-    });
-    const json = parseResponse(response.data);
-
+    signal?.throwIfAborted();
+    // This ID stays inside the app's IPC; it is never sent to a provider.
+    const requestId = signal ? crypto.randomUUID() : undefined;
+    const cancel = () => {
+        if (requestId) {
+            void commands
+                .appExternalApiAvatarSearchCancel(requestId)
+                .catch(() => {});
+        }
+    };
+    signal?.addEventListener('abort', cancel, { once: true });
+    let response;
+    try {
+        response = await commands.appExternalApiAvatarSearchGet({
+            url: buildProviderSearchUrl(normalizedProvider, normalizedQuery),
+            ...(requestId ? { requestId } : {})
+        });
+    } catch (error) {
+        signal?.throwIfAborted();
+        throw error;
+    } finally {
+        signal?.removeEventListener('abort', cancel);
+    }
+    signal?.throwIfAborted();
     if (response.status !== 200) {
         throw new AvatarProviderHttpError(
             response.status,
             response.serverBlocked
         );
     }
-    if (!Array.isArray(json)) {
+    if (!response.avatars) {
         throw new Error('Avatar provider returned an unsupported response.');
     }
 
     const avatars = new Map<string, AvatarProfileRecord>();
-    for (const item of json) {
+    for (const item of response.avatars) {
         const avatar = normalizeAvatarProviderItem(isRecord(item) ? item : {});
         if (avatar.id && !avatars.has(avatar.id)) {
             avatars.set(avatar.id, avatar);
@@ -413,8 +449,7 @@ async function searchProvider(
         avatars: Array.from(avatars.values()),
         provider: normalizedProvider,
         query: normalizedQuery,
-        status: response.status,
-        raw: response.raw
+        status: response.status
     };
 }
 
@@ -459,7 +494,8 @@ export function mergeAvatarResults(
 async function search({
     provider,
     providers,
-    query
+    query,
+    signal
 }: SearchInput): Promise<AvatarSearchProviderResult> {
     const targets = Array.from(
         new Set(
@@ -472,12 +508,13 @@ async function search({
         throw new Error('Avatar provider is not configured.');
     }
     if (targets.length === 1) {
-        return searchProvider(targets[0], query);
+        return searchProvider(targets[0], query, signal);
     }
 
     const settled = await Promise.allSettled(
-        targets.map((target) => searchProvider(target, query))
+        targets.map((target) => searchProvider(target, query, signal))
     );
+    signal?.throwIfAborted();
     const succeeded = settled.flatMap((result) =>
         result.status === 'fulfilled' ? [result.value] : []
     );
@@ -503,8 +540,7 @@ async function search({
         avatars: mergeAvatarResults(succeeded.map((result) => result.avatars)),
         provider: succeeded.map((result) => result.provider).join(', '),
         query: succeeded[0].query,
-        status: 200,
-        raw: succeeded.map((result) => result.raw)
+        status: 200
     };
 }
 
@@ -513,7 +549,6 @@ const avatarSearchProviderRepository = Object.freeze({
     saveConfig,
     saveSelectedProvider,
     setProviderEnabled,
-    getVrcxId,
     search
 });
 

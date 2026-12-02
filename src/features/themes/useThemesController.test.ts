@@ -6,7 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
     clearCommunityThemeOverrideCss: vi.fn(),
     deleteInstalledCommunityTheme: vi.fn(),
-    confirm: vi.fn()
+    confirm: vi.fn(),
+    setThemeModePreference: vi.fn(),
+    updateInstalledCommunityTheme: vi.fn(),
+    runtimeOverrides: {} as Record<string, unknown>
+}));
+
+vi.mock('@/services/preferencesService', () => ({
+    setThemeColorPreference: vi.fn(),
+    setThemeModePreference: mocks.setThemeModePreference
 }));
 
 vi.mock('@/services/communityThemeService', () => ({
@@ -23,7 +31,7 @@ vi.mock('@/services/communityThemeService', () => ({
     startLocalCommunityThemePreviewWatch: vi.fn(),
     stopLocalCommunityThemePreview: vi.fn(),
     stopLocalCommunityThemePreviewWatch: vi.fn(),
-    updateInstalledCommunityTheme: vi.fn()
+    updateInstalledCommunityTheme: mocks.updateInstalledCommunityTheme
 }));
 
 vi.mock('@/services/toastService', () => ({
@@ -46,7 +54,8 @@ vi.mock('./useThemesRuntimeState', () => ({
         localPreviewWatch: { enabled: false, folderPath: '', error: '' },
         overrideCssLength: 20,
         loading: false,
-        error: ''
+        error: '',
+        ...mocks.runtimeOverrides
     })
 }));
 
@@ -95,5 +104,109 @@ describe('useThemesController destructive actions', () => {
         );
         expect(mocks.clearCommunityThemeOverrideCss).toHaveBeenCalled();
         expect(result.current.overrideDraft).toBe('');
+    });
+});
+
+describe('useThemesController community theme mode switch', () => {
+    function installedTheme(modeSwitch: boolean) {
+        return {
+            themeId: 'theme-a',
+            themeName: 'Theme A',
+            version: '1.0.0',
+            sourceUrl: '',
+            sha256: '',
+            installedAt: '',
+            updatedAt: '',
+            darkMode: true,
+            accentMode: false,
+            modeSwitch
+        };
+    }
+
+    afterEach(() => {
+        cleanup();
+        vi.clearAllMocks();
+        mocks.runtimeOverrides = {};
+    });
+
+    it('lets the user change light or dark mode when the active theme declares modeSwitch', async () => {
+        const theme = installedTheme(true);
+        mocks.runtimeOverrides = {
+            enabled: true,
+            installedTheme: theme,
+            installedThemes: [theme]
+        };
+        const { result } = renderHook(() => useThemesController());
+
+        expect(result.current.themeModeSwitchable).toBe(true);
+        await act(async () => {
+            await result.current.updateThemeMode('light');
+        });
+
+        expect(mocks.setThemeModePreference).toHaveBeenCalledWith('light');
+    });
+});
+
+describe('useThemesController update all', () => {
+    afterEach(() => {
+        cleanup();
+        vi.clearAllMocks();
+        mocks.runtimeOverrides = {};
+    });
+
+    it('updates every theme with an available update one after another', async () => {
+        const order: string[] = [];
+        let releaseFirst = () => {};
+        mocks.updateInstalledCommunityTheme.mockImplementation(
+            (themeId: string) => {
+                order.push(`start:${themeId}`);
+                if (themeId === 'theme-a') {
+                    return new Promise<void>((resolve) => {
+                        releaseFirst = () => {
+                            order.push(`end:${themeId}`);
+                            resolve();
+                        };
+                    });
+                }
+                order.push(`end:${themeId}`);
+                return Promise.resolve();
+            }
+        );
+        mocks.runtimeOverrides = {
+            updates: [
+                {
+                    themeId: 'theme-a',
+                    installedVersion: '1.0.0',
+                    latestVersion: '1.1.0'
+                },
+                {
+                    themeId: 'theme-b',
+                    installedVersion: '2.0.0',
+                    latestVersion: '2.1.0'
+                }
+            ]
+        };
+        const { result } = renderHook(() => useThemesController());
+
+        let pending: Promise<void> = Promise.resolve();
+        act(() => {
+            pending = result.current.updateAllThemes();
+        });
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(order).toEqual(['start:theme-a']);
+
+        await act(async () => {
+            releaseFirst();
+            await pending;
+        });
+
+        expect(order).toEqual([
+            'start:theme-a',
+            'end:theme-a',
+            'start:theme-b',
+            'end:theme-b'
+        ]);
     });
 });

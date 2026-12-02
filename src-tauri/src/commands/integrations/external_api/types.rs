@@ -8,7 +8,7 @@ pub struct ExternalApiAvatarSearchInput {
     #[serde(default)]
     pub(crate) url: String,
     #[serde(default)]
-    pub(crate) vrcx_id: String,
+    pub(crate) request_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, specta::Type)]

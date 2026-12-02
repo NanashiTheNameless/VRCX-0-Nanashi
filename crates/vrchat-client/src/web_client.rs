@@ -65,6 +65,17 @@ fn wants_contact_user_agent(url: &str, headers: &[(String, String)]) -> bool {
         || is_vrchat_url(url)
 }
 
+fn public_avatar_request(request: &WebExecuteRequest) -> bool {
+    request.method == "GET"
+        && request.body.is_none()
+        && request
+            .headers
+            .iter()
+            .all(|(key, _)| key.eq_ignore_ascii_case(IDENTIFY_WITH_CONTACT_HEADER))
+        && url::Url::parse(&request.url)
+            .is_ok_and(|url| vrcx_0_contracts::avatar_providers::avatar_provider(&url).is_some())
+}
+
 /// `VRCX-0-Nanashi/<version>`, plus `+local` for local builds.
 pub(crate) fn build_vrcx_user_agent(app_version: &str) -> String {
     vrcx_0_core::user_agent::product_user_agent(app_version)
@@ -558,7 +569,11 @@ impl WebClient {
             ));
         }
         let client = build_http_client(
-            Arc::clone(&self.jar),
+            if public_avatar_request(&request) {
+                Arc::new(CookieJar::new(CookieStore::default()))
+            } else {
+                Arc::clone(&self.jar)
+            },
             self.proxy_url.as_deref(),
             &self.user_agent,
         )?;
@@ -580,6 +595,14 @@ impl WebClient {
         mut request: WebExecuteRequest,
         vrchat_api: bool,
     ) -> Result<(i32, String)> {
+        if public_avatar_request(&request) {
+            return self
+                .do_execute_fresh_standard_with_policy(
+                    request,
+                    vrcx_0_http_client::Policy::sensitive(self.proxy_url.is_some()),
+                )
+                .await;
+        }
         let response_body_limit = request.response_body_limit;
         let upload = std::mem::take(&mut request.upload);
         let request = match upload {

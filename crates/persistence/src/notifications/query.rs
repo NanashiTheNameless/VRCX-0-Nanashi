@@ -69,6 +69,38 @@ fn notification_filter_params(
     }
 }
 
+fn with_cursor_clause(
+    where_sql: String,
+    params: &mut DbParams,
+    cursor: Option<&NotificationListCursor>,
+) -> String {
+    let Some(cursor) = cursor else {
+        return where_sql;
+    };
+    params.insert("@cursor_created_at".into(), Value::from(cursor.created_at));
+    params.insert("@cursor_id".into(), Value::from(cursor.id.clone()));
+    let clause = "(created_at < @cursor_created_at OR (created_at = @cursor_created_at AND id < @cursor_id))";
+    if where_sql.is_empty() {
+        format!(" WHERE {clause}")
+    } else {
+        format!("{where_sql} AND {clause}")
+    }
+}
+
+fn notification_is_before_cursor(
+    notification: &NotificationListItemOutput,
+    cursor: Option<&NotificationListCursor>,
+) -> bool {
+    let Some(cursor) = cursor else {
+        return true;
+    };
+    notification
+        .created_at
+        .cmp(&cursor.created_at)
+        .then_with(|| notification.id.as_str().cmp(cursor.id.as_str()))
+        .is_lt()
+}
+
 fn notification_expires_at_expired(value: i64, now: i64) -> bool {
     value != 0 && value <= now
 }
@@ -336,6 +368,8 @@ fn query_notification_list(
         500
     };
     let final_limit = if query.limit > 0 { query.limit } else { 500 };
+    let cursor = query.cursor.as_ref();
+    let include_unseen = query.include_unseen && cursor.is_none();
     let search = normalize_text(query.search);
     let now = now_epoch();
 
@@ -363,13 +397,16 @@ fn query_notification_list(
     ];
     let (v1_where_sql, mut v1_params) =
         notification_filter_params(&query.filters, &search, &v1_search_columns);
+    let v1_where_sql = with_cursor_clause(v1_where_sql, &mut v1_params, cursor);
     let (v2_where_sql, mut v2_params) =
         notification_filter_params(&query.filters, &search, &v2_search_columns);
+    let v2_where_sql = with_cursor_clause(v2_where_sql, &mut v2_params, cursor);
     let (app_where_sql, mut app_params) = notification_filter_params(
         &query.filters,
         &search,
         &["type", "subject_id", "subject_name"],
     );
+    let app_where_sql = with_cursor_clause(app_where_sql, &mut app_params, cursor);
     v1_params.insert("@limit".into(), Value::from(per_table_limit));
     v2_params.insert("@limit".into(), Value::from(per_table_limit));
     app_params.insert("@limit".into(), Value::from(per_table_limit));
@@ -400,7 +437,7 @@ fn query_notification_list(
         .into_iter()
         .map(|row| notification_v2_from_row(&row))
         .collect::<Result<Vec<_>, _>>()?;
-    let unseen_v2_rows = if query.include_unseen {
+    let unseen_v2_rows = if include_unseen {
         db.execute(
             &notification_unseen_v2_select_sql(&format!("{user_prefix}_notifications_v2")),
             &ParamsBuilder::new().set("now", now_epoch()).build(),
@@ -444,6 +481,7 @@ fn query_notification_list(
         .into_values()
         .filter(|notification| notification_matches_filters(notification, &query.filters))
         .filter(|notification| notification_matches_search(notification, &search))
+        .filter(|notification| notification_is_before_cursor(notification, cursor))
         .collect::<Vec<_>>();
     notifications.sort_by(|left, right| {
         right

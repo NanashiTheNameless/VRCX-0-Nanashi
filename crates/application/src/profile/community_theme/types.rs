@@ -16,6 +16,7 @@ pub struct CommunityThemeInstallMetadata {
     pub updated_at: i64,
     pub dark_mode: bool,
     pub accent_mode: bool,
+    pub mode_switch: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]

@@ -37,6 +37,9 @@ A live and recorded stream of what your friends do. Entries are recorded while t
 **Searching**: type a friend's name to filter to that friend, or search the whole feed for the
 text. **Favorites only** limits the feed to favorite friends.
 
+Older entries load as you scroll. The Feed's retained rows use their own limit rather than
+Settings' table page size.
+
 **Right-click an entry** to hide a friend's location changes from the Feed, or hide the friend
 from the Feed entirely. Hidden friends are listed under Settings > Social > Friends hidden from
 the feed, where you can also hide them from notifications.
@@ -121,6 +124,10 @@ Search VRChat by:
   public, private or all, and sort by name. If the provider's server blocks the request (for
   example a Cloudflare block or challenge page), the app says so with the HTTP status; try again
   later or switch providers. Other failed searches also show the HTTP status.
+  Optional AviSeek (VRChat Legends), NekoSuneVR, and VRCove providers can be added
+  from the provider dialog. Results from active providers are combined and
+  deduplicated. See [External avatar providers](AVATAR_PROVIDERS.md) for limits
+  and privacy.
 - **Group**.
 - **Explore** shows popular and newly discovered worlds with their instance counts, and can
   shuffle them. The top world is featured in a larger card. Cards show which friends are in
@@ -253,8 +260,8 @@ invites, boops and group invites leave the notification drawer, but remain on th
 Realtime updates do not make a read notification unread again. Mark all read also dismisses
 recent notifications you have already seen that can be dismissed. If VRChat cannot be reached the
 notification stays read in the app and a warning says it could not sync to VRChat.
-Settings > Notifications > In-App Indicators > Notification View switches this page to a table
-layout.
+The page reveals more entries as you scroll and loads older saved notifications when needed.
+Its loading and display limits are independent of the table page size.
 
 ## My Avatars
 

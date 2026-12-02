@@ -20,8 +20,21 @@ pub async fn app__external_api_avatar_search_get(
     state
         .runtime_host()
         .external_api()
-        .avatar_search(input.url, input.vrcx_id)
+        .avatar_search(input.url, input.request_id)
         .await
+        .map_err(AppError::from)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app__external_api_avatar_search_cancel(
+    state: State<'_, AppState>,
+    request_id: String,
+) -> Result<(), AppError> {
+    state
+        .runtime_host()
+        .external_api()
+        .cancel_avatar_search(&request_id)
         .map_err(AppError::from)
 }
 

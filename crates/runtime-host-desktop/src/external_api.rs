@@ -6,6 +6,7 @@ use vrcx_0_application_core::{
     Error, Result, RuntimeDiagnostics, RuntimeOperationStatus, RuntimeSyncEngine, WebClient,
 };
 use vrcx_0_integrations::external_api::{self, ExternalHttpRequestInput};
+mod avatar_search_requests;
 
 pub use vrcx_0_integrations::external_api::{
     CodeSearchProvider, ExternalApiAvatarSearchResponse, ExternalApiExecuteResponse,
@@ -16,6 +17,7 @@ pub struct ExternalApiRuntime {
     web: Arc<WebClient>,
     diagnostics: RuntimeDiagnostics,
     sync: RuntimeSyncEngine,
+    avatar_requests: Arc<avatar_search_requests::AvatarSearchRequests>,
 }
 
 impl ExternalApiRuntime {
@@ -28,14 +30,25 @@ impl ExternalApiRuntime {
             web,
             diagnostics,
             sync,
+            avatar_requests: Arc::default(),
         }
+    }
+
+    pub fn cancel_avatar_search(&self, request_id: &str) -> Result<()> {
+        self.avatar_requests.cancel(request_id)
     }
 
     pub async fn avatar_search(
         &self,
         url: String,
-        vrcx_id: String,
+        request_id: Option<String>,
     ) -> Result<ExternalApiAvatarSearchResponse> {
+        self.avatar_requests
+            .run(request_id, self.avatar_search_response(url))
+            .await
+    }
+
+    async fn avatar_search_response(&self, url: String) -> Result<ExternalApiAvatarSearchResponse> {
         let response = self
             .execute(
                 "app__external_api_avatar_search_get",
@@ -43,17 +56,14 @@ impl ExternalApiRuntime {
                 external_api::ExternalApiScope::AvatarSearch,
                 || {
                     let url = require_text(url, "ExternalApiAvatarSearchGet requires url.")?;
-                    let vrcx_id =
-                        require_text(vrcx_id, "ExternalApiAvatarSearchGet requires vrcxId.")?;
-                    Ok(external_api::avatar_search_get_input(&url, &vrcx_id))
+                    Ok(external_api::avatar_search_get_input(&url))
                 },
             )
             .await?;
         let server_blocked = response.status != 200 && cloudflare_block(&response.data).is_some();
         Ok(ExternalApiAvatarSearchResponse {
             status: response.status,
-            data: response.data,
-            raw: response.raw,
+            avatars: parse_avatar_search_body(response.status, &response.data),
             server_blocked,
         })
     }
@@ -226,4 +236,32 @@ fn require_text(value: String, message: &str) -> Result<String> {
         return Err(Error::Custom(message.into()));
     }
     Ok(value)
+}
+
+fn parse_avatar_search_body(status: i32, body: &str) -> Option<Vec<serde_json::Value>> {
+    if status != 200 {
+        return None;
+    }
+    match serde_json::from_str(body) {
+        Ok(serde_json::Value::Array(avatars)) => Some(avatars),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::parse_avatar_search_body;
+
+    #[test]
+    fn avatar_search_body_parses_only_successful_arrays() {
+        assert_eq!(
+            parse_avatar_search_body(200, r#"[{"id":"avtr_a"}]"#),
+            Some(vec![json!({ "id": "avtr_a" })])
+        );
+        assert_eq!(parse_avatar_search_body(200, r#"{"id":"avtr_a"}"#), None);
+        assert_eq!(parse_avatar_search_body(200, "<html>"), None);
+        assert_eq!(parse_avatar_search_body(403, "[]"), None);
+    }
 }

@@ -105,8 +105,8 @@ Hidden tabs pause their effects, including while search results are shown.
 
 - **System** - Startup; Window & Tray (minimize to tray, a global show and hide shortcut,
   Privacy Lock, hardware acceleration on Linux, Background Mode); VRChat behavior (relaunch
-  after a crash, close lingering processes); Updates; Login & Network (auto sign-in delay,
-  proxy).
+  after a crash using its previous launch arguments, close lingering processes); Updates;
+  Login & Network (auto sign-in delay, proxy).
 - **Interface** - Appearance (language, font, zoom, table density, reduce effects); Profile
   Appearance; Display; Navigation; Lists & Tables; Time/Date (time and date format, week
   start, Feed time format, timezone); User Colors; User Dialog.

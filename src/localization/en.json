@@ -4,9 +4,6 @@
         "dashboard_description": "Add the views you check most often so they are ready in one place.",
         "theme_catalog_title": "No themes are available right now",
         "theme_catalog_description": "Community themes will appear here when the catalog is available.",
-        "installed_themes_title": "No community themes installed",
-        "installed_themes_description": "Browse the catalog and install a theme to give VRCX-0-Nanashi a different look.",
-        "browse_themes": "Browse themes",
         "app_launcher_title": "Choose what starts with VRChat",
         "app_launcher_description": "Add an app or shortcut and choose when you want it to open.",
         "app_launcher_selection_title": "Choose an app or shortcut",
@@ -2338,9 +2335,6 @@
             },
             "loading": {
                 "loading_emojis": "Loading emojis"
-            },
-            "label": {
-                "notifications_in_view": "{total} notifications in view"
             },
             "feed": {
                 "today": "Today",
@@ -5752,17 +5746,20 @@
         },
         "community_themes": {
             "tabs": {
-                "browse": "Browse",
-                "installed": "Installed"
+                "all": "All",
+                "installed": "Installed",
+                "updates": "Updates"
             },
+            "search_placeholder": "Search themes",
             "status": {
                 "active": "Active",
                 "installed": "Installed",
-                "tested_with_older": "Tested with {version}; may not look right on this version"
+                "update_available": "Update available",
+                "tested_with": "Tested with {version}",
+                "mode_switch": "Light and dark"
             },
             "field": {
                 "name": "Name",
-                "author": "Author",
                 "version": "Version",
                 "tested_with": "Tested with",
                 "accent_mode": "Accent color customizable"
@@ -5774,6 +5771,9 @@
             "action": {
                 "install": "Install and enable",
                 "update": "Update",
+                "update_all": "Update all",
+                "check_updates": "Check for updates",
+                "view_on_github": "View on GitHub",
                 "enable_theme": "Enable theme",
                 "disable_theme": "Disable theme",
                 "delete_theme": "Delete theme",
@@ -5784,12 +5784,7 @@
                 "contribute_tooltip": "View theme authoring and submission instructions on GitHub."
             },
             "browse": {
-                "empty": "No community themes are listed in the catalog yet."
-            },
-            "installed": {
-                "header": "Installed theme",
-                "empty": "No community theme is installed yet.",
-                "accent_controlled": "This community theme controls accent colors, so the built-in accent selector is disabled."
+                "no_results": "No themes match your search."
             },
             "override": {
                 "placeholder": ":root {\n  --vrcx-0-main-content-surface: transparent;\n}"
@@ -5819,7 +5814,9 @@
                 "disable_failed": "Failed to update community theme settings.",
                 "update_available": "{name} has an update",
                 "theme_updated": "Community theme updated to {version}.",
-                "update_failed": "Failed to update community theme."
+                "update_failed": "Failed to update community theme.",
+                "all_updated": "Community themes updated.",
+                "check_failed": "Couldn't check for theme updates."
             },
             "confirm": {
                 "delete_theme_title": "Delete this theme?",
@@ -5879,7 +5876,6 @@
         "background_image": {
             "settings": {
                 "header": "Background Image",
-                "apod_note": "Only NASA APOD images without a copyright notice are used.",
                 "folder_recursive_note": "Images in subfolders are included.",
                 "current_image": "Current image",
                 "image_count": "{count} images",
@@ -7553,6 +7549,12 @@
                     "favorite": "Favorite Avatars"
                 }
             },
+            "profile": {
+                "toggle": "Launch profile",
+                "input": "Profile number",
+                "hint": "Starts another VRChat client with --profile. Each profile keeps its own login. Replaces any --profile in Launch Options. Do not put --profile in Steam launch options; VRCX-0-Nanashi cannot see it.",
+                "already_running": "Profile {profile} is already running. Launching it again would sign that client out."
+            },
             "tile": {
                 "vr": "VR",
                 "desktop": "Desktop",
@@ -8163,6 +8165,9 @@
         },
         "group_member_moderation": {
             "filter_type": "Filter Type",
+            "date_range": "Date range",
+            "clear_user_filter": "Clear user filter",
+            "group_history": "View group history",
             "members": "Members",
             "bans": "Bans",
             "invites": "Invites",
@@ -8468,7 +8473,9 @@
         "avatar_database_provider": {
             "header": "Avatar Database Provider",
             "description": "Manage avatar search provider endpoints.",
-            "add_provider": "Add Provider"
+            "add_provider": "Add Provider",
+            "available_providers": "Optional providers. Adding one sends searches to that service.",
+            "add_named_provider": "Add {name}"
         },
         "favorite_import": {
             "action": {

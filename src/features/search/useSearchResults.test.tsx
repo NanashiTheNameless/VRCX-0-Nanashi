@@ -9,15 +9,16 @@ import { useSessionStore } from '@/state/sessionStore';
 import { resetSearchPageState } from './searchPageStore';
 import { useSearchResults } from './useSearchResults';
 
-const { getGroups, toastAdd } = vi.hoisted(() => ({
+const { getGroups, searchAvatars, toastAdd } = vi.hoisted(() => ({
     getGroups: vi.fn(),
+    searchAvatars: vi.fn(),
     toastAdd: vi.fn()
 }));
 vi.mock('@/repositories/vrchatSearchRepository', () => ({
     default: { getGroups }
 }));
 vi.mock('@/repositories/avatarSearchProviderRepository', () => ({
-    default: {}
+    default: { search: searchAvatars }
 }));
 vi.mock('@/repositories/userProfileRepository', () => ({ default: {} }));
 vi.mock('@/repositories/worldProfileRepository', () => ({ default: {} }));
@@ -127,4 +128,32 @@ describe('search page session', () => {
             restored.unmount();
         }
     );
+});
+
+it('cancels superseded and cleared avatar searches without accepting stale results', async () => {
+    const first = Promise.withResolvers<{ avatars: { id: string }[] }>();
+    searchAvatars
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValueOnce({ avatars: [{ id: 'avtr_current' }] });
+    const { result, unmount } = renderHook(() =>
+        useSearchResults({
+            ...options,
+            activeTab: 'avatar',
+            avatarProviderEnabled: true,
+            activeAvatarProviders: ['https://vrcove.st/api/vrcx/avatars']
+        })
+    );
+    act(() => result.current.handleSearch());
+    const firstSignal = searchAvatars.mock.calls[0][0].signal as AbortSignal;
+    await act(async () => result.current.handleSearch());
+    expect(firstSignal.aborted).toBe(true);
+    await act(async () => first.resolve({ avatars: [{ id: 'avtr_stale' }] }));
+    expect(result.current.avatarPageResults).toEqual([{ id: 'avtr_current' }]);
+    act(() => result.current.handleClearSearch());
+    expect((searchAvatars.mock.calls[1][0].signal as AbortSignal).aborted).toBe(
+        true
+    );
+    expect(result.current.avatarPageResults).toEqual([]);
+    expect(toastAdd).not.toHaveBeenCalled();
+    unmount();
 });

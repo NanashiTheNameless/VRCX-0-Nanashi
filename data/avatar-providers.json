@@ -1,0 +1,29 @@
+[
+    {
+        "name": "AviSeek (VRChat Legends)",
+        "url": "https://aviapi.vrchatlegends.com/api/vrcx",
+        "website": "https://aviseek.vrchatlegends.com/",
+        "intervalSeconds": 1,
+        "cacheSeconds": 60,
+        "limitParameter": "n",
+        "maxResults": 500
+    },
+    {
+        "name": "NekoSuneVR",
+        "url": "https://vrcavatarsearch.nekosunevr.co.uk/vrcx_search",
+        "website": "https://vrcavatarsearch.nekosunevr.co.uk/",
+        "intervalSeconds": 1,
+        "cacheSeconds": 60,
+        "limitParameter": "limit",
+        "maxResults": 1000
+    },
+    {
+        "name": "VRCove",
+        "url": "https://vrcove.st/api/vrcx/avatars",
+        "website": "https://vrcove.st/",
+        "intervalSeconds": 5,
+        "cacheSeconds": 300,
+        "limitParameter": "n",
+        "maxResults": 1000
+    }
+]
