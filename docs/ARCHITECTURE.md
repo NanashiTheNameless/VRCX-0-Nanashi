@@ -60,11 +60,11 @@ The Recorder is built as a static Linux binary and does not depend on the deskto
 
 ## Rust workspace
 
-The backend is a Cargo workspace of 36 crates under `crates/`, plus `src-tauri`. They form layers, and dependencies only point downward.
+The backend is a Cargo workspace of 37 crates under `crates/`, plus `src-tauri`. They form layers, and dependencies only point downward.
 
 | Layer           | Crates                                                                                                | Responsibility                                                                                                                                                                            |
 | --------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pure core       | `core`, `contracts`, `runtime-event`, `vrchat-protocol`, `vrchat-output-log`                          | Domain values, parsing and deterministic algorithms; DTOs shared between layers; VRChat request building and response interpretation, and VRChat output log event recognition, with no IO |
+| Pure core       | `core`, `contracts`, `runtime-event`, `vrchat-protocol`, `vrchat-output-log`, `vrchat-location`       | Domain values, parsing and deterministic algorithms; DTOs shared between layers; VRChat request building and response interpretation, and VRChat output log event recognition, with no IO |
 | Application     | `application-core`, `application`, `application-realtime`, `application-activity`, `application-game` | Business logic: sign-in, favorites, social, profiles, the realtime friend state, notifications, the Game Log. Talks to the outside world only through ports (traits)                      |
 | Infrastructure  | `persistence`, `vrchat-client`, `integrations`, `media`, `platform`                                   | SQLite, VRChat HTTP and WebSocket transport, other remote services, media processing, OS paths and machine keys                                                                           |
 | Adapters        | `outbound-adapters`                                                                                   | Implementations of the application ports on top of the infrastructure crates                                                                                                              |
@@ -73,6 +73,9 @@ The backend is a Cargo workspace of 36 crates under `crates/`, plus `src-tauri`.
 | VR              | `overlay-runtime`, `vr-overlay-backend`, `vr-overlay`                                                 | VR overlay lifecycle, compositor backends and rendering                                                                                                                                   |
 | Local servers   | `local-server`, `mcp`, `assistant`, `integration-api`                                                 | Shared loopback server primitives and the AI and integration surfaces                                                                                                                     |
 | Fork features   | `remote-sync`, `vrcx-compat`, `http-client`                                                           | End-to-end encrypted History Sync, VRCX IPC and Persistent World Info compatibility, and the HTTP policy for sensitive and public requests                                                |
+
+`vrchat-location` is a standalone, zero-dependency MIT OR Apache-2.0 crate for
+parsing VRChat location tags. The core location helpers delegate to it.
 
 `vrchat-output-log` is a standalone MIT OR Apache-2.0 crate for recognizing VRChat output
 log events. The Game Log parser, import account checks, quit detection and desktop location
@@ -93,7 +96,7 @@ The layering is not only a convention. [`src-tauri/tests/backend_architecture.rs
 - the Tauri shell does not depend on concrete infrastructure crates
 - the MCP server and the assistant depend only on application capabilities, not on the full host state
 - the Recorder stays free of the desktop stack
-- the published log parser stays a leaf crate
+- the published log parser stays a leaf crate, and the published location parser has no dependencies at all
 - expensive Tauri commands leave the async workers, and blocking commands are limited to an allowlist
 - persistence and media code does not silently drop errors
 - IPC commands that take a file path declare where that path is checked
@@ -143,7 +146,7 @@ CI runs on every push:
 - the architecture tests above
 - a bindings drift check
 - a static Linux build of the Recorder
-- a standalone package check of `vrchat-output-log`
+- standalone package checks of `vrchat-output-log` and `vrchat-location`
 
 ## Where to start reading
 

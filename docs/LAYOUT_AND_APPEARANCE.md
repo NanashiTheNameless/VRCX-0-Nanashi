@@ -133,6 +133,10 @@ Under **Settings > System > Window & Tray**:
 - **Hardware acceleration (experimental)**, on Linux: see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 - **Window Compatibility Mode** for systems where the window misbehaves.
 
+The app still starts maximized. A saved window size that exceeds the combined monitor
+bounds is ignored when restoring the window, preventing oversized saved windows from
+crashing Linux/Wayland on launch.
+
 By default the app also keeps the PC from going to sleep, so live updates keep arriving while
 it sits in the tray; the screen can still turn off.
 
@@ -152,7 +156,8 @@ Open **Settings > Interface > Appearance**, or the **Themes** dialog, to change 
 - **Theme**: light, dark, or following the system. The title bar has a quick toggle.
 - **Accent color**: pick a preset or any color.
 - **Source**: the **Default** themes, a **Background image**, or a **Community theme**.
-- **Background image**: daily Earth images from NASA EPIC, your own image, several images or
+- **Background image**: the source chooser lists your own images first, then profile
+  decorations, then daily images. Choose daily Earth images from NASA EPIC, your own image, several images or
   a folder (including subfolders) that rotates every few minutes, or a VRChat profile
   decoration. **Dimming** (subtle, balanced or
   strong) keeps text readable. The unavailable NASA APOD and Art Institute sources are

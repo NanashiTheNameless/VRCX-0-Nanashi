@@ -119,6 +119,10 @@ Run the install script again, or `docker compose pull && docker compose up -d`. 
 | Different account    | Log the recorder in with the account used in VRCX-0-Nanashi.                                                                                          |
 | Logs                 | `docker compose logs` in the install directory. On Windows, errors are listed in the recorder window; with `--headless`, the log goes to the console. |
 
+If VRChat closes a new realtime connection before sending any data, the recorder checks
+whether its session is still valid. An expired session enters the relogin flow instead of
+reconnecting indefinitely.
+
 ## Data and security
 
 - Records and the VRChat login are stored in the data directory, encrypted with the password.

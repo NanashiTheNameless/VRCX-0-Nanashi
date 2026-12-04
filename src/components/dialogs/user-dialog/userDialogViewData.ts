@@ -2,6 +2,7 @@ import { presenceOf, presenceOnlineForMs } from '@/domain/friends/presence';
 import { normalizeUserRelationshipHistory } from '@/services/userDialogSessionCacheService';
 import { parseAbsoluteDateMs } from '@/shared/utils/displayTimeZone';
 
+import { formatPreviousInstanceCount } from '../previous-instances-table/previousInstancesRows';
 import {
     normalizeUserGroupMembershipRows,
     sortUserGroupRows,
@@ -122,6 +123,19 @@ function resolveFriendedAt(profile: DialogRecord) {
         validTimestampValue(relationship?.date) ||
         ''
     );
+}
+
+export function formatUserDialogTabCount(tabValue: string, count: unknown) {
+    if (typeof count !== 'number' || !Number.isFinite(count) || count < 0) {
+        return null;
+    }
+    return {
+        text:
+            tabValue === 'instance-history'
+                ? formatPreviousInstanceCount(count)
+                : String(count),
+        isZero: count === 0
+    };
 }
 
 export function buildUserDialogTabs({
@@ -345,7 +359,7 @@ export function buildUserDialogGroupSummary({
     );
     const ownGroupCountText = formatCountText(
         userGroupSections.ownGroups.length,
-        groupLimits.MAX_OWNED
+        isCurrentUser ? groupLimits.MAX_OWNED : 0
     );
     const remainingGroupCountText = formatCountText(
         userGroupSections.remainingGroups.length,

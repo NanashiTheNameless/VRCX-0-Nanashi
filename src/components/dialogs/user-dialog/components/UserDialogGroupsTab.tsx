@@ -62,7 +62,10 @@ export function UserDialogGroupsTab({
     const closeDialog = useDialogStore((state) => state.closeDialog);
 
     return (
-        <EntityDialogTabContent value="groups" className="flex flex-col gap-2">
+        <EntityDialogTabContent
+            value="groups"
+            className="flex max-h-[50rem] flex-col gap-2"
+        >
             <UserDialogSearchHeader
                 searchKey="groups"
                 tab="groups"

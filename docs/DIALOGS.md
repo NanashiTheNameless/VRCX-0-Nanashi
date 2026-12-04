@@ -35,7 +35,8 @@ memos grow with their contents; the tab scrolls when it reaches the window limit
   recorded encounters, showing `-` for missing values. Join count opens instance history
   only when a count is available.
 - **Groups**: their groups, with owned and mutual groups first; sort alphabetically, by
-  members or in their in-game order.
+  members or in their in-game order. Member totals use a person icon and a number; long
+  lists scroll inside the tab. Only your own profile shows the owned-group limit.
 - **Profile History**: observed changes to status, status text, bio, pronouns, display name,
   bio links, profile pictures, profile decorations, badges, tags, age verification and
   avatar cloning, with before and after values, field filters and older entries. Also available on your own profile.
@@ -48,8 +49,8 @@ memos grow with their contents; the tab scrolls when it reaches the window limit
   send no install or tracking ID.
 - **Mutual Friends**, sortable by last active or your friend order. Friends who hide the
   connection show as undisclosed. Switch from **Friends** to **Mutual Friend Graph** to see how
-  those friends know each other, with each friend's profile picture on their dot and the
-  person you are viewing highlighted.
+  those friends know each other, with each friend's profile picture on their dot. The viewed
+  profile is omitted from this graph, and labels move or hide to avoid overlapping.
 - **Activity**: a calendar of when they were online (the "green squares", which you can't
   farm), their most active day and peak hours, your **online overlap** with them, and their
   most visited worlds (by time or visits, optionally without their home world). Pick 7, 30, 90, 180 or 365 days, or all time.
@@ -57,6 +58,9 @@ memos grow with their contents; the tab scrolls when it reaches the window limit
 
 The user's friend status and friends in their current instance update live. Other friends'
 details use a snapshot taken when you open or refresh the dialog.
+
+Tabs show a dimmed zero when a count is known to be empty; an unknown count stays blank.
+Instance History and Feed opened from Info have an **Info** back button.
 
 Tabs keep their contents after the first visit while the dialog stays open, so switching
 back preserves their controls and scroll position. Hidden tabs catch up when you return.
@@ -111,7 +115,9 @@ The developer's own user dialog always uses a black, white and red color scheme.
 - **Instances**: the world's open instances with their players and friends in them. Each row
   leads with the room name when the instance has one, followed by its location, category and
   vibes, its description, and its languages on the right, keeping the languages the host set
-  apart from the languages of the people in the instance now. The **With friends** and
+  apart from the languages of the people in the instance now. The first language appears
+  beside the instance actions, with a +count for more; hover to see them all. The generic
+  Multiple Languages entry is omitted when specific languages are available. The **With friends** and
   **Hide closed or full** toggles above the list narrow it, the filter menu (shown when any
   instance has a category, vibes or languages) filters by those, and **Clear filters** resets
   it. The refresh button reloads the world and its instances. The list puts
@@ -123,6 +129,7 @@ The developer's own user dialog always uses a black, white and red color scheme.
   Instances where your friends are located also appear when absent from the world's public
   list, with player counts and instance details loaded through the same lookup.
   Public instances show their owner when the fetched instance details identify one.
+  Instance descriptions that repeat the world description are hidden.
   Instance rows update when their details change; action and information tooltips appear
   when you hover over or focus their controls.
 - **Screenshots** you took in this world.
@@ -140,6 +147,18 @@ The developer's own user dialog always uses a black, white and red color scheme.
 - For your own worlds: edit details, image, content warnings, settings and tags, allowed video
   player domains, download the Unity package, publish, publish to Labs (once every 7 days),
   unpublish and delete.
+
+## Instance visit history
+
+User, world and group dialogs and visit-history popups share a compact list with a sticky
+header. It shows the 50 most recent matching visits, with the full date and time, world or
+instance, creator and duration. Search matches the displayed date and creator name as well
+as the recorded details. World visits have their own creator column.
+
+Select a row to open its instance details and player history; use Back to return to the list.
+The row actions let you copy the instance ID or delete the visit after confirmation. In the
+user dialog, **Open full instance history** opens the complete history page; its dialog search
+only covers the 50 loaded visits.
 
 ## Avatar dialog
 

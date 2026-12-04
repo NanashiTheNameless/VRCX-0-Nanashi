@@ -22,7 +22,7 @@ type PreviousInstanceLocation = Record<string, unknown> & {
     worldName?: string;
 };
 
-export type PreviousInstanceVariant = 'group' | 'world';
+export const DIALOG_INSTANCE_HISTORY_LIMIT = 50;
 
 export type PreviousInstanceSortKey =
     | ''
@@ -271,10 +271,13 @@ export function rowSearchText(row: PreviousInstanceRow | null | undefined) {
 
 export function rowMatchesSearch(
     row: PreviousInstanceRow | null | undefined,
-    query: string
+    query: string,
+    displayedText = ''
 ) {
     return localeIncludes(
-        rowSearchText(row),
+        displayedText
+            ? `${rowSearchText(row)} ${displayedText}`
+            : rowSearchText(row),
         query.trim(),
         previousInstanceSearchCollator
     );

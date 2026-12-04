@@ -628,6 +628,10 @@ export function UserDialogTabbedView({
         changeTab('feed', { allowHidden: true });
     }
 
+    function backToInfo() {
+        changeTab('info');
+    }
+
     const headerModel = {
         actionStatus,
         appearanceVisibility,
@@ -737,6 +741,7 @@ export function UserDialogTabbedView({
         loadTab,
         onEditMemo,
         onEditSelfProfileDetails: openSelfProfileEditor,
+        onBackToInfo: backToInfo,
         onOpenFeed: openFeed,
         onOpenInstanceHistory: openInstanceHistory,
         onPreviousInstancesChange,

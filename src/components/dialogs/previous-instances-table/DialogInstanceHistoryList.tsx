@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { InstanceActionBar } from '@/components/instances/InstanceActionBar';
+import { PageBackButton } from '@/components/layout/PageScaffold';
 import {
     ToolbarActions,
     ToolbarIconButton,
@@ -15,7 +16,12 @@ import {
     ToolbarStatus
 } from '@/components/layout/ToolbarControls';
 import { StaticLocation } from '@/components/location/StaticLocation';
+import type { UserFact } from '@/domain/users/userFacts';
 import { formatDateFilterOrFallback, formatDateTime } from '@/lib/dateTime';
+import { queryKeys } from '@/lib/entityQueryCache';
+import { groupProfileQueryOptions } from '@/lib/groupProfileQuery';
+import { queryClient } from '@/lib/queryClient';
+import { useKnownUserFacts } from '@/lib/useKnownUser';
 import { cn } from '@/lib/utils';
 import gameLogRepository from '@/repositories/gameLogRepository';
 import { copyTextToClipboard } from '@/services/clipboardService';
@@ -33,10 +39,13 @@ import {
 } from '@/ui/shadcn/dropdown-menu';
 
 import {
+    DIALOG_INSTANCE_HISTORY_LIMIT,
     type PreviousInstanceRow,
     rowDuration,
     rowLocation,
     rowMatchesSearch,
+    rowOwnerGroupId,
+    rowOwnerUserId,
     sortPreviousInstanceRows
 } from './previousInstancesRows';
 import {
@@ -46,10 +55,45 @@ import {
     PreviousInstanceWorldLocation
 } from './PreviousInstancesViewParts';
 
-export type InstanceHistoryListVariant = 'user' | 'world';
+export type DialogInstanceHistoryVariant = 'user' | 'world' | 'group';
 
 const ENTER_FORWARD =
     'animate-in fade-in-0 slide-in-from-right-1 duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:slide-in-from-right-0';
+
+const ROW_DATE_FORMAT: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+};
+
+function rowDisplayedSearchText(
+    row: PreviousInstanceRow,
+    knownOwners: Readonly<Record<string, UserFact>>
+) {
+    const ownerUserId = rowOwnerUserId(row);
+    const ownerGroupId = rowOwnerGroupId(row);
+    const queriedOwner = ownerUserId
+        ? queryClient.getQueryData<{ displayName?: string } | null>(
+              queryKeys.user(ownerUserId, '')
+          )
+        : null;
+    const queriedGroup = ownerGroupId
+        ? queryClient.getQueryData(
+              groupProfileQueryOptions(ownerGroupId, '').queryKey
+          )
+        : null;
+    return [
+        formatDateTime(row?.created_at || row?.createdAt, ROW_DATE_FORMAT),
+        ownerUserId ? knownOwners[ownerUserId]?.displayName : '',
+        queriedOwner?.displayName,
+        queriedGroup?.name
+    ]
+        .filter(Boolean)
+        .join(' ');
+}
+
 const ENTER_BACK =
     'animate-in fade-in-0 slide-in-from-left-1 duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:slide-in-from-left-0';
 
@@ -58,7 +102,7 @@ function InstanceHistoryRowLocation({
     variant
 }: {
     row: PreviousInstanceRow;
-    variant: InstanceHistoryListVariant;
+    variant: DialogInstanceHistoryVariant;
 }) {
     const currentUserId = useRuntimeStore((state) => state.auth.currentUserId);
     const location = rowLocation(row);
@@ -71,6 +115,7 @@ function InstanceHistoryRowLocation({
                 row={row}
                 currentUserId={currentUserId}
                 showWorldName={false}
+                showOwner={false}
             />
         );
     }
@@ -92,7 +137,7 @@ function InstanceHistoryListRow<TRow extends PreviousInstanceRow>({
     onDelete
 }: {
     row: TRow;
-    variant: InstanceHistoryListVariant;
+    variant: DialogInstanceHistoryVariant;
     onOpenDetails: (row: TRow) => void;
     onCopyLocation: (row: TRow) => void;
     onDelete: (row: TRow) => void;
@@ -103,7 +148,7 @@ function InstanceHistoryListRow<TRow extends PreviousInstanceRow>({
     const moreActionsLabel = t('dialog.previous_instances.action.more_actions');
 
     return (
-        <div className="relative flex min-h-9 items-center gap-3 rounded-md px-2 text-xs">
+        <div className="relative col-span-full grid min-h-9 grid-cols-subgrid items-center rounded-md px-2 text-xs">
             <button
                 type="button"
                 onClick={() => onOpenDetails(row)}
@@ -113,29 +158,21 @@ function InstanceHistoryListRow<TRow extends PreviousInstanceRow>({
                 className="focus-visible:ring-ring/50 absolute inset-0 rounded-md transition-colors duration-[120ms] outline-none hover:bg-(--state-hover-surface) focus-visible:ring-2 motion-reduce:transition-none"
             />
             <span
-                className="text-muted-foreground pointer-events-none relative w-36 shrink-0 tabular-nums"
+                className="text-muted-foreground pointer-events-none relative tabular-nums"
                 title={formatDateFilterOrFallback(createdAt, 'long')}
             >
-                {formatDateTime(createdAt, {
-                    year: 'numeric',
-                    month: '2-digit',
-                    day: '2-digit',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                }) || '-'}
+                {formatDateTime(createdAt, ROW_DATE_FORMAT) || '-'}
             </span>
-            <div className="pointer-events-none relative min-w-0 flex-1">
+            <div className="pointer-events-none relative min-w-0">
                 <InstanceHistoryRowLocation row={row} variant={variant} />
             </div>
-            {variant === 'user' ? (
-                <div className="pointer-events-none relative flex w-32 min-w-0 shrink-0 *:pointer-events-auto">
-                    <InstanceCreatorCell row={row} />
-                </div>
-            ) : null}
-            <span className="pointer-events-none relative min-w-14 shrink-0 text-right whitespace-nowrap tabular-nums">
+            <div className="pointer-events-none relative flex min-w-0 *:pointer-events-auto">
+                <InstanceCreatorCell row={row} />
+            </div>
+            <span className="pointer-events-none relative min-w-14 text-right whitespace-nowrap tabular-nums">
                 {rowDuration(row)}
             </span>
-            <div className="relative flex shrink-0 items-center gap-0.5">
+            <div className="relative flex items-center gap-0.5">
                 <InstanceActionBar
                     target={{
                         location,
@@ -184,20 +221,22 @@ function InstanceHistoryListRow<TRow extends PreviousInstanceRow>({
     );
 }
 
-export function InstanceHistoryListPanel<TRow extends PreviousInstanceRow>({
+export function DialogInstanceHistoryList<TRow extends PreviousInstanceRow>({
     instances = [],
     variant,
     truncatedLimit = null,
     onRowsChange = null,
     onOpenFullHistory = null,
+    onBack = null,
     className = ''
 }: {
     className?: string;
+    onBack?: (() => void) | null;
     instances?: TRow[];
     onOpenFullHistory?: ((search: string) => void) | null;
     onRowsChange?: ((rows: TRow[]) => void) | null;
     truncatedLimit?: number | null;
-    variant: InstanceHistoryListVariant;
+    variant: DialogInstanceHistoryVariant;
 }) {
     const { t } = useTranslation();
     const confirm = useModalStore((state) => state.confirm);
@@ -214,15 +253,28 @@ export function InstanceHistoryListPanel<TRow extends PreviousInstanceRow>({
     }, [instances]);
 
     const query = search.trim();
-    const visibleRows = useMemo(() => {
+    const ownerUserIds = useMemo(
+        () => rows.map((row) => rowOwnerUserId(row)).filter(Boolean),
+        [rows]
+    );
+    const knownOwners = useKnownUserFacts(ownerUserIds);
+    const matchedRows = useMemo(() => {
         const nextRows = query
-            ? rows.filter((row) => rowMatchesSearch(row, query))
+            ? rows.filter((row) =>
+                  rowMatchesSearch(
+                      row,
+                      query,
+                      rowDisplayedSearchText(row, knownOwners)
+                  )
+              )
             : rows;
         return sortPreviousInstanceRows(nextRows, 'date', true);
-    }, [rows, query]);
+    }, [rows, query, knownOwners]);
+    const visibleRows = matchedRows.slice(0, DIALOG_INSTANCE_HISTORY_LIMIT);
 
     const isTruncated =
         truncatedLimit !== null && rows.length >= truncatedLimit;
+    const isCapped = matchedRows.length > DIALOG_INSTANCE_HISTORY_LIMIT;
     const openFullLabel = t('view.instance_history.action.open_full');
 
     function openDetails(row: TRow) {
@@ -342,8 +394,19 @@ export function InstanceHistoryListPanel<TRow extends PreviousInstanceRow>({
             )}
         >
             <div className="flex flex-wrap items-center gap-2">
+                {onBack ? (
+                    <>
+                        <PageBackButton
+                            label={t('dialog.user.info.header')}
+                            onClick={onBack}
+                        />
+                        <span className="text-muted-foreground text-sm font-medium">
+                            {t('dialog.previous_instances.header')}
+                        </span>
+                    </>
+                ) : null}
                 <ToolbarStatus className="mr-auto tabular-nums">
-                    {query ? `${visibleRows.length}/${rows.length}` : null}
+                    {query ? `${matchedRows.length}/${rows.length}` : null}
                 </ToolbarStatus>
                 <ToolbarSearch
                     value={search}
@@ -363,7 +426,24 @@ export function InstanceHistoryListPanel<TRow extends PreviousInstanceRow>({
                 ) : null}
             </div>
             {visibleRows.length ? (
-                <div className="max-h-[33rem] min-h-0 flex-1 overflow-auto rounded-md border p-1">
+                <div className="grid max-h-[33rem] min-h-0 flex-1 grid-cols-[9rem_minmax(0,1fr)_8rem_auto_auto] content-start gap-x-3 overflow-auto rounded-md border px-1 pb-1">
+                    <div className="text-muted-foreground sticky top-0 z-10 col-span-full grid h-8 grid-cols-subgrid items-center bg-[var(--entity-dialog-ground,var(--popover))] px-2 text-xs font-medium">
+                        <span className="truncate">
+                            {t('table.previous_instances.date')}
+                        </span>
+                        <span className="truncate">
+                            {variant === 'world'
+                                ? t('table.previous_instances.instance_name')
+                                : t('table.previous_instances.world')}
+                        </span>
+                        <span className="truncate">
+                            {t('table.previous_instances.instance_creator')}
+                        </span>
+                        <span className="text-right whitespace-nowrap">
+                            {t('table.previous_instances.time')}
+                        </span>
+                        <span />
+                    </div>
                     {visibleRows.map((row, index) => (
                         <InstanceHistoryListRow
                             key={`${rowLocation(row)}:${row?.id || row?.created_at || row?.createdAt || index}`}
@@ -402,6 +482,12 @@ export function InstanceHistoryListPanel<TRow extends PreviousInstanceRow>({
                               { count: rows.length }
                           )}
                 </button>
+            ) : isCapped ? (
+                <span className="text-muted-foreground text-center text-xs">
+                    {t('dialog.previous_instances.label.showing_recent_count', {
+                        count: DIALOG_INSTANCE_HISTORY_LIMIT
+                    })}
+                </span>
             ) : null}
         </div>
     );

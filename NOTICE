@@ -18,6 +18,6 @@ Fork (VRCX-0-Nanashi) uses the jpeg-encoder crate, parts of which are derived fr
 the Independent JPEG Group's software. This software is based in part on the work
 of the Independent JPEG Group.
 
-The crate in crates/vrchat-output-log is licensed under either the MIT License
-or the Apache License 2.0, at your option. See its LICENSE-MIT and
-LICENSE-APACHE files.
+The crates in crates/vrchat-output-log and crates/vrchat-location are licensed
+under either the MIT License or the Apache License 2.0, at your option. See the
+LICENSE-MIT and LICENSE-APACHE files in each crate.

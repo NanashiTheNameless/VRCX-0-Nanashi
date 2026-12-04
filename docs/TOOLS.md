@@ -170,7 +170,8 @@ approve each request.
 ## Data
 
 - **Backup & restore**: back up and restore your VRCX-0-Nanashi data, on demand or on a
-  schedule, and restore with one click.
+  schedule, and restore with one click. Automatic backups can run every 1-30 days and keep
+  the newest backup plus 1-29 older backups, up to 30 total.
 - **VRChat Registry Backup** (above).
 - **Discord Names**: find the Discord usernames your VRChat friends list in their profiles.
 - **Export Local Notes to VRChat**: copy your local notes into VRChat's own notes.

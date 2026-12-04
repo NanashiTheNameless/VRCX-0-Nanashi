@@ -9,7 +9,8 @@ import {
     buildUserDialogListViewData,
     buildUserDialogGroupSummary,
     buildUserDialogProfileSummary,
-    buildUserDialogTabs
+    buildUserDialogTabs,
+    formatUserDialogTabCount
 } from './userDialogViewData';
 
 describe('userDialogViewData', () => {
@@ -288,6 +289,41 @@ describe('userDialogViewData', () => {
         ).toEqual(['grp_mutual', 'grp_regular']);
         expect(groupSummary.ownGroupCountText).toBe('1/3');
         expect(groupSummary.remainingGroupCountText).toBe('2/10');
+    });
+
+    it('keeps a known zero tab count and drops counts that could not be loaded', () => {
+        expect(formatUserDialogTabCount('favorite-worlds', 0)).toEqual({
+            text: '0',
+            isZero: true
+        });
+        expect(formatUserDialogTabCount('groups', 73)).toEqual({
+            text: '73',
+            isZero: false
+        });
+        expect(formatUserDialogTabCount('avatars', undefined)).toBeNull();
+        expect(formatUserDialogTabCount('groups', null)).toBeNull();
+    });
+
+    it('shows only plain group counts on another user profile', () => {
+        const groupSummary = buildUserDialogGroupSummary({
+            profile: { id: 'usr_other' },
+            sortedProfileGroups: [
+                { id: 'grp_owned', name: 'Owned', ownerId: 'usr_other' },
+                { id: 'grp_regular', name: 'Regular' }
+            ],
+            isCurrentUser: false,
+            vrchatConfigConstants: {
+                GROUPS: {
+                    MAX_OWNED: 5,
+                    MAX_JOINED: 100,
+                    MAX_JOINED_PLUS: 200
+                }
+            },
+            currentUserSnapshot: null
+        });
+
+        expect(groupSummary.ownGroupCountText).toBe('1');
+        expect(groupSummary.remainingGroupCountText).toBe('1');
     });
 
     it('merges current-user API history with locally observed names', () => {

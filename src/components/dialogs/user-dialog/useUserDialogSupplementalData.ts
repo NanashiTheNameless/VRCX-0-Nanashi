@@ -24,6 +24,7 @@ import {
 } from '@/services/userDialogSessionCacheService';
 import { epochSecondsFromValue } from '@/shared/utils/displayTimeZone';
 
+import { DIALOG_INSTANCE_HISTORY_LIMIT } from '../previous-instances-table/previousInstancesRows';
 import {
     mergePreviousDisplayNames,
     replacePreviousDisplayNameSource
@@ -33,8 +34,6 @@ import type { UserDialogProfileRecord } from './useUserDialogProfileResource';
 
 type DialogRecord = Record<string, unknown>;
 type SupplementalStats = UserDialogStats & { mutualFriendCount?: number };
-
-export const USER_DIALOG_INSTANCE_HISTORY_LIMIT = 500;
 
 type RepresentedGroupState = {
     endpoint: string;
@@ -296,7 +295,7 @@ export function useUserDialogSupplementalData({
         try {
             const rows = await gameLogRepository.getPreviousInstancesByUserId(
                 { id: targetUserId },
-                { limit: USER_DIALOG_INSTANCE_HISTORY_LIMIT }
+                { limit: DIALOG_INSTANCE_HISTORY_LIMIT }
             );
             if (
                 previousInstancesRequestRef.current !== requestId ||
