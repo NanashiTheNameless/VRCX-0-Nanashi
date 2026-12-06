@@ -115,6 +115,20 @@ fn legacy_database_location_none_for_empty_or_blank_value() {
 }
 
 #[test]
+fn legacy_database_location_reads_a_file_with_a_byte_order_mark() {
+    let dir = TestDir::new("legacy-loc-bom");
+    let config_path = write_legacy_config(
+        &dir,
+        "\u{feff}{\r\n  \"VRCX_DatabaseLocation\": \"D:\\\\VRCX\\\\VRCX.sqlite3\"\r\n}",
+    );
+
+    assert_eq!(
+        legacy_database_location(&config_path),
+        Some(PathBuf::from(r"D:\VRCX\VRCX.sqlite3"))
+    );
+}
+
+#[test]
 fn legacy_database_location_none_for_malformed_json() {
     let dir = TestDir::new("legacy-loc-malformed");
     let config_path = write_legacy_config(&dir, "{not valid json");

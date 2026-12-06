@@ -17,6 +17,9 @@ struct Source {
     directory: PathBuf,
     database: PathBuf,
     settings: Option<PathBuf>,
+    // An original VRCX settings file that does not parse; it is neither imported nor
+    // copied, the same as the legacy migration treats it.
+    invalid_settings: Option<PathBuf>,
     original_vrcx: bool,
 }
 
@@ -103,7 +106,13 @@ fn import_with_sources(
         .into_iter()
         .map(|suffix| sibling(&source.database, suffix))
         .collect();
-    excluded.extend(source.settings.iter().cloned());
+    excluded.extend(
+        source
+            .settings
+            .iter()
+            .chain(source.invalid_settings.iter())
+            .cloned(),
+    );
     copy_profile_files(&source.directory, &staging, true, &excluded)?;
     let (database_hash, _) = hash_file_with_progress(&snapshot, |_, _| {})?;
     let marker = staging.join(".ready.tmp");
@@ -148,6 +157,7 @@ fn discover_source_from_dirs(
                 directory,
                 database,
                 settings: settings.try_exists()?.then_some(settings),
+                invalid_settings: None,
                 original_vrcx: false,
             }));
         }
@@ -159,16 +169,28 @@ fn discover_source_from_dirs(
         }
     }
     for directory in original_directories {
-        let settings = crate::legacy_vrcx::resolve_legacy_config_path(directory);
+        let mut settings = crate::legacy_vrcx::resolve_legacy_config_path(directory);
+        let mut invalid_settings = None;
         let mut database = directory.join("VRCX.sqlite3");
-        if let Some(settings) = &settings {
-            let (_, values) = read_settings(settings)?;
-            if let Some(location) = values
-                .get("VRCX_DatabaseLocation")
-                .map(|value| value.trim())
-                .filter(|value| !value.is_empty())
-            {
-                database = resolve_database_location(directory, location);
+        if let Some(path) = &settings {
+            match parse_settings(&read_settings_bytes(path)?) {
+                Ok(values) => {
+                    if let Some(location) = values
+                        .get("VRCX_DatabaseLocation")
+                        .map(|value| value.trim())
+                        .filter(|value| !value.is_empty())
+                    {
+                        database = resolve_database_location(directory, location);
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        path = %path.display(),
+                        error = %error,
+                        "ignoring unparseable original VRCX settings during first-run import"
+                    );
+                    invalid_settings = settings.take();
+                }
             }
         }
         if database.try_exists()? {
@@ -176,6 +198,7 @@ fn discover_source_from_dirs(
                 directory: directory.clone(),
                 database,
                 settings,
+                invalid_settings,
                 original_vrcx: true,
             }));
         }
@@ -540,19 +563,32 @@ fn write_private(path: &Path, contents: &[u8]) -> Result<()> {
 }
 
 pub(crate) fn read_settings(path: &Path) -> Result<(Vec<u8>, HashMap<String, String>)> {
-    let contents = fs::read(path).map_err(|error| {
-        Error::InvalidData(format!(
-            "Could not read profile settings at {}: {error}. Originals have been preserved.",
-            path.display()
-        ))
-    })?;
-    let values = serde_json::from_slice(&contents).map_err(|error| {
+    let contents = read_settings_bytes(path)?;
+    let values = parse_settings(&contents).map_err(|error| {
         Error::InvalidData(format!(
             "Invalid profile settings at {}: {error}. Originals have been preserved.",
             path.display()
         ))
     })?;
     Ok((contents, values))
+}
+
+// Returns the file without a UTF-8 byte order mark, which serde_json rejects.
+fn read_settings_bytes(path: &Path) -> Result<Vec<u8>> {
+    let mut contents = fs::read(path).map_err(|error| {
+        Error::InvalidData(format!(
+            "Could not read profile settings at {}: {error}. Originals have been preserved.",
+            path.display()
+        ))
+    })?;
+    if contents.starts_with(b"\xEF\xBB\xBF") {
+        contents.drain(..3);
+    }
+    Ok(contents)
+}
+
+fn parse_settings(contents: &[u8]) -> serde_json::Result<HashMap<String, String>> {
+    serde_json::from_slice(contents)
 }
 
 pub(crate) fn verify_database(path: &Path) -> Result<()> {

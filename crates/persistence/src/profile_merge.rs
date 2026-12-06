@@ -424,11 +424,12 @@ pub fn merge_settings_file(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
         Err(error) => return Err(error.into()),
     };
-    let values: serde_json::Map<String, serde_json::Value> = match serde_json::from_str(&text) {
-        Ok(values) => values,
-        // Not a flat JSON object: nothing we can merge safely.
-        Err(_) => return Ok(0),
-    };
+    let values: serde_json::Map<String, serde_json::Value> =
+        match serde_json::from_str(crate::storage::without_utf8_bom(&text)) {
+            Ok(values) => values,
+            // Not a flat JSON object: nothing we can merge safely.
+            Err(_) => return Ok(0),
+        };
     let existing = storage.get_all();
     let mut added = 0;
     for (key, value) in values {
@@ -468,10 +469,11 @@ pub fn import_settings_file(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
         Err(error) => return Err(error.into()),
     };
-    let values: serde_json::Map<String, serde_json::Value> = match serde_json::from_str(&text) {
-        Ok(values) => values,
-        Err(_) => return Ok(0),
-    };
+    let values: serde_json::Map<String, serde_json::Value> =
+        match serde_json::from_str(crate::storage::without_utf8_bom(&text)) {
+            Ok(values) => values,
+            Err(_) => return Ok(0),
+        };
     let mut imported = 0;
     for (key, value) in values {
         if is_skipped_config_key(&key) {
@@ -806,6 +808,32 @@ mod tests {
             merge_settings_file(&storage, &dir.join("missing.json")).unwrap(),
             0
         );
+        drop(storage);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn settings_files_with_a_byte_order_mark_merge_and_import() {
+        let dir = std::env::temp_dir().join(format!(
+            "vrcx-0-nanashi-settings-bom-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let storage = crate::storage::StorageService::new(&dir.join("mine.json")).unwrap();
+        storage.set("theme".into(), "dark".into());
+        let source = dir.join("VRCX.json");
+        std::fs::write(
+            &source,
+            "\u{feff}{\r\n  \"theme\": \"light\",\r\n  \"zoom\": \"110\"\r\n}",
+        )
+        .unwrap();
+
+        assert_eq!(merge_settings_file(&storage, &source).unwrap(), 1);
+        assert_eq!(storage.get("zoom").as_deref(), Some("110"));
+        assert_eq!(storage.get("theme").as_deref(), Some("dark"));
+        assert_eq!(import_settings_file(&storage, &source).unwrap(), 2);
+        assert_eq!(storage.get("theme").as_deref(), Some("light"));
         drop(storage);
         let _ = std::fs::remove_dir_all(dir);
     }

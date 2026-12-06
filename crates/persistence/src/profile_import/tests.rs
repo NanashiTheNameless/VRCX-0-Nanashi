@@ -39,6 +39,7 @@ fn source(root: &Path, original_vrcx: bool) -> (Source, Connection) {
             directory,
             database,
             settings: Some(settings),
+            invalid_settings: None,
             original_vrcx,
         },
         conn,
@@ -332,4 +333,57 @@ fn imported_auxiliary_tools_keep_their_executable_permissions() {
         0o700
     );
     drop(conn);
+}
+
+#[test]
+fn unparseable_original_settings_are_skipped_without_blocking_the_import() {
+    let cases: [&[u8]; 4] = [b"", b"\0\0\0\0", b"not json", b"\xEF\xBB\xBF"];
+    for contents in cases {
+        let dir = TestDir::new();
+        let (original, conn) = source(&dir.0, true);
+        let settings = original.settings.clone().unwrap();
+        fs::write(&settings, contents).unwrap();
+        let selected = discover_source_from_dirs(None, std::slice::from_ref(&original.directory))
+            .unwrap()
+            .unwrap();
+        assert_eq!(selected.database, original.database);
+        assert_eq!(selected.settings, None);
+        assert_eq!(selected.invalid_settings, Some(settings.clone()));
+        let target = target(&dir.0);
+        import_with_sources(&target, || Ok(Some(selected))).unwrap();
+        crate::profile_names::migrate_profile_names(&target).unwrap();
+        assert!(target.join(crate::profile_names::DATABASE_FILE).exists());
+        assert!(!target.join(crate::profile_names::SETTINGS_FILE).exists());
+        assert!(!target.join(SETTINGS).exists());
+        assert!(!target.join("VRCX.json").exists());
+        assert_eq!(fs::read(&settings).unwrap(), contents);
+        drop(conn);
+    }
+}
+
+#[test]
+fn original_settings_with_a_byte_order_mark_are_imported_without_it() {
+    let dir = TestDir::new();
+    let (original, conn) = source(&dir.0, true);
+    drop(conn);
+    let external_database = dir.0.join("elsewhere.sqlite3");
+    fs::rename(&original.database, &external_database).unwrap();
+    let json = format!(
+        r#"{{"VRCX_DatabaseLocation":{}}}"#,
+        serde_json::to_string(&external_database.to_string_lossy()).unwrap()
+    );
+    let settings = original.settings.clone().unwrap();
+    fs::write(&settings, [&b"\xEF\xBB\xBF"[..], json.as_bytes()].concat()).unwrap();
+    let selected = discover_source_from_dirs(None, std::slice::from_ref(&original.directory))
+        .unwrap()
+        .unwrap();
+    assert_eq!(selected.database, external_database);
+    assert_eq!(selected.settings, Some(settings));
+    let target = target(&dir.0);
+    import_with_sources(&target, || Ok(Some(selected))).unwrap();
+    crate::profile_names::migrate_profile_names(&target).unwrap();
+    assert_eq!(
+        fs::read(target.join(crate::profile_names::SETTINGS_FILE)).unwrap(),
+        json.as_bytes()
+    );
 }

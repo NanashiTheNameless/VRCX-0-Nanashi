@@ -82,7 +82,7 @@ fn load(file_path: &Path) -> Result<HashMap<String, String>, Error> {
         return Ok(HashMap::new());
     }
     let content = std::fs::read_to_string(file_path)?;
-    match serde_json::from_str(&content) {
+    match serde_json::from_str(without_utf8_bom(&content)) {
         Ok(data) => Ok(data),
         Err(error) => {
             let corrupt_path = sibling_path(file_path, "corrupt");
@@ -95,6 +95,11 @@ fn load(file_path: &Path) -> Result<HashMap<String, String>, Error> {
             Ok(HashMap::new())
         }
     }
+}
+
+// Original VRCX writes its settings with a UTF-8 byte order mark, which serde_json rejects.
+pub(crate) fn without_utf8_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 
 fn sibling_path(file_path: &Path, suffix: &str) -> PathBuf {
@@ -201,6 +206,27 @@ mod tests {
             reloaded.get("VRCX_ProfileBackupLastAutoAt").as_deref(),
             Some("")
         );
+        Ok(())
+    }
+
+    #[test]
+    fn loads_settings_written_with_a_byte_order_mark() -> Result<(), Error> {
+        let dir = TestDir::new("storage-bom");
+        let config_path = dir.path.join("VRCX-0.json");
+        std::fs::write(
+            &config_path,
+            "\u{feff}{\r\n  \"VRCX_CloseToTray\": \"true\"\r\n}",
+        )?;
+
+        let storage = StorageService::new(&config_path)?;
+        assert_eq!(storage.get("VRCX_CloseToTray").as_deref(), Some("true"));
+        assert!(!sibling_path(&config_path, "corrupt").exists());
+        storage.save()?;
+        drop(storage);
+
+        assert!(!std::fs::read(&config_path)?.starts_with(b"\xEF\xBB\xBF"));
+        let reloaded = StorageService::new(&config_path)?;
+        assert_eq!(reloaded.get("VRCX_CloseToTray").as_deref(), Some("true"));
         Ok(())
     }
 

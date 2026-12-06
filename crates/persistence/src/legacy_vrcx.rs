@@ -209,7 +209,8 @@ fn resolve_legacy_database_path(legacy_dir: &Path, config_path: Option<&Path>) -
 
 fn legacy_database_location(config_path: &Path) -> Option<PathBuf> {
     let content = std::fs::read_to_string(config_path).ok()?;
-    let data: HashMap<String, String> = serde_json::from_str(&content).ok()?;
+    let data: HashMap<String, String> =
+        serde_json::from_str(crate::storage::without_utf8_bom(&content)).ok()?;
     data.get("VRCX_DatabaseLocation")
         .map(|value| value.trim())
         .filter(|value| !value.is_empty())
