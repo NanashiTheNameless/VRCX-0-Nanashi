@@ -281,6 +281,68 @@ fn friend_log_delete_current_array_counts_only_ids_that_existed_and_logs_matched
 }
 
 #[test]
+fn friend_log_delete_current_array_keeps_friend_details_in_unfriend_history() {
+    let (_dir, db) = test_db("delete-array-keeps-details");
+    friend_log_replace_current(
+        &db,
+        "usr_self".into(),
+        vec![current_entry("usr_alice", "Alice", Some("Known"), 7)],
+        FriendLogReplaceOptionsInput::default(),
+    )
+    .unwrap();
+    let mut unfriend = history_entry("usr_alice", "Unfriend");
+    unfriend.display_name = "usr_alice".into();
+
+    friend_log_delete_current_array(
+        &db,
+        "usr_self".into(),
+        vec!["usr_alice".into()],
+        FriendLogDeleteOptionsInput {
+            history_entries: vec![unfriend],
+        },
+    )
+    .unwrap();
+
+    let history = all_history(&db);
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].r#type, "Unfriend");
+    assert_eq!(history[0].display_name, "Alice");
+    assert_eq!(history[0].trust_level, "Known");
+    assert_eq!(history[0].friend_number, 7);
+}
+
+#[test]
+fn friend_log_replace_current_keeps_friend_details_in_unfriend_history() {
+    let (_dir, db) = test_db("replace-keeps-details");
+    friend_log_replace_current(
+        &db,
+        "usr_self".into(),
+        vec![current_entry("usr_alice", "Alice", Some("Trusted"), 4)],
+        FriendLogReplaceOptionsInput::default(),
+    )
+    .unwrap();
+    let mut unfriend = history_entry("usr_alice", "Unfriend");
+    unfriend.display_name = "Alice Renamed".into();
+
+    friend_log_replace_current(
+        &db,
+        "usr_self".into(),
+        Vec::new(),
+        FriendLogReplaceOptionsInput {
+            history_entries: vec![unfriend],
+            added_history_entries: Vec::new(),
+        },
+    )
+    .unwrap();
+
+    let history = all_history(&db);
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].display_name, "Alice Renamed");
+    assert_eq!(history[0].trust_level, "Trusted");
+    assert_eq!(history[0].friend_number, 4);
+}
+
+#[test]
 fn friend_log_upsert_current_short_circuits_for_blank_target_user_id() {
     let (_dir, db) = test_db("upsert-blank-target");
 

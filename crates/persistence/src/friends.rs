@@ -182,12 +182,13 @@ pub fn friend_log_replace_current(
             if target_user_id.is_empty() {
                 continue;
             }
+            let entry = with_current_friend_details(tx, &user_prefix, &target_user_id, entry)?;
             let affected = tx.execute_non_query(
                 &format!("DELETE FROM {user_prefix}_friend_log_current WHERE user_id = @user_id"),
                 &ParamsBuilder::new().set("user_id", target_user_id).build(),
             )?;
             if affected > 0 {
-                add_friend_log_history_entry(tx, &user_prefix, entry)?;
+                add_friend_log_history_entry(tx, &user_prefix, &entry)?;
                 written_history_count += 1;
             }
         }
@@ -262,6 +263,19 @@ pub fn friend_log_delete_current_array(
         let mut deleted_count = 0;
         let mut written_history_count = 0;
         for target_user_id in &normalized_ids {
+            let history_entry = match options
+                .history_entries
+                .iter()
+                .find(|entry| normalize_text(&entry.user_id) == *target_user_id)
+            {
+                Some(entry) => Some(with_current_friend_details(
+                    tx,
+                    &user_prefix,
+                    target_user_id,
+                    entry,
+                )?),
+                None => None,
+            };
             let affected = tx.execute_non_query(
                 &format!("DELETE FROM {user_prefix}_friend_log_current WHERE user_id = @user_id"),
                 &ParamsBuilder::new()
@@ -270,12 +284,8 @@ pub fn friend_log_delete_current_array(
             )?;
             if affected > 0 {
                 deleted_count += affected;
-                if let Some(entry) = options
-                    .history_entries
-                    .iter()
-                    .find(|entry| normalize_text(&entry.user_id) == *target_user_id)
-                {
-                    add_friend_log_history_entry(tx, &user_prefix, entry)?;
+                if let Some(entry) = history_entry {
+                    add_friend_log_history_entry(tx, &user_prefix, &entry)?;
                     written_history_count += 1;
                 }
             }
@@ -417,6 +427,43 @@ pub fn friend_log_history_delete(
             .set("user_id", normalize_text(entry.user_id))
         .build(),
     )
+}
+
+/// Removal history must keep what the current row knew (friend number, trust
+/// level, name), because the current row is deleted in the same transaction.
+fn with_current_friend_details(
+    tx: &mut DatabaseWriteTransaction<'_>,
+    user_prefix: &str,
+    target_user_id: &str,
+    entry: &FriendLogHistoryEntryInput,
+) -> Result<FriendLogHistoryEntryInput, crate::Error> {
+    let mut entry = entry.clone();
+    let rows = tx.execute(
+        &format!(
+            "SELECT display_name, trust_level, friend_number FROM {user_prefix}_friend_log_current WHERE user_id = @user_id LIMIT 1"
+        ),
+        &ParamsBuilder::new()
+            .set("user_id", target_user_id.to_string())
+            .build(),
+    )?;
+    let Some(row) = rows.first() else {
+        return Ok(entry);
+    };
+    let display_name = row_string(row, 0);
+    let trimmed_name = entry.display_name.trim();
+    if !display_name.is_empty() && (trimmed_name.is_empty() || trimmed_name == target_user_id) {
+        entry.display_name = display_name;
+    }
+    let trust_level = row_string(row, 1);
+    if entry.trust_level.trim().is_empty() && !trust_level.is_empty() {
+        entry.trust_level = trust_level;
+    }
+    if value_to_i64(&entry.friend_number).is_none_or(|number| number <= 0) {
+        if let Some(friend_number) = row.get(2).and_then(value_to_i64).filter(|n| *n > 0) {
+            entry.friend_number = Value::from(friend_number);
+        }
+    }
+    Ok(entry)
 }
 
 pub(crate) fn add_friend_log_history_entry(
