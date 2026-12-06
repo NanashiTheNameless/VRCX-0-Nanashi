@@ -41,18 +41,31 @@ runs:
               # Read only Ubuntu's own sources. Everything installed here comes from
               # them, and the image's extra repositories (packages.microsoft.com and
               # others) must not fail the build when they are down.
-              ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
-              if [[ ! -f "$ubuntu_sources" ]]; then
-                  ubuntu_sources=/etc/apt/sources.list
+              system_sources=/etc/apt/sources.list.d/ubuntu.sources
+              if [[ ! -f "$system_sources" ]]; then
+                  system_sources=/etc/apt/sources.list
               fi
-              direct_sources=$(mktemp --suffix=".${ubuntu_sources##*.}")
+              direct_sources=$(mktemp --suffix=".${system_sources##*.}")
               trap 'rm -f "$direct_sources"' EXIT
-              sed \
-                  -e 's#mirror+file:/etc/apt/apt-mirrors.txt#https://archive.ubuntu.com/ubuntu/#g' \
-                  -e 's#mirror+file:/etc/apt/apt-mirrors-security.txt#https://security.ubuntu.com/ubuntu/#g' \
-                  "$ubuntu_sources" > "$direct_sources"
-              ubuntu_sources="$direct_sources"
-              apt_options=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o "Dir::Etc::sourceparts=-")
+              apt_options=(-o "Dir::Etc::sourcelist=$direct_sources" -o "Dir::Etc::sourceparts=-")
+
+              # Each retry moves to the next full Ubuntu mirror, so one unreachable
+              # mirror cannot fail the job: the runner's in-region Azure mirror,
+              # then Canonical's archive, then kernel.org.
+              mirrors=(
+                  http://azure.archive.ubuntu.com/ubuntu/
+                  https://archive.ubuntu.com/ubuntu/
+                  https://mirrors.edge.kernel.org/ubuntu/
+              )
+              mirror_index=0
+              use_mirror() {
+                  local mirror="${mirrors[mirror_index % ${#mirrors[@]}]}"
+                  echo "Using Ubuntu mirror $mirror"
+                  sed \
+                      -e "s#mirror+file:/etc/apt/apt-mirrors.txt#$mirror#g" \
+                      -e "s#mirror+file:/etc/apt/apt-mirrors-security.txt#$mirror#g" \
+                      "$system_sources" > "$direct_sources"
+              }
 
               apt_update() {
                   sudo timeout --signal=TERM --kill-after=15s 180s \
@@ -62,18 +75,22 @@ runs:
                   sudo timeout --signal=TERM --kill-after=15s 600s \
                       apt-get "${apt_options[@]}" install -y --no-install-recommends "$@"
               }
-              # Drop half-downloaded files so a retry cannot reuse a corrupt download.
-              apt_reset() {
+              # Drop half-downloaded files so a retry cannot reuse a corrupt download,
+              # then switch to the next mirror.
+              apt_next_mirror() {
                   sudo rm -rf /var/lib/apt/lists/partial/* /var/cache/apt/archives/partial/*
+                  mirror_index=$((mirror_index + 1))
+                  use_mirror
               }
-              apt_reset_and_update() {
-                  apt_reset
+              apt_next_mirror_and_update() {
+                  apt_next_mirror
                   apt_update
               }
 
-              retry apt_reset apt_update
+              use_mirror
+              retry apt_next_mirror apt_update
               if [[ "$SETUP_MODE" == "ci" ]]; then
-                  retry apt_reset_and_update apt_install \
+                  retry apt_next_mirror_and_update apt_install \
                       clang \
                       cmake \
                       g++ \
@@ -95,7 +112,7 @@ runs:
                   exit 1
               fi
 
-              retry apt_reset_and_update apt_install \
+              retry apt_next_mirror_and_update apt_install \
                   build-essential \
                   clang \
                   cmake \
@@ -113,7 +130,7 @@ runs:
                   patchelf \
                   rpm \
                   wget
-              retry apt_reset_and_update apt_install \
+              retry apt_next_mirror_and_update apt_install \
                   gstreamer1.0-plugins-base \
                   gstreamer1.0-plugins-good \
                   libgtk-3-dev \

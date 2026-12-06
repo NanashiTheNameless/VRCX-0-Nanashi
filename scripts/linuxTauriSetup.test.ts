@@ -24,6 +24,16 @@ afterEach(() => {
     }
 });
 
+// Every pocket, security included, must come from the same mirror.
+function mirrorOf(contents: string) {
+    const mirrors = [...contents.matchAll(/^URIs: (.+)$/gm)].map(
+        (match) => match[1]
+    );
+    expect(mirrors).toHaveLength(2);
+    expect(new Set(mirrors).size).toBe(1);
+    return mirrors[0];
+}
+
 function runSetup(failure: string, mode = 'ci') {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'linux-tauri-'));
     directories.push(directory);
@@ -77,13 +87,18 @@ exec /usr/bin/sed "\${@:1:$#-1}" "$FIXTURE_ROOT/ubuntu.sources"
 describe.runIf(process.platform === 'linux')(
     'Linux Tauri package setup',
     () => {
-        it('retries a timed-out update using direct Ubuntu sources and bounds each operation', () => {
+        it('retries a timed-out update on the next mirror and bounds each operation', () => {
             const { result, calls } = runSetup('once');
             expect(result.status, result.stderr).toBe(0);
             expect(calls.map(({ args }) => args.includes('update'))).toEqual([
                 true,
                 true,
                 false
+            ]);
+            expect(calls.map(({ contents }) => mirrorOf(contents))).toEqual([
+                'http://azure.archive.ubuntu.com/ubuntu/',
+                'https://archive.ubuntu.com/ubuntu/',
+                'https://archive.ubuntu.com/ubuntu/'
             ]);
             for (const { args, source, contents } of calls) {
                 expect(args.slice(0, 5)).toEqual([
@@ -94,12 +109,6 @@ describe.runIf(process.platform === 'linux')(
                     'apt-get'
                 ]);
                 expect(args).toContain('Dir::Etc::sourceparts=-');
-                expect(contents).toContain(
-                    'https://archive.ubuntu.com/ubuntu/'
-                );
-                expect(contents).toContain(
-                    'https://security.ubuntu.com/ubuntu/'
-                );
                 expect(contents).toContain(
                     'Suites: noble noble-updates noble-backports'
                 );
@@ -116,6 +125,11 @@ describe.runIf(process.platform === 'linux')(
             expect(calls.every(({ args }) => args.includes('update'))).toBe(
                 true
             );
+            expect(calls.map(({ contents }) => mirrorOf(contents))).toEqual([
+                'http://azure.archive.ubuntu.com/ubuntu/',
+                'https://archive.ubuntu.com/ubuntu/',
+                'https://mirrors.edge.kernel.org/ubuntu/'
+            ]);
         });
 
         it.each(['ci', 'package'])(
