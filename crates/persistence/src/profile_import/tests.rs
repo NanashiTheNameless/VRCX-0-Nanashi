@@ -40,6 +40,7 @@ fn source(root: &Path, original_vrcx: bool) -> (Source, Connection) {
             database,
             settings: Some(settings),
             invalid_settings: None,
+            custom_location: None,
             original_vrcx,
         },
         conn,
@@ -386,4 +387,79 @@ fn original_settings_with_a_byte_order_mark_are_imported_without_it() {
         fs::read(target.join(crate::profile_names::SETTINGS_FILE)).unwrap(),
         json.as_bytes()
     );
+}
+
+#[test]
+fn automatic_port_renames_the_last_vrcx0_folder_only() {
+    let root = Path::new(if cfg!(windows) { r"D:\" } else { "/data" });
+    assert_eq!(
+        automatic_port(&root.join("Apps").join("VRCX-0")),
+        Some(root.join("Apps").join("VRCX-0-Nanashi"))
+    );
+    assert_eq!(
+        automatic_port(&root.join("vrcx-0").join("VRCX-0").join("profile")),
+        Some(root.join("vrcx-0").join("VRCX-0-Nanashi").join("profile"))
+    );
+    assert_eq!(automatic_port(&root.join("VRCX-0-old")), None);
+    assert_eq!(automatic_port(&root.join("VRCX")), None);
+}
+
+#[test]
+fn location_is_offered_only_for_a_custom_source_location() {
+    let dir = TestDir::new();
+    let target = target(&dir.0);
+    let (mut source, conn) = source(&dir.0, false);
+    assert_eq!(
+        location_with_sources(&target, || Ok(Some(source.clone()))).unwrap(),
+        None
+    );
+    let custom = dir.0.join("VRCX-0");
+    source.custom_location = Some(custom.clone());
+    assert_eq!(
+        location_with_sources(&target, || Ok(Some(source.clone()))).unwrap(),
+        Some(FirstRunImportLocation {
+            source_app: "VRCX-0",
+            source_directory: source.directory.clone(),
+            custom_location: custom.clone(),
+            automatic_port: Some(dir.0.join("VRCX-0-Nanashi")),
+        })
+    );
+    source.original_vrcx = true;
+    source.custom_location = Some(dir.0.join("VRCX").join("VRCX.sqlite3"));
+    let location = location_with_sources(&target, || Ok(Some(source.clone())))
+        .unwrap()
+        .unwrap();
+    assert_eq!(location.source_app, "VRCX");
+    assert_eq!(location.automatic_port, None);
+    fs::write(target.join(crate::profile_names::DATABASE_FILE), b"current").unwrap();
+    assert_eq!(
+        location_with_sources(&target, || panic!("must keep the existing profile")).unwrap(),
+        None
+    );
+    drop(conn);
+}
+
+#[test]
+fn discovery_records_custom_locations() {
+    let root = TestDir::new();
+    let (original, conn) = source(&root.0, true);
+    let selected = discover_source_from_dirs(None, std::slice::from_ref(&original.directory))
+        .unwrap()
+        .unwrap();
+    assert_eq!(selected.custom_location, None);
+    drop(conn);
+    let elsewhere = root.0.join("elsewhere.sqlite3");
+    fs::rename(&original.database, &elsewhere).unwrap();
+    fs::write(
+        original.settings.as_ref().unwrap(),
+        format!(
+            r#"{{"VRCX_DatabaseLocation":{}}}"#,
+            serde_json::to_string(&elsewhere.to_string_lossy()).unwrap()
+        ),
+    )
+    .unwrap();
+    let selected = discover_source_from_dirs(None, std::slice::from_ref(&original.directory))
+        .unwrap()
+        .unwrap();
+    assert_eq!(selected.custom_location, Some(elsewhere));
 }

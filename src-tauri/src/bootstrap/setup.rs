@@ -315,8 +315,9 @@ fn show_blocking_dialog(app: &tauri::App, kind: MessageDialogKind, message: &str
 
 pub fn setup_app_with_data_dir(
     app: &mut tauri::App,
-    app_data_dir: vrcx_0_platform::app_paths::AppDataDirResolution,
+    mut app_data_dir: vrcx_0_platform::app_paths::AppDataDirResolution,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    super::first_run_location::choose_first_run_data_dir(app, &mut app_data_dir);
     // Tauri updater only supports AppImage on Linux. For deb/rpm packages,
     // use NoopUpdaterPort since in-place updates aren't supported.
     let updater_port: Arc<dyn vrcx_0_application_core::ports::UpdaterPort> =

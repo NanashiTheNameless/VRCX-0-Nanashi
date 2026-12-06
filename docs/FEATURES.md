@@ -465,6 +465,9 @@ Installs and runs side by side with upstream VRCX-0, with its own data folder
 - With no fork profile, first launch automatically imports upstream VRCX-0 or original
   VRCX, including custom data locations. Imports use verified snapshots and resume after
   interruption; source files are never changed. Existing fork profiles take priority.
+  When the source uses a custom location, the app first asks where to keep its own data:
+  the default folder, an automatic port of the path (its `VRCX-0` folder renamed to
+  `VRCX-0-Nanashi`, offered only when there is one) or a folder the user picks.
   Settings files saved with a UTF-8 byte order mark, as original VRCX writes them, are read
   normally. A damaged original VRCX settings file (empty, zero-filled or not JSON) is skipped
   and the default `VRCX.sqlite3` is imported without it, instead of stopping startup.

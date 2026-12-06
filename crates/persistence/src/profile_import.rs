@@ -20,7 +20,97 @@ struct Source {
     // An original VRCX settings file that does not parse; it is neither imported nor
     // copied, the same as the legacy migration treats it.
     invalid_settings: Option<PathBuf>,
+    // Where the other app keeps its data when the user moved it: VRCX-0's data
+    // directory, or original VRCX's database file.
+    custom_location: Option<PathBuf>,
     original_vrcx: bool,
+}
+
+/// A first-run import that has not started yet and whose source keeps its data
+/// in a custom location, so the user is asked where this app's data should go.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FirstRunImportLocation {
+    /// Display name of the source app: `VRCX-0` or `VRCX`.
+    pub source_app: &'static str,
+    pub source_directory: PathBuf,
+    pub custom_location: PathBuf,
+    /// The custom location with its `VRCX-0` folder renamed to `VRCX-0-Nanashi`,
+    /// when the path has such a folder.
+    pub automatic_port: Option<PathBuf>,
+}
+
+const EXISTING_PROFILE_FILES: [&str; 7] = [
+    DATABASE,
+    SETTINGS,
+    "VRCX-0-Nanashi.sqlite3",
+    "VRCX-0-Nanashi.json",
+    "pending_vrcx_migration",
+    "pending_profile_restore.json",
+    "pending-data-import.json",
+];
+
+/// Returns the import that the next start would run into `target`, when its
+/// source uses a custom location. `None` when a profile or a staged import
+/// already exists, nothing is found, or the source uses its default location.
+pub fn first_run_import_location(target: &Path) -> Result<Option<FirstRunImportLocation>> {
+    location_with_sources(target, discover_source)
+}
+
+fn location_with_sources(
+    target: &Path,
+    discover: impl FnOnce() -> Result<Option<Source>>,
+) -> Result<Option<FirstRunImportLocation>> {
+    if target
+        .join(crate::profile_names::DATABASE_FILE)
+        .try_exists()?
+        || target.join(STAGING).join(READY).try_exists()?
+    {
+        return Ok(None);
+    }
+    for name in EXISTING_PROFILE_FILES {
+        if target.join(name).try_exists()? {
+            return Ok(None);
+        }
+    }
+    let Some(source) = discover()? else {
+        return Ok(None);
+    };
+    let Some(custom_location) = source.custom_location else {
+        return Ok(None);
+    };
+    let folder = if source.original_vrcx {
+        custom_location.parent().unwrap_or(&custom_location)
+    } else {
+        &custom_location
+    };
+    Ok(Some(FirstRunImportLocation {
+        source_app: if source.original_vrcx {
+            "VRCX"
+        } else {
+            "VRCX-0"
+        },
+        automatic_port: automatic_port(folder),
+        source_directory: source.directory,
+        custom_location,
+    }))
+}
+
+// Renames the last folder named `VRCX-0` (any letter case) to `VRCX-0-Nanashi`.
+fn automatic_port(folder: &Path) -> Option<PathBuf> {
+    let components: Vec<_> = folder.components().collect();
+    let index = components.iter().rposition(|component| {
+        matches!(component, std::path::Component::Normal(name)
+            if name.to_str().is_some_and(|name| name.eq_ignore_ascii_case("VRCX-0")))
+    })?;
+    let mut ported = PathBuf::new();
+    for (position, component) in components.iter().enumerate() {
+        if position == index {
+            ported.push("VRCX-0-Nanashi");
+        } else {
+            ported.push(component.as_os_str());
+        }
+    }
+    Some(ported)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -51,15 +141,7 @@ fn import_with_sources(
     if staging.join(READY).is_file() {
         return install_staged(target, &staging);
     }
-    for name in [
-        DATABASE,
-        SETTINGS,
-        "VRCX-0-Nanashi.sqlite3",
-        "VRCX-0-Nanashi.json",
-        "pending_vrcx_migration",
-        "pending_profile_restore.json",
-        "pending-data-import.json",
-    ] {
+    for name in EXISTING_PROFILE_FILES {
         if target.join(name).try_exists()? {
             return Ok(());
         }
@@ -154,6 +236,7 @@ fn discover_source_from_dirs(
         if database.try_exists()? {
             let settings = directory.join(SETTINGS);
             return Ok(Some(Source {
+                custom_location: has_custom_directory.then(|| directory.clone()),
                 directory,
                 database,
                 settings: settings.try_exists()?.then_some(settings),
@@ -172,6 +255,7 @@ fn discover_source_from_dirs(
         let mut settings = crate::legacy_vrcx::resolve_legacy_config_path(directory);
         let mut invalid_settings = None;
         let mut database = directory.join("VRCX.sqlite3");
+        let mut custom_location = None;
         if let Some(path) = &settings {
             match parse_settings(&read_settings_bytes(path)?) {
                 Ok(values) => {
@@ -181,6 +265,7 @@ fn discover_source_from_dirs(
                         .filter(|value| !value.is_empty())
                     {
                         database = resolve_database_location(directory, location);
+                        custom_location = Some(database.clone());
                     }
                 }
                 Err(error) => {
@@ -199,6 +284,7 @@ fn discover_source_from_dirs(
                 database,
                 settings,
                 invalid_settings,
+                custom_location,
                 original_vrcx: true,
             }));
         }

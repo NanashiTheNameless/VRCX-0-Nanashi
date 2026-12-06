@@ -80,6 +80,20 @@ location, including supported Wine installations on Linux. The source is read
 only. Interrupted imports resume, and conflicting files are never overwritten.
 Corrupt databases, unsupported newer VRCX schemas and missing custom databases
 stop the import with an error instead of silently creating an empty profile.
+
+When the source keeps its data in a custom location, the app asks where to keep
+its own data before importing:
+
+- **Default**: the standard data folder.
+- **Automatic**: the custom location with its `VRCX-0` folder renamed to
+  `VRCX-0-Nanashi` (for example `D:\Apps\VRCX-0` becomes
+  `D:\Apps\VRCX-0-Nanashi`). Shown only when the path has a folder named
+  `VRCX-0`.
+- **Choose folder...**: any other folder, which must be separate from the
+  source's folder.
+
+Closing the prompt keeps the default. The choice becomes the data location, which
+can be changed later in Settings > Advanced > Storage & cleanup > Data location.
 An explicit `--data-dir` stays isolated: existing files there migrate, and an
 empty directory starts a separate profile.
 

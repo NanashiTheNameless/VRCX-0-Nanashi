@@ -13,6 +13,7 @@ pub use vrcx_0_persistence::data_dir_migration::{
     DataDirCleanupPending, DataDirCleanupReport, DataDirMigrationResult,
     DataDirMigrationTargetState,
 };
+pub use vrcx_0_persistence::profile_import::{first_run_import_location, FirstRunImportLocation};
 
 #[derive(Clone, Debug, serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]

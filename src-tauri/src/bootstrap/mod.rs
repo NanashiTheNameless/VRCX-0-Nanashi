@@ -1,6 +1,7 @@
 mod adapters;
 mod autostart;
 mod background_delay;
+mod first_run_location;
 pub(crate) mod linux_rendering;
 mod notification;
 mod protocol;
