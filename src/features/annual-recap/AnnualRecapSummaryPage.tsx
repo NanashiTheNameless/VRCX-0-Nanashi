@@ -20,12 +20,7 @@ import { openFileSelectorDialog } from '@/services/shellIntegrationService';
 import { readFileAsBase64 } from '@/shared/utils/imageUpload';
 import { useRuntimeStore } from '@/state/runtimeStore';
 
-import {
-    formatRecapCount,
-    formatRecapHours,
-    formatRecapNumber,
-    formatRecapTenths
-} from './annualRecapFormat';
+import { formatRecapCount, formatRecapTenths } from './annualRecapFormat';
 import { ANNUAL_RECAP_NS } from './annualRecapI18n';
 import { delay } from './AnnualRecapPageKit';
 import type { RecapPageProps } from './AnnualRecapPages';
@@ -217,7 +212,7 @@ export function RecapSummaryPage({
 
     const hero: ShareCardHero = showHours
         ? {
-              value: formatRecapHours(data.totalMinutes),
+              value: formatRecapCount(data.totalMinutes / 60),
               unit: t('summary.stat.hours'),
               note: t('hours.share', {
                   percent: formatRecapTenths(
@@ -226,7 +221,7 @@ export function RecapSummaryPage({
               })
           }
         : {
-              value: formatRecapNumber(data.worlds.distinctCount),
+              value: formatRecapCount(data.worlds.distinctCount),
               unit: t('summary.stat.worlds'),
               note: ''
           };
@@ -254,7 +249,7 @@ export function RecapSummaryPage({
             ? [
                   {
                       label: t('summary.stat.hours'),
-                      value: formatRecapHours(data.totalMinutes)
+                      value: formatRecapCount(data.totalMinutes / 60)
                   }
               ]
             : []),
