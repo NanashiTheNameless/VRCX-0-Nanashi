@@ -54,6 +54,7 @@ use vrcx_0_host_desktop::host_capabilities::{
 use vrcx_0_persistence::screenshot_cache::MetadataCacheDb;
 use vrcx_0_platform::app_paths::AppDataDirResolution;
 
+mod annual_recap;
 mod app_update;
 mod appearance;
 mod assembly;
@@ -419,6 +420,29 @@ impl DesktopRuntimeHostState {
 
     pub fn local_data(&self) -> &LocalDataRuntime {
         &self.local_data
+    }
+
+    pub fn current_friend_ids(
+        &self,
+        owner: &vrcx_0_core::OwnerId,
+    ) -> Option<std::collections::HashSet<String>> {
+        let realtime = self.runtime.realtime_runtime();
+        let snapshot = realtime.current_user_snapshot()?;
+        if snapshot.get("id").and_then(serde_json::Value::as_str) != Some(owner.as_str()) {
+            return None;
+        }
+        realtime.friend_roster_snapshot()?;
+        Some(realtime.friend_user_ids_snapshot().as_ref().clone())
+    }
+
+    pub fn home_world_id(&self, owner: &vrcx_0_core::OwnerId) -> Option<String> {
+        let snapshot = self.runtime.realtime_runtime().current_user_snapshot()?;
+        if snapshot.get("id").and_then(serde_json::Value::as_str) != Some(owner.as_str()) {
+            return None;
+        }
+        let home = snapshot.get("homeLocation")?.as_str()?;
+        let world_id = vrcx_0_core::location::world_id_from_location(home);
+        (!world_id.is_empty()).then_some(world_id)
     }
 
     pub fn data_dir(&self) -> &DesktopDataDirRuntime {
@@ -802,11 +826,38 @@ impl DesktopRuntimeProfileExtension {
             move |stop_token| {
                 let cadence = Duration::from_secs(REGISTRY_BACKUP_MAINTENANCE_CADENCE_SECONDS);
                 let sleep_chunk = Duration::from_secs(5);
+                let wait_for_next_run = || {
+                    let mut remaining = cadence;
+                    while remaining > Duration::ZERO {
+                        if stop_token.is_stop_requested()
+                            || !is_background_registry_maintenance_active(&backend_runtime)
+                        {
+                            return false;
+                        }
+                        let chunk = remaining.min(sleep_chunk);
+                        std::thread::sleep(chunk);
+                        remaining = remaining.saturating_sub(chunk);
+                    }
+                    true
+                };
                 loop {
                     if stop_token.is_stop_requested()
                         || !is_background_registry_maintenance_active(&backend_runtime)
                     {
                         break;
+                    }
+                    if !is_host_capability_available(HostCapability::RegistryPrefs) {
+                        background_jobs.register_job(
+                            REGISTRY_BACKUP_MAINTENANCE_JOB,
+                            "rust-host",
+                            Some(REGISTRY_BACKUP_MAINTENANCE_CADENCE_SECONDS),
+                            RuntimeOperationStatus::Unavailable,
+                            "Registry backup maintenance is unavailable on this platform.",
+                        );
+                        if !wait_for_next_run() {
+                            break;
+                        }
+                        continue;
                     }
                     background_jobs.mark_running(
                         REGISTRY_BACKUP_MAINTENANCE_JOB,
@@ -872,21 +923,8 @@ impl DesktopRuntimeProfileExtension {
                             );
                         }
                     }
-                    let mut remaining = cadence;
-                    while remaining > Duration::ZERO {
-                        if stop_token.is_stop_requested()
-                            || !is_background_registry_maintenance_active(&backend_runtime)
-                        {
-                            running.store(false, Ordering::Release);
-                            background_jobs.mark_completed(
-                                REGISTRY_BACKUP_MAINTENANCE_JOB,
-                                "Background registry backup maintenance stopped.",
-                            );
-                            return;
-                        }
-                        let chunk = remaining.min(sleep_chunk);
-                        std::thread::sleep(chunk);
-                        remaining = remaining.saturating_sub(chunk);
+                    if !wait_for_next_run() {
+                        break;
                     }
                 }
                 running.store(false, Ordering::Release);

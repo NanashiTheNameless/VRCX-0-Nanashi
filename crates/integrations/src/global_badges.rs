@@ -419,7 +419,7 @@ fn verify_with_key(
         .map_err(|error| GlobalBadgesError::Signature(error.to_string()))
 }
 
-async fn download(
+pub(crate) async fn download(
     client: &reqwest::Client,
     url: &str,
     max: usize,
@@ -451,17 +451,24 @@ async fn download(
 
 /// Downloads the published file and its signature. Returns the text and the
 /// signature once the signature checks out; parsing is up to the caller.
-pub async fn fetch_signed_catalog() -> Result<(String, String), GlobalBadgesError> {
+/// A client for public `data-assets` downloads: no credentials, the fork's
+/// contact user agent, and redirects to GitHub's file host allowed.
+pub(crate) fn data_assets_client(
+    component: &str,
+    timeout: Duration,
+) -> Result<reqwest::Client, GlobalBadgesError> {
     vrcx_0_core::tls::install_crypto_provider();
-    let client = vrcx_0_http_client::builder()
-        .timeout(Duration::from_secs(30))
+    vrcx_0_http_client::builder()
+        .timeout(timeout)
         // GitHub release downloads redirect to its file host.
         .redirect(reqwest::redirect::Policy::limited(5))
-        .user_agent(vrcx_0_core::user_agent::component_user_agent(
-            "global-badges",
-        ))
+        .user_agent(vrcx_0_core::user_agent::component_user_agent(component))
         .build()
-        .map_err(|error| GlobalBadgesError::Download(error.to_string()))?;
+        .map_err(|error| GlobalBadgesError::Download(error.to_string()))
+}
+
+pub async fn fetch_signed_catalog() -> Result<(String, String), GlobalBadgesError> {
+    let client = data_assets_client("global-badges", Duration::from_secs(30))?;
     let data = download(&client, GLOBAL_BADGES_URL, MAX_BYTES).await?;
     let signature = download(&client, GLOBAL_BADGES_SIGNATURE_URL, MAX_SIGNATURE_BYTES).await?;
     let signature = String::from_utf8(signature)

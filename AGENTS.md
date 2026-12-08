@@ -504,6 +504,14 @@ Things upstream merges keep bringing back or breaking:
 - **MCP and reminders**: upstream builds the MCP runtime without the fork's
   `reminders` field; make sure the assistant still gets it.
 - **Shared world collections and relay links** stay on RemoteSync.
+- **Year in review music**: upstream's `recap_audio` (encrypted tracks from
+  `vrcx-0.dev`, cached on disk) stays removed. The fork's `recap_music`
+  (`crates/integrations/src/recap_music.rs`,
+  `crates/runtime-host-desktop/src/recap_music.rs`, `AnnualRecapMusic.tsx`)
+  downloads the CC0 tracks in `data/recap-music/` from the `data-assets`
+  release, checks them against the signed `recap-music.json`, keeps them in
+  memory only while the recap is open and releases them when it closes.
+  Only CC0 tracks go there.
 - **Desktop Overlay**: preserve avatar alignment with the first text line's
   layout box in `crates/vr-overlay/ui/desktop_widget.slint`. Upstream cap-height
   offsets break mixed-script alignment with DejaVu Sans. Run the `slint-ui`

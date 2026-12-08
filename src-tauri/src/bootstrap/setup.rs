@@ -332,6 +332,8 @@ pub fn setup_app_with_data_dir(
     let app_state = initialize_app_state(app, app_data_dir, updater_port);
     let language = app_language(&app_state);
     app.manage(app_state);
+    app.manage(vrcx_0_runtime_host_desktop::RecapMusicRuntime::default());
+    app.manage(vrcx_0_runtime_host_desktop::AnnualRecapPreparation::default());
 
     let state = app.state::<AppState>();
     state

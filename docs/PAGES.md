@@ -288,6 +288,32 @@ next buttons).
 
 Activity is only recorded while the app runs; the page says since when.
 
+### Year in review
+
+The **Year in review** button on the Activity page opens a recap of your year in VRChat
+(currently 2026), built on this PC from your game log, friend log and screenshots; nothing is
+sent anywhere to make it. Getting it ready the first time can take a few minutes, since it
+also sorts your screenshots. Until the end of January the app also lets you know once the
+recap is ready. You can **Watch** it, **Maximize and watch** when the window is small, or
+choose **Later**; it stays available from the Activity page.
+
+It is a short slideshow (about two minutes): your hours online, the worlds you spent the
+most time in and new ones you found, standout days, the videos you watched, the people you
+spent time with and the friends you made, a month-by-month calendar and your photos of the
+year. Use the arrow keys or the on-screen buttons to move, **P** to pause and **Esc** to
+close. The last page is a summary card you can **Copy**, **Save** as an image or **Post to
+X** (which opens X in your browser; you paste the copied card yourself), and **Watch again**.
+
+If nothing was recorded that year it says so, and a year recorded only partly says when its
+records start.
+
+Background music plays during the recap, a different piece for the opening, your travels,
+your people and your photos, and the name of the piece playing shows under the buttons at the
+top right. The music button next to **Pause** mutes it. The tracks are free (CC0) music
+downloaded from this fork's GitHub releases each time you open the recap; they are kept in
+memory only and dropped when you close it, so nothing is saved to disk. If they cannot be
+downloaded, the recap plays without music.
+
 ## Mutual Friend Graph
 
 How your friends know each other. **Start Fetch** downloads mutual friends in the background

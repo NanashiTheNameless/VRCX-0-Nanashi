@@ -7,10 +7,14 @@ use rusqlite::{Connection, OptionalExtension};
 use vrcx_0_core::screenshots::{
     ScreenshotFolderInfo, ScreenshotFolderTree, ScreenshotLibraryImage,
     ScreenshotLibraryScanStatus, ScreenshotMetadata, ScreenshotTimeWindow, ScreenshotWindowImages,
+    ScreenshotWorldCount,
 };
 use vrcx_0_core::time::now_unix_seconds;
 
 use crate::{Error, Result};
+
+const TAKEN_BY: &str = "(CASE WHEN json_valid(metadata_json)
+    THEN COALESCE(json_extract(metadata_json, '$.author.id'), '') ELSE '' END)";
 
 pub const SCREENSHOT_LIBRARY_INDEX_VERSION: i64 = 2;
 
@@ -628,32 +632,44 @@ impl MetadataCacheDb {
         root_path: &str,
         windows: &[ScreenshotTimeWindow],
         limit_per_window: i64,
+        vrchat_only: bool,
+        author_id: &str,
     ) -> Result<Vec<ScreenshotWindowImages>> {
         let conn = self.inner.conn.lock().unwrap();
         let mut count_stmt = conn
-            .prepare(
+            .prepare(&format!(
                 "SELECT COUNT(*) FROM screenshot_files
-             WHERE scan_root = ?1 AND captured_at >= ?2 AND captured_at <= ?3",
-            )
+             WHERE scan_root = ?1 AND captured_at >= ?2 AND captured_at <= ?3
+               AND (?4 = 0 OR lower(substr(file_name, 1, 7)) = 'vrchat_')
+               AND (?5 = '' OR {TAKEN_BY} IN ('', ?5))"
+            ))
             .map_err(|error| {
                 Error::sqlite_with_context("prepare window screenshot count", error)
             })?;
         let mut image_stmt = conn
-            .prepare(
+            .prepare(&format!(
                 "SELECT path, folder_path, file_name, size_bytes, modified_at, created_at,
                     width, height, world_id, world_name, captured_at, error, metadata_json
              FROM screenshot_files
              WHERE scan_root = ?1 AND captured_at >= ?2 AND captured_at <= ?3
+               AND (?5 = 0 OR lower(substr(file_name, 1, 7)) = 'vrchat_')
+               AND (?6 = '' OR {TAKEN_BY} IN ('', ?6))
              ORDER BY captured_at ASC, path ASC
-             LIMIT ?4",
-            )
+             LIMIT ?4"
+            ))
             .map_err(|error| Error::sqlite_with_context("prepare window screenshots", error))?;
         windows
             .iter()
             .map(|window| {
                 let total = count_stmt
                     .query_row(
-                        rusqlite::params![root_path, window.from, window.to],
+                        rusqlite::params![
+                            root_path,
+                            window.from,
+                            window.to,
+                            vrchat_only,
+                            author_id
+                        ],
                         |row| row.get::<_, i64>(0),
                     )
                     .map_err(|error| {
@@ -661,7 +677,14 @@ impl MetadataCacheDb {
                     })?;
                 let images = image_stmt
                     .query_map(
-                        rusqlite::params![root_path, window.from, window.to, limit_per_window],
+                        rusqlite::params![
+                            root_path,
+                            window.from,
+                            window.to,
+                            limit_per_window,
+                            vrchat_only,
+                            author_id
+                        ],
                         Self::map_library_image_row,
                     )
                     .map_err(|error| Error::sqlite_with_context("read window screenshots", error))?
@@ -672,6 +695,37 @@ impl MetadataCacheDb {
                 Ok(ScreenshotWindowImages { total, images })
             })
             .collect()
+    }
+
+    pub fn top_screenshot_world_for_root(
+        &self,
+        root_path: &str,
+        window: ScreenshotTimeWindow,
+        author_id: &str,
+    ) -> Result<Option<ScreenshotWorldCount>> {
+        let conn = self.inner.conn.lock().unwrap();
+        conn.query_row(
+            &format!(
+                "SELECT world_id, MAX(COALESCE(world_name, '')), COUNT(*) FROM screenshot_files
+             WHERE scan_root = ?1 AND captured_at >= ?2 AND captured_at <= ?3
+               AND trim(COALESCE(world_id, '')) <> ''
+               AND lower(substr(file_name, 1, 7)) = 'vrchat_'
+               AND (?4 = '' OR {TAKEN_BY} IN ('', ?4))
+             GROUP BY world_id
+             ORDER BY COUNT(*) DESC, world_id ASC
+             LIMIT 1"
+            ),
+            rusqlite::params![root_path, window.from, window.to, author_id],
+            |row| {
+                Ok(ScreenshotWorldCount {
+                    world_id: row.get(0)?,
+                    world_name: row.get(1)?,
+                    count: row.get(2)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|error| Error::sqlite_with_context("read top screenshot world", error))
     }
 
     pub fn record_thumbnail_cache(
@@ -1030,12 +1084,12 @@ fn convert_cache_dates_to_seconds(conn: &mut Connection) -> Result<()> {
         .optional()
         .map_err(Error::sqlite)?
         .is_some_and(|kind| !kind.eq_ignore_ascii_case("INTEGER"));
-    if columns.contains("captured_at_ms") || legacy_capture_text {
+    if columns.contains("captured_at") || legacy_capture_text {
         let capture_seconds = crate::migrations::epoch_seconds_sql("captured_at");
-        let captured = if columns.contains("captured_at_ms") {
+        let captured = if columns.contains("captured_at") {
             format!(
                 "COALESCE(NULLIF({}, 0), {capture_seconds}, {})",
-                seconds("captured_at_ms"),
+                seconds("captured_at"),
                 seconds("modified_at")
             )
         } else {

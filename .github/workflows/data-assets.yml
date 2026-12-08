@@ -1,18 +1,16 @@
 name: Data Assets
 
-# Publishes data/global-badges.jsonc, signed with the app updater key, on
-# the `data-assets` release. Running apps download it every few hours and
-# use it once the signature checks out. The release is never marked latest
-# or prerelease, so it cannot be mistaken for an app release.
+# Publishes data/global-badges.jsonc and the Year in review music
+# (data/recap-music), signed with the app updater key, on the `data-assets`
+# release. Runs on every push to master, so the tag always points at the
+# latest commit. Running apps download the badge list every few hours and the
+# music only while a recap is open, and use either once the signature (and,
+# for music, each file's SHA-256) checks out. The release is never marked
+# latest or prerelease, so it cannot be mistaken for an app release.
 on:
     push:
         branches:
             - master
-        paths:
-            - 'data/global-badges.jsonc'
-            - 'src/domain/badges/globalBadges.ts'
-            - 'scripts/validate-global-badges.ts'
-            - '.github/workflows/data-assets.yml'
     workflow_dispatch:
 
 permissions:
@@ -31,6 +29,7 @@ jobs:
             GH_TOKEN: ${{ github.token }}
             TAG: data-assets
             FILE: global-badges.jsonc
+            MUSIC_FILE: recap-music.json
         steps:
             - uses: actions/checkout@v7
 
@@ -48,25 +47,35 @@ jobs:
             - name: Validate
               run: node scripts/validate-global-badges.ts "data/$FILE" --published "$RUNNER_TEMP/published/$FILE"
 
+            - name: Build the recap music list
+              run: |
+                  mkdir -p "$RUNNER_TEMP/out"
+                  node scripts/recap-music-manifest.ts data/recap-music --out "$RUNNER_TEMP/out/$MUSIC_FILE"
+                  cp data/recap-music/recap-music-*.webm "$RUNNER_TEMP/out/"
+
             - name: Sign
               env:
                   TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_UPDATER_PRIVATE_KEY }}
                   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_UPDATER_PRIVATE_KEY_PASSWORD }}
               run: |
-                  mkdir -p "$RUNNER_TEMP/out"
                   cp "data/$FILE" "$RUNNER_TEMP/out/$FILE"
-                  node node_modules/@tauri-apps/cli/tauri.js signer sign "$RUNNER_TEMP/out/$FILE"
-                  test -s "$RUNNER_TEMP/out/$FILE.sig"
+                  for file in "$FILE" "$MUSIC_FILE"; do
+                      node node_modules/@tauri-apps/cli/tauri.js signer sign "$RUNNER_TEMP/out/$file"
+                      test -s "$RUNNER_TEMP/out/$file.sig"
+                  done
 
             - name: Publish
               run: |
                   if ! gh release view "$TAG" >/dev/null 2>&1; then
                       gh release create "$TAG" \
                           --title "Data assets" \
-                          --notes "Signed data files the app downloads (global badges). Not an app release." \
+                          --notes "Signed data files the app downloads (global badges, Year in review music). Not an app release." \
                           --target "$GITHUB_SHA" \
                           --latest=false
                   fi
+                  # Music files first, so a list never names a file not yet uploaded.
+                  gh release upload "$TAG" "$RUNNER_TEMP/out"/recap-music-*.webm --clobber
+                  gh release upload "$TAG" "$RUNNER_TEMP/out/$MUSIC_FILE" "$RUNNER_TEMP/out/$MUSIC_FILE.sig" --clobber
                   gh release upload "$TAG" "$RUNNER_TEMP/out/$FILE" "$RUNNER_TEMP/out/$FILE.sig" --clobber
                   gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" \
                       -f sha="$GITHUB_SHA" -F force=true >/dev/null

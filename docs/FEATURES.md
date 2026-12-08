@@ -178,6 +178,15 @@ sharing it again; manage shares on the website.
 - Sends only what the page shows.
 - Nothing goes to upstream's `vrcx-0.dev` services.
 
+### Year in review music from this fork's releases
+
+Upstream VRCX-0 downloads background music for the Activity page's Year in review from its
+`vrcx-0.dev` server and keeps it in a cache folder. The fork plays its own CC0 tracks
+instead (listed with their sources in `data/recap-music/README.md`), downloaded from the
+`data-assets` release on GitHub only while the recap is open. The track list is signed with
+the update key and every file is checked against it; nothing is written to disk, the music
+is dropped when the recap closes, and the app names each piece while it plays.
+
 ### Self-hosted Recorder (experimental), from this fork's builds
 
 Upstream's recorder is kept: a small server program you run on an always-on Linux machine or Windows PC that

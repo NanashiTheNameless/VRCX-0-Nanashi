@@ -1,0 +1,41 @@
+{
+    "revision": 1,
+    "tracks": [
+        {
+            "section": "opening",
+            "file": "recap-music-opening.webm",
+            "title": "Summer Memories",
+            "artist": "Juhani Junkala",
+            "license": "CC0-1.0",
+            "source": "https://opengameart.org/content/jrpg-pack-4-calm",
+            "loop": true
+        },
+        {
+            "section": "travel",
+            "file": "recap-music-travel.webm",
+            "title": "Meadow Thoughts",
+            "artist": "Ecrivain",
+            "license": "CC0-1.0",
+            "source": "https://opengameart.org/content/meadow-thoughts",
+            "loop": true
+        },
+        {
+            "section": "people",
+            "file": "recap-music-people.webm",
+            "title": "Childhood Friends",
+            "artist": "Juhani Junkala",
+            "license": "CC0-1.0",
+            "source": "https://opengameart.org/content/jrpg-pack-4-calm",
+            "loop": true
+        },
+        {
+            "section": "photos",
+            "file": "recap-music-photos.webm",
+            "title": "Snowfall",
+            "artist": "Kistol",
+            "license": "CC0-1.0",
+            "source": "https://opengameart.org/content/snowfall",
+            "loop": true
+        }
+    ]
+}
