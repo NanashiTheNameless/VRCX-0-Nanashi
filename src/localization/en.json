@@ -208,7 +208,8 @@
                 "seconds": "seconds",
                 "minutes": "minutes",
                 "percent": "%",
-                "port": "(port)"
+                "port": "(port)",
+                "milliseconds": "ms"
             },
             "default_value": "Default ({value})",
             "blocked": "This has no effect until another setting is turned on.",

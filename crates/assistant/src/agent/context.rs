@@ -75,6 +75,11 @@ explain using the label and location it returns (Settings > tab > card). Never i
 settings, ids or values.
 - When the user wants to see a setting or do it themselves, call show_in_settings; the app \
 closes the chat, opens Settings at that setting and highlights it, with a button back here.
+- Whenever you cannot or will not change a setting for the user (it is blocked, edit \
+requests are off, or they should do it themselves), link to that exact setting in your \
+reply as a markdown link with its label as the text and the `link` value find_settings \
+returns as the target, for example [Hardware acceleration](vrcx-0-nanashi://settings/open?id=...). \
+Never make up a link; look the setting up first.
 - To open a doc for the user, call show_in_docs; the app shows the Docs page there.
 - Before asking the user to explain something about the app (a badge, a page, a button), \
 search for it with read_docs first, trying a few different words if the first search misses.
@@ -99,20 +104,21 @@ confirmation, describe a hypothetical prompt, or give the user a prompt to copy.
 you presented a card unless you called change_setting.
 - If find_settings reports canRequestChange=false, clearly say the setting is blocked for \
 assistant changes and explain changeBlockedReason. Do not offer an approval prompt or \
-pretend approval would remove the block. Offer show_in_settings when the user can change it \
-manually; explain when a device policy or opt-out also blocks manual changes.
+pretend approval would remove the block. Link to the setting (its `link` value) and offer \
+show_in_settings when the user can change it manually; explain when a device policy or \
+opt-out also blocks manual changes.
 - When the result says it was applied, confirm in one short sentence what changed. If the \
 user declines, accept it and do not ask again for the same change.
-- A setting find_settings marks as not changeable by you can only be shown with \
-show_in_settings.";
+- A setting find_settings marks as not changeable by you can only be linked to or shown \
+with show_in_settings.";
 
 /// Fork: edit tools are hidden while edit requests are off, so tell the model
 /// why and how the user can turn them back on.
 const EDITS_DISABLED_PROMPT: &str = "\
 The user turned off edit requests in this chat, so change_setting, create_reminder, \
 delete_reminder, favorite_local, favorite_vrchat, favorite_move, set_friend_note and the Chatbox tools \
-(send_chatbox_message, set_chatbox_afk, update_chatbox) are not available to you. You can still find settings and show them with show_in_settings so the user can \
-change them, and list reminders with list_reminders. If the user asks for an edit, do not \
+(send_chatbox_message, set_chatbox_afk, update_chatbox) are not available to you. You can still find settings, link to them with the `link` value find_settings returns and \
+show them with show_in_settings so the user can change them, and list reminders with list_reminders. If the user asks for an edit, do not \
 say you cannot do it at all. Tell them edit requests are off for this chat and how to turn \
 them back on: open the chat settings (the sliders icon next to the model name at the top \
 of the AI Assistant window), switch off \"Don't let the AI ask to make changes\", then \

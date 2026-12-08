@@ -133,14 +133,26 @@ even if the chat stops waiting.
 
 The assistant can request changes only for individually supported settings, with the same
 values and save actions as Settings. These include ordinary appearance and notification
-options, startup, update mode, login delay, the existing proxy toggle, Discord options,
-translation and YouTube toggles, webhook enable/auth-event/format choices, game-log and Feed
-recording, each Profile History recording and sync switch, History Sync interval (1, 5, 10,
-15, 30 or 60 minutes), pause while playing, Settings Sync, and URL and shortener warnings.
-A proxy or system-window-frame change marks a restart as needed; it does not restart the app.
+options, zoom, mouse-wheel zoom, the font, date format and timezone, startup, keeping the PC
+awake, update mode, login delay, Discord options (including player count and Listening mode
+with its text), translation and YouTube toggles, webhook enable/auth-event/format choices,
+the wrist overlay's seconds, pages and their order, Feed order, Players and Notes order,
+menu timeout and double press cooldown, game-log and Feed recording, each Profile History
+recording and sync switch, History Sync interval (1, 5, 10, 15, 30 or 60 minutes), pause
+while playing, Settings Sync, and URL and shortener warnings.
+On Linux it can also turn **Hardware acceleration (experimental)** on or off. Turning it on
+works like the Settings switch: after the restart you confirm within 30 seconds, or the app
+turns it off again. It is blocked while a `WEBKIT_DISABLE_DMABUF_RENDERER` launch override is
+set or a critical task is running.
+A system-window-frame or hardware acceleration change marks a restart as needed; it does not
+restart the app.
+
+When the assistant cannot or will not change a setting, it links to that exact setting in its
+reply. Clicking the link closes the chat and opens Settings with the setting highlighted, the
+same as **Show me the setting**.
 
 The assistant can show but cannot change its own permissions, AI connections, API access,
-credentials, tokens, pairing, encryption keys, server addresses, sync category choices,
+the proxy, credentials, tokens, pairing, encryption keys, server addresses, sync category choices,
 collector authorization, cleanup or deletion, data migration, automatic friend-request
 rejection, or automatic blocking, hiding and banning. The safety master switch stays manual
 because it can reactivate saved automatic actions. Other complex controls without a

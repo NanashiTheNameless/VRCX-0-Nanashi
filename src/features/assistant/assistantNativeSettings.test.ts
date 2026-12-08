@@ -10,7 +10,17 @@ const mocks = vi.hoisted(() => ({
     ipcStatus: vi.fn(),
     ipcSet: vi.fn(),
     worldDataStatus: vi.fn(),
-    worldDataSet: vi.fn()
+    worldDataSet: vi.fn(),
+    linuxRenderingGet: vi.fn(),
+    linuxRenderingSet: vi.fn(),
+    configGetString: vi.fn(),
+    configSetString: vi.fn()
+}));
+vi.mock('@/repositories/configRepository', () => ({
+    default: {
+        getString: mocks.configGetString,
+        setString: mocks.configSetString
+    }
 }));
 vi.mock('@/platform/tauri/bindings', () => ({
     commands: {
@@ -23,9 +33,13 @@ vi.mock('@/platform/tauri/bindings', () => ({
         appVrcxIpcStatus: mocks.ipcStatus,
         appVrcxIpcSetSettings: mocks.ipcSet,
         appVrcxWorldDataStatus: mocks.worldDataStatus,
-        appVrcxWorldDataSetSettings: mocks.worldDataSet
+        appVrcxWorldDataSetSettings: mocks.worldDataSet,
+        appGetLinuxRendering: mocks.linuxRenderingGet,
+        appSetLinuxRendering: mocks.linuxRenderingSet
     }
 }));
+
+import { useRestartPendingStore } from '@/state/restartPendingStore';
 
 import {
     loadAssistantNativeSettings,
@@ -173,6 +187,52 @@ describe('native assistant setting adapters', () => {
             enabled: true,
             port: 23000
         });
+    });
+
+    it('saves hardware acceleration through the Settings command and asks for a restart', async () => {
+        useRestartPendingStore.setState({ pending: false });
+        mocks.linuxRenderingGet.mockResolvedValue({
+            enabled: true,
+            needsConfirmation: false
+        });
+        mocks.linuxRenderingSet.mockResolvedValue({
+            enabled: false,
+            needsConfirmation: false
+        });
+        await loadAssistantNativeSettings(['system.window.linux-rendering']);
+        expect(
+            useAssistantNativeSettings.getState().values[
+                'system.window.linux-rendering'
+            ]
+        ).toBe(true);
+        await saveAssistantNativeSetting(
+            'system.window.linux-rendering',
+            false
+        );
+        expect(mocks.linuxRenderingSet).toHaveBeenCalledWith(false);
+        expect(useRestartPendingStore.getState().pending).toBe(true);
+    });
+
+    it('checks wrist page lists and saves them in the order given', async () => {
+        const action = nativeSettingAction('vr.wrist.pages')!;
+        const spec = action.spec!;
+        expect(parseSettingValue(spec, 'players, feed')).toMatchObject({
+            ok: true,
+            stored: 'players, feed'
+        });
+        expect(parseSettingValue(spec, 'feed,chat')).toMatchObject({
+            ok: false
+        });
+        expect(parseSettingValue(spec, 'feed,feed')).toMatchObject({
+            ok: false
+        });
+        await saveAssistantNativeSetting('vr.wrist.pages', 'players, feed');
+        expect(mocks.configSetString).toHaveBeenCalledWith(
+            'wristOverlayPages',
+            'players,feed'
+        );
+        mocks.configGetString.mockResolvedValue('notes');
+        await expect(action.read()).resolves.toBe('notes');
     });
 
     it('does not invent a current value when native reads fail', async () => {

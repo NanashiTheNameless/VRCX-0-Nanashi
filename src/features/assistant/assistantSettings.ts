@@ -40,6 +40,7 @@ import {
     SETTINGS_TABS,
     type SettingsManifestEntry
 } from '@/shared/constants/settingsManifest';
+import { isCriticalTaskActive } from '@/state/criticalTaskStore';
 import {
     usePreferencesStore,
     type PreferencesSnapshot
@@ -63,9 +64,11 @@ import {
     SETTING_VALUE_SPECS
 } from './assistantSettingSpecs';
 import { asciiAssistantPunctuation } from './assistantText';
+import { settingHref } from './entityLinks';
 
 const RESULT_LIMIT = 12;
 export const ADOPTION_CENSUS_SETTING = 'advanced.adoption-census.enabled';
+const LINUX_RENDERING_SETTING = 'system.window.linux-rendering';
 
 // Boolean settings saved through their own setter because changing them does
 // more than store the value.
@@ -95,6 +98,10 @@ const DEDICATED_BOOL_SETTERS: Partial<
         setDiscordBoolPreference('discordJoinButton', value),
     discordHideImage: (value) =>
         setDiscordBoolPreference('discordHideImage', value),
+    discordHidePlayerCount: (value) =>
+        setDiscordBoolPreference('discordHidePlayerCount', value),
+    discordListeningMode: (value) =>
+        setDiscordBoolPreference('discordListeningMode', value),
     discordWorldNameAsDiscordStatus: (value) =>
         setDiscordBoolPreference('discordWorldNameAsDiscordStatus', value),
     isCloseToTray: setCloseToTrayPreference,
@@ -141,6 +148,8 @@ export type AssistantSettingInfo = {
     };
     /** Text settings: an empty value restores the default described here. */
     text?: { maxLength: number; emptyMeans: string };
+    /** Markdown link target that opens Settings at this setting. */
+    link: string;
     canRequestChange: boolean;
     blocked: boolean;
     note?: string;
@@ -194,6 +203,7 @@ function lockedSettingReason(entry: SettingsManifestEntry): string {
         case 'integrations.remote-database.enabled':
         case 'integrations.remote-database.providers':
         case 'notifications.webhook.url':
+        case 'system.network.proxy':
         case 'history-sync.backend.backend':
         case 'history-sync.remotesync.api-url':
         case 'history-sync.remotesync.website-url':
@@ -244,6 +254,33 @@ export async function runtimeSettingBlock(
         if (runtime.gameState.isGameRunning !== false) {
             return {
                 reason: 'VRChat must be closed before changing Game Log recording. The assistant cannot override this requirement.'
+            };
+        }
+    }
+    if (
+        settingId === 'interface.appearance.font-family' &&
+        useRuntimeStore.getState().hostCapabilities.platform === 'macos'
+    ) {
+        return {
+            reason: 'On macOS the app uses the system font, so the font cannot be changed.'
+        };
+    }
+    if (settingId === LINUX_RENDERING_SETTING) {
+        if (isCriticalTaskActive()) {
+            return {
+                reason: 'Hardware acceleration cannot be changed while a critical task is running. Try again when it finishes.'
+            };
+        }
+        try {
+            if (!(await commands.appGetLinuxRendering())) {
+                return {
+                    reason: 'Hardware acceleration is controlled by the launch environment (WEBKIT_DISABLE_DMABUF_RENDERER) or is not available on this platform. The assistant cannot override that.',
+                    forcedOff: true
+                };
+            }
+        } catch {
+            return {
+                reason: 'The app could not read the hardware acceleration setting, so the assistant cannot request or apply a change right now.'
             };
         }
     }
@@ -399,8 +436,8 @@ export function describeAssistantSetting(
         canRequestChange
             ? ''
             : isLocked(entry)
-              ? `${changeBlockedReason} Use show_in_settings.`
-              : 'This setting is changed on its Settings card; use show_in_settings.'
+              ? `${changeBlockedReason} ${settingLinkInstruction(entry.id)}`
+              : `This setting is changed on its Settings card. ${settingLinkInstruction(entry.id)}`
     ].filter(Boolean);
     const shape: Pick<
         AssistantSettingInfo,
@@ -444,6 +481,7 @@ export function describeAssistantSetting(
         label: t(entry.labelKey),
         description: entry.descriptionKey ? t(entry.descriptionKey) : '',
         location: settingLocation(entry, t),
+        link: settingHref(entry.id),
         ...shape,
         canRequestChange,
         ...(changeBlockedReason ? { changeBlockedReason } : {}),
@@ -532,6 +570,11 @@ type ParsedChange =
       }
     | { ok: false; error: string };
 
+/** Tells the model how to point the user at a setting it will not change. */
+export function settingLinkInstruction(settingId: string): string {
+    return `Give the user a markdown link to the setting, [its label](${settingHref(settingId)}), so they can change it themselves, or call show_in_settings.`;
+}
+
 function parseChange(
     settingId: unknown,
     value: unknown,
@@ -550,7 +593,7 @@ function parseChange(
     if (!canAssistantChangeSetting(entry, prefs)) {
         return {
             ok: false,
-            error: `This setting is blocked for assistant changes. ${isLocked(entry) ? lockedSettingReason(entry) : 'No supported assistant save action or value specification is available.'} Use show_in_settings so the user can review it.`
+            error: `This setting is blocked for assistant changes. ${isLocked(entry) ? lockedSettingReason(entry) : 'No supported assistant save action or value specification is available.'} ${settingLinkInstruction(entry.id)}`
         };
     }
     const native = nativeSettingAction(entry.id);

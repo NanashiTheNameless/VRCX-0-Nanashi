@@ -5,6 +5,9 @@
 - **A page shows "Oops, something went wrong."**: that page crashed while drawing. The rest of
   the app keeps working; open another page and come back, or press **Reload UI** to reload the
   interface. If it keeps happening, check the error log below.
+- **The whole window goes blank and reloads by itself**: on Windows and Linux, if the process
+  that draws the window crashes or runs out of memory, the app logs it and reloads the
+  interface on its own. Your data and connection are not affected.
 - **Error log**: `error-log.txt` in the data folder records errors and connection problems,
   including the provider's reply when the AI Assistant fails. Open it from Settings > Advanced >
   Troubleshooting. Attach it when reporting a bug, but read it first: it can contain local paths

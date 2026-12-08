@@ -67,8 +67,9 @@ pub(crate) fn client_tool_defs() -> Vec<ToolDefinition> {
             description: "Search the app's settings by what they do (words like \"badges\", \
 \"overlay timeout\", \"dark theme\"). Returns matching settings with their id, label, \
 description, where they are in Settings, current value, the kind of value and allowed \
-values, whether you may request a change, and changeBlockedReason when blocked. Clearly \
-explain that reason instead of offering a prompt for a blocked setting. Use it before show_in_settings or \
+values, whether you may request a change, changeBlockedReason when blocked, and a `link` \
+that opens Settings at the setting when used as a markdown link target. Clearly explain \
+that reason and link the setting instead of offering a prompt for a blocked setting. Use it before show_in_settings or \
 change_setting, and to answer questions about what a setting does."
                 .into(),
             parameters: json!({

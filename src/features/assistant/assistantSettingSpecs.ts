@@ -31,7 +31,7 @@ export type NumberSettingSpec = {
     kind: 'number';
     min: number;
     max: number;
-    unit: 'seconds' | 'minutes' | 'percent' | 'port';
+    unit: 'seconds' | 'minutes' | 'percent' | 'port' | 'milliseconds';
     scale?: number;
     choices?: readonly number[];
 };

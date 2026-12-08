@@ -15,6 +15,17 @@ const ENTITY_HREF =
     /^vrcx-0(?:-nanashi)?:\/\/(user|world)\/open\?id=([^&#\s]+)$/;
 const ASCII_WORD = /[A-Za-z0-9_]/;
 
+const SETTING_HREF = /^vrcx-0-nanashi:\/\/settings\/open\?id=([a-z0-9_.-]+)$/;
+
+/** A chat link that opens Settings at one setting, like show_in_settings. */
+export function settingHref(settingId: string): string {
+    return `vrcx-0-nanashi://settings/open?id=${settingId}`;
+}
+
+export function parseSettingHref(href: string | undefined): string | null {
+    return (href ? SETTING_HREF.exec(href)?.[1] : null) ?? null;
+}
+
 export function entityHref(kind: EntityLinkKind, id: string): string {
     return `vrcx-0-nanashi://${kind}/open?id=${id}`;
 }

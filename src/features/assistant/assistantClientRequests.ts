@@ -21,6 +21,7 @@ import {
     previewSettingChange,
     resolveSettingsTarget,
     runtimeSettingBlock,
+    settingLinkInstruction,
     settingLocation
 } from './assistantSettings';
 import {
@@ -180,7 +181,7 @@ export async function handleAssistantClientRequest(
                 if (block) {
                     setting.canRequestChange = false;
                     setting.changeBlockedReason = block.reason;
-                    setting.note = block.reason;
+                    setting.note = `${block.reason} ${settingLinkInstruction(setting.settingId)}`;
                     if (block.forcedOff) setting.currentValue = false;
                 }
             }
@@ -255,7 +256,7 @@ export async function handleAssistantClientRequest(
             const block = await runtimeSettingBlock(preview.info.settingId);
             if (block) {
                 await answer(event.sessionId, event.requestId, {
-                    error: block.reason
+                    error: `${block.reason} ${settingLinkInstruction(preview.info.settingId)}`
                 });
                 return;
             }

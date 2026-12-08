@@ -6,12 +6,21 @@ const mocks = vi.hoisted(() => ({
     setStriped: vi.fn(async () => undefined),
     setString: vi.fn(async (..._args: unknown[]) => undefined),
     setInt: vi.fn(async (..._args: unknown[]) => undefined),
-    setDensity: vi.fn(async (..._args: unknown[]) => undefined)
+    setDensity: vi.fn(async (..._args: unknown[]) => undefined),
+    linuxRenderingGet: vi.fn(
+        async (): Promise<{
+            enabled: boolean;
+            needsConfirmation: boolean;
+        } | null> => ({ enabled: false, needsConfirmation: false })
+    )
 }));
 
 vi.mock('@/platform/tauri/bindings', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
-    commands: { appAdoptionCensusLock: vi.fn(async () => null) }
+    commands: {
+        appAdoptionCensusLock: vi.fn(async () => null),
+        appGetLinuxRendering: mocks.linuxRenderingGet
+    }
 }));
 
 vi.mock('@/services/preferencesService', async (importOriginal) => ({
@@ -24,6 +33,7 @@ vi.mock('@/services/preferencesService', async (importOriginal) => ({
 }));
 
 import { getSettingsManifestEntry } from '@/shared/constants/settingsManifest';
+import { useCriticalTaskStore } from '@/state/criticalTaskStore';
 import { usePreferencesStore } from '@/state/preferencesStore';
 
 import {
@@ -32,7 +42,8 @@ import {
     describeAssistantSetting,
     findAssistantSettings,
     previewSettingChange,
-    resolveSettingsTarget
+    resolveSettingsTarget,
+    runtimeSettingBlock
 } from './assistantSettings';
 
 const t = ((key: string) => key) as unknown as TFunction;
@@ -130,7 +141,6 @@ describe('assistant settings', () => {
             'system.startup.start-minimized',
             'system.updates.auto-install',
             'system.network.auto-login-delay-seconds',
-            'system.network.proxy',
             'integrations.discord.show-images',
             'integrations.translation.enabled',
             'integrations.youtube.enabled',
@@ -165,7 +175,7 @@ describe('assistant settings', () => {
         expect(mocks.setBool).toHaveBeenCalledWith('hideNicknames', false);
     });
 
-    it('reads the Discord player count switch correctly while keeping new controls manual', () => {
+    it('reads the Discord player count switch as shown in Settings', () => {
         for (const hidden of [false, true]) {
             usePreferencesStore.setState({ discordHidePlayerCount: hidden });
             expect(
@@ -175,10 +185,7 @@ describe('assistant settings', () => {
                 )
             ).toMatchObject({
                 currentValue: !hidden,
-                canRequestChange: false,
-                changeBlockedReason: expect.stringContaining(
-                    'no explicitly approved assistant save action'
-                )
+                canRequestChange: true
             });
         }
         for (const id of [
@@ -186,8 +193,28 @@ describe('assistant settings', () => {
             'integrations.discord.listening-mode',
             'integrations.discord.listening-text'
         ]) {
-            expect(canAssistantChangeSetting(entry(id)), id).toBe(false);
+            expect(canAssistantChangeSetting(entry(id)), id).toBe(true);
         }
+    });
+
+    it('keeps the proxy switch manual and links blocked settings', () => {
+        const proxy = entry('system.network.proxy');
+        expect(canAssistantChangeSetting(proxy)).toBe(false);
+        const info = describeAssistantSetting(proxy, t);
+        expect(info.link).toBe(
+            'vrcx-0-nanashi://settings/open?id=system.network.proxy'
+        );
+        expect(info.changeBlockedReason).toContain('configured manually');
+        expect(info.note).toContain(`](${info.link})`);
+        expect(
+            previewSettingChange(
+                { settingId: 'system.network.proxy', value: true },
+                t
+            )
+        ).toMatchObject({
+            ok: false,
+            error: expect.stringContaining(`](${info.link})`)
+        });
     });
 
     it('rejects non-numeric values and non-primitive choices', () => {
@@ -344,5 +371,26 @@ describe('assistant settings', () => {
             HIDE_UNFRIENDS
         );
         expect(resolveSettingsTarget({})).toBeUndefined();
+    });
+
+    it('lets the assistant request hardware acceleration unless something else controls it', async () => {
+        const id = 'system.window.linux-rendering';
+        expect(canAssistantChangeSetting(entry(id))).toBe(true);
+        await expect(runtimeSettingBlock(id)).resolves.toBeNull();
+
+        mocks.linuxRenderingGet.mockResolvedValueOnce(null);
+        await expect(runtimeSettingBlock(id)).resolves.toMatchObject({
+            forcedOff: true,
+            reason: expect.stringContaining('WEBKIT_DISABLE_DMABUF_RENDERER')
+        });
+
+        useCriticalTaskStore.setState({ activeTasks: ['databaseMaintenance'] });
+        try {
+            await expect(runtimeSettingBlock(id)).resolves.toMatchObject({
+                reason: expect.stringContaining('critical task')
+            });
+        } finally {
+            useCriticalTaskStore.setState({ activeTasks: [] });
+        }
     });
 });

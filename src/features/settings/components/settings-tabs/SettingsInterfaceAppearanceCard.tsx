@@ -6,15 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { SettingsCard } from '@/components/layout/SettingsCard';
 import { getLanguageName } from '@/localization/index';
 import { useLanguageCodes } from '@/localization/useLanguageCodes';
-import {
-    isAppFontAvailableLocally,
-    supportsConfigurableCjkFontPack
-} from '@/services/themeService';
+import { supportsConfigurableCjkFontPack } from '@/services/themeService';
 import {
     APP_CJK_FONT_PACK_DEFAULT_KEY,
     APP_CJK_FONT_PACKS,
-    APP_FONT_DEFAULT_KEY,
-    APP_FONT_FAMILIES
+    APP_FONT_DEFAULT_KEY
 } from '@/shared/constants/fonts';
 import { MAX_ZOOM_LEVEL, MIN_ZOOM_LEVEL } from '@/shared/constants/themes';
 import type { TableDensity } from '@/state/shellStore';
@@ -53,6 +49,10 @@ import {
 } from '@/ui/shadcn/select';
 import { Switch } from '@/ui/shadcn/switch';
 
+import {
+    getFontFamilyLabel,
+    westernFontDropdownOptions
+} from '../../fontFamilyLabels';
 import { SETTINGS_DEFAULT_VALUES } from '../../settingsFieldState';
 import { Field, SegmentedPreference } from '../SettingsField';
 
@@ -90,45 +90,12 @@ type SettingsInterfaceAppearanceCardProps = {
     onReducedMotionAndBlurChange: (value: boolean) => void;
 };
 
-// Fork: fonts marked "(online)" are downloaded from a font CDN when selected.
-const fontFamilyNames: Record<string, string> = {
-    oxproto: '0xProto (Default)',
-    inter: 'Inter (online)',
-    noto_sans: 'Noto Sans (online)',
-    nunito_sans: 'Nunito Sans (online)',
-    ibm_plex_sans: 'IBM Plex Sans (online)',
-    jetbrains_mono: 'JetBrains Mono (online)',
-    fantasque_sans_mono: 'Fantasque Sans Mono (online)'
-};
-
 const cjkFontPackNames: Record<string, string> = {
     noto: 'Noto Sans CJK (online)',
     puhuiti: 'PuHuiTi CJK (online)'
 };
 
-const westernFontDropdownOptions = APP_FONT_FAMILIES.filter(
-    (value) => value !== 'custom' && value !== 'system_ui'
-);
-
 const cjkFontPackOptions = APP_CJK_FONT_PACKS;
-
-function getFontFamilyLabel(t: TFunction, value: string) {
-    const fixedName = fontFamilyNames[value];
-    if (fixedName) {
-        // Fork: an installed copy is used instead of the CDN.
-        return fixedName.endsWith(' (online)') &&
-            isAppFontAvailableLocally(value)
-            ? fixedName.replace(/ \(online\)$/, ' (installed)')
-            : fixedName;
-    }
-    if (value === 'system_ui') {
-        return t('view.settings.appearance.appearance.font_family_system_ui');
-    }
-    if (value === 'custom') {
-        return t('view.settings.appearance.appearance.font_family_custom');
-    }
-    return t('view.settings.appearance.appearance.font_family_geist');
-}
 
 function getCjkFontPackLabel(t: TFunction, value: string) {
     return (

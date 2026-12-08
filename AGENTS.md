@@ -92,7 +92,10 @@ The parts most likely to be damaged by an unrelated edit, with where they live:
   in `assistantSettingSpecs.ts`, and native adapters in `assistantNativeSettings.ts`.
   New controls never gain edit permission automatically. The maintainer authorized ordinary
   controls in startup, updates, network, integrations, webhooks, recording, sync, safety
-  warnings and adoption count to use the same in-chat Allow/Deny gate. Keep assistant
+  warnings, adoption count and Linux hardware acceleration to use the same in-chat Allow/Deny gate.
+  The proxy switch stays manual. When the assistant cannot or will not change a setting it
+  links to it (`settingHref` in `src/features/assistant/entityLinks.ts`, the `link` field
+  find_settings returns). Keep assistant
   permissions, connections, credentials, tokens, pairing and keys, server addresses,
   sync category permissions, destructive maintenance, and automatic account/safety actions
   manual. The safety master switch can reactivate stored actions, so it stays manual too.

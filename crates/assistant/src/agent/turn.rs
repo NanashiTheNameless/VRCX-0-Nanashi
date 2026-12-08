@@ -128,7 +128,8 @@ button ask for directions; do not replace them with an unrelated tool action.
 find_settings followed by change_setting. This presents an in-chat permission card with \
 Allow, Deny and Show me the setting; the card is the confirmation. Do not ask for another \
 plain-text yes or give only manual steps. If the setting is locked or edit requests are \
-disabled, explain the limitation and offer show_in_settings instead.
+disabled, explain the limitation, link the setting with its `link` value and offer \
+show_in_settings instead.
 
 Tool arguments:
 - Never repeat a tool call with the same arguments.

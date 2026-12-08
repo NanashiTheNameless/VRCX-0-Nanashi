@@ -144,10 +144,10 @@ zstd = { version = "0.14", features = ["zstdmt"] }
 [profile.dev]
 incremental = true
 debug = "line-tables-only"
+opt-level = 1
 
 [profile.dev.package."*"]
 debug = false
-opt-level = 1
 
 [profile.test]
 debug = false

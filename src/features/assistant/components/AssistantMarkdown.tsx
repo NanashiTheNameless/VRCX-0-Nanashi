@@ -1,4 +1,5 @@
 import { Children, isValidElement, memo, useMemo, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Components } from 'react-markdown';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -7,12 +8,43 @@ import remend, { type RemendOptions } from 'remend';
 import { HighlightedCodeBlock } from '@/components/HighlightedCodeBlock';
 import type { Entity } from '@/domain/assistant/types';
 import { openExternalLink } from '@/services/entityMediaService';
+import { getSettingsManifestEntry } from '@/shared/constants/settingsManifest';
 
+import { showSettingInGuide } from '../assistantClientRequests';
 import { asciiAssistantPunctuation } from '../assistantText';
-import { entityLinking, parseEntityHref } from '../entityLinks';
+import {
+    entityLinking,
+    parseEntityHref,
+    parseSettingHref
+} from '../entityLinks';
 import { EntityChip } from './EntityChip';
 
 const NO_ENTITIES: Entity[] = [];
+
+function SettingLink({
+    settingId,
+    children
+}: {
+    settingId: string;
+    children?: ReactNode;
+}) {
+    const { t } = useTranslation();
+    const entry = getSettingsManifestEntry(settingId);
+    if (!entry) {
+        return <span>{children}</span>;
+    }
+    return (
+        <button
+            type="button"
+            className="text-primary cursor-pointer underline underline-offset-2"
+            onClick={() => {
+                showSettingInGuide(entry, t);
+            }}
+        >
+            {children}
+        </button>
+    );
+}
 
 function AssistantCodeBlock({ children }: { children?: ReactNode }) {
     const codeElement = Children.toArray(children)[0];
@@ -64,6 +96,10 @@ const markdownComponents: Components = {
     pre: AssistantCodeBlock,
     img: ({ alt }) => <span>{alt}</span>,
     a: ({ href, children }) => {
+        const settingId = parseSettingHref(href);
+        if (settingId) {
+            return <SettingLink settingId={settingId}>{children}</SettingLink>;
+        }
         const entity = parseEntityHref(href);
         return entity ? (
             <EntityChip kind={entity.kind} id={entity.id}>
@@ -173,7 +209,9 @@ const MarkdownBlock = memo(function MarkdownBlock({
         <ReactMarkdown
             remarkPlugins={[remarkGfm, linking.remarkPlugin]}
             urlTransform={(url) =>
-                linking.isEntityHref(url) ? url : defaultUrlTransform(url)
+                linking.isEntityHref(url) || parseSettingHref(url)
+                    ? url
+                    : defaultUrlTransform(url)
             }
             components={markdownComponents}
         >

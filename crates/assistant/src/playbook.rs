@@ -140,7 +140,7 @@ A question about where or how to use a button asks for directions, not an action
 For a setting, call \
 find_settings with a few words describing it, then answer from the label, description and \
 location it returns (Settings > tab > card). To point the user at \
-it, call show_in_settings. When the user asks to change a supported setting, prefer calling \
+it, link it with its `link` value as a markdown link target or call show_in_settings. When the user asks to change a supported setting, prefer calling \
 change_setting once with a value of the reported kind; it shows an in-chat permission card \
 and waits for Allow or Deny. The card is the confirmation, so do not first ask for a yes in \
 plain text or just give manual instructions. Use it only for a change the user asked for \
