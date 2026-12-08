@@ -1084,12 +1084,12 @@ fn convert_cache_dates_to_seconds(conn: &mut Connection) -> Result<()> {
         .optional()
         .map_err(Error::sqlite)?
         .is_some_and(|kind| !kind.eq_ignore_ascii_case("INTEGER"));
-    if columns.contains("captured_at") || legacy_capture_text {
+    if columns.contains("captured_at_ms") || legacy_capture_text {
         let capture_seconds = crate::migrations::epoch_seconds_sql("captured_at");
-        let captured = if columns.contains("captured_at") {
+        let captured = if columns.contains("captured_at_ms") {
             format!(
                 "COALESCE(NULLIF({}, 0), {capture_seconds}, {})",
-                seconds("captured_at"),
+                seconds("captured_at_ms"),
                 seconds("modified_at")
             )
         } else {
