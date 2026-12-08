@@ -124,7 +124,7 @@ export function VirtualHistoryList<TRow extends { key: string }>({
     return (
         <div
             data-column-sizing-root=""
-            className="vrcx-0-data-table relative isolate flex min-h-0 flex-1 flex-col overflow-hidden"
+            className="vrcx-0-data-table relative flex min-h-0 flex-1 flex-col overflow-hidden"
             style={sizingStyle}
         >
             <div
@@ -149,7 +149,7 @@ export function VirtualHistoryList<TRow extends { key: string }>({
             ) : null}
             <div
                 ref={setViewportRef}
-                className="min-h-0 flex-1 overflow-auto [will-change:transform,scroll-position] [overflow-anchor:none]"
+                className="min-h-0 flex-1 overflow-auto [overflow-anchor:none]"
                 onFocusCapture={(event) =>
                     setFocusedRowKey(
                         event.target.closest<HTMLElement>(

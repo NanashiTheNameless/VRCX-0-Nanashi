@@ -584,9 +584,14 @@
         @apply font-sans;
     }
 
-    * {
-        scrollbar-width: thin;
-        scrollbar-color: var(--border) transparent;
+    /* Engines with ::-webkit-scrollbar ignore it once the standard
+       properties are set and draw their native scrollbar instead, which
+       WebKitGTK paints above dialogs. Keep the standard ones for the rest. */
+    @supports not selector(::-webkit-scrollbar) {
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) transparent;
+        }
     }
 
     *::-webkit-scrollbar {
