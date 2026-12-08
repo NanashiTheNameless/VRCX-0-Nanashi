@@ -2164,11 +2164,6 @@
     font-weight: 900;
 }
 
-.ar-card-flash-hint {
-    font-size: 16px;
-    color: var(--ar-ink-muted);
-}
-
 @keyframes ar-card-flash {
     0% {
         opacity: 0;

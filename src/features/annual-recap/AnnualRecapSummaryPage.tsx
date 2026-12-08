@@ -4,8 +4,7 @@ import {
     DownloadIcon,
     FolderOpenIcon,
     ImagesIcon,
-    RotateCcwIcon,
-    Share2Icon
+    RotateCcwIcon
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -15,7 +14,6 @@ import { useNavigate } from 'react-router';
 import { commands } from '@/platform/tauri/bindings';
 import {
     convertFileUrlToImageUrl,
-    openExternalLink,
     userImage
 } from '@/services/entityMediaService';
 import { openFileSelectorDialog } from '@/services/shellIntegrationService';
@@ -43,16 +41,13 @@ import {
 } from './annualRecapShareCard';
 
 type Notice = 'saved' | 'failed' | null;
-type Flash = { template: ShareCardTemplate; hint: boolean; at: number };
+type Flash = { template: ShareCardTemplate; at: number };
 
 const SCREENSHOT_PAGE = '/tools/screenshot-metadata';
-const X_POST_URL = 'https://x.com/intent/post';
 const TEMPLATES: ShareCardTemplate[] = ['avatar', 'photo', 'days'];
 const CANDIDATE_LIMIT = 60;
 const AVATAR_RESOLUTION = 1024;
 const FLASH_MS = 4000;
-const POST_OPEN_DELAY_MS = 1600;
-const PASTE_KEY = navigator.userAgent.includes('Mac') ? 'Cmd+V' : 'Ctrl+V';
 
 function Toggle({
     selected,
@@ -384,7 +379,7 @@ export function RecapSummaryPage({
     const copy = () =>
         run(async (canvas) => {
             await copyCard(canvas);
-            setFlash({ template, hint: false, at: Date.now() });
+            setFlash({ template, at: Date.now() });
             return null;
         });
     const save = () =>
@@ -394,19 +389,6 @@ export function RecapSummaryPage({
                 await readFileAsBase64(await shareCardBlob(canvas))
             );
             return savedPath ? 'saved' : null;
-        });
-    const post = () =>
-        run(async (canvas) => {
-            await copyCard(canvas);
-            setFlash({ template, hint: true, at: Date.now() });
-            await new Promise((resolve) => {
-                globalThis.setTimeout(resolve, POST_OPEN_DELAY_MS);
-            });
-            const params = new URLSearchParams({
-                text: t('summary.post_text', { year: data.year })
-            });
-            await openExternalLink(`${X_POST_URL}?${params.toString()}`);
-            return null;
         });
     const pickFile = async () => {
         try {
@@ -473,13 +455,6 @@ export function RecapSummaryPage({
                             <span className="ar-card-flash-title">
                                 {t('summary.flash.copied')}
                             </span>
-                            {flash.hint ? (
-                                <span className="ar-card-flash-hint">
-                                    {t('summary.flash.paste_hint', {
-                                        key: PASTE_KEY
-                                    })}
-                                </span>
-                            ) : null}
                         </span>
                     ) : null}
                 </button>
@@ -564,17 +539,6 @@ export function RecapSummaryPage({
                     >
                         <DownloadIcon className="size-4" />
                         {t('summary.save')}
-                    </button>
-                    <button
-                        type="button"
-                        className="ar-action"
-                        disabled={busy}
-                        onClick={() => {
-                            void post();
-                        }}
-                    >
-                        <Share2Icon className="size-4" />
-                        {t('summary.post_x')}
                     </button>
                 </div>
                 <p className="ar-panel-notice" aria-live="polite">

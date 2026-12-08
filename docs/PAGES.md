@@ -304,8 +304,8 @@ It is a short slideshow (about two minutes): your hours online, the worlds you s
 most time in and new ones you found, standout days, the videos you watched, the people you
 spent time with and the friends you made, a month-by-month calendar and your photos of the
 year. Use the arrow keys or the on-screen buttons to move, **P** to pause and **Esc** to
-close. The last page is a summary card you can **Copy**, **Save** as an image or **Post to
-X** (which opens X in your browser; you paste the copied card yourself), and **Watch again**.
+close. The last page is a summary card you can **Copy** or **Save** as an image, and
+**Watch again**.
 
 If nothing was recorded that year it says so, and a year recorded only partly says when its
 records start.

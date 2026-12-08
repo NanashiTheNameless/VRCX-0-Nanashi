@@ -9903,7 +9903,6 @@
             "top_worlds": "Top worlds",
             "copy": "Copy",
             "save": "Save",
-            "post_x": "Post to X",
             "replay": "Watch again",
             "screenshots": "See this year's photos",
             "card_kicker": "VRChat Year in Review",
@@ -9916,7 +9915,6 @@
                 "saved": "Saved",
                 "failed": "Couldn't export the image. Please try again"
             },
-            "post_text": "My VRChat {year} in review #VRChat #VRCX0Nanashi",
             "template": {
                 "avatar": "Avatar",
                 "photo": "Photo",
@@ -9925,8 +9923,7 @@
             "pick_file": "Choose a file...",
             "image_files": "Images",
             "flash": {
-                "copied": "Card copied to clipboard",
-                "paste_hint": "When X opens, press {key} in the post box to paste it"
+                "copied": "Card copied to clipboard"
             }
         },
         "open": "Open",
