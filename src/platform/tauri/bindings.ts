@@ -3384,6 +3384,8 @@ export type AnnualRecapInput = {
      *  or the year that just ended while it is January.
      */
     year?: number | null;
+    /**  Rebuild the recap even if a saved one is current. */
+    regenerate?: boolean;
 };
 
 export type AnnualRecapLateNight = {

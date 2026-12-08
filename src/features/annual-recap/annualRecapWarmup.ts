@@ -32,6 +32,7 @@ function runAttempt(): void {
     buildAnnualRecap(
         owner,
         Date.now(),
+        false,
         useAnnualRecapStore.getState().requestedYear
     ).then(
         (data) => {
@@ -105,4 +106,38 @@ export function openAnnualRecapYear(year: number): void {
         runAttempt();
     }
     useAnnualRecapStore.getState().setPromptOpen(true);
+}
+
+export async function regenerateAnnualRecap(): Promise<boolean> {
+    const owner = ownerUserId;
+    if (!owner) {
+        return false;
+    }
+    clearTimer();
+    const id = ++attemptId;
+    useAnnualRecapStore.getState().setRegenerating(true);
+    try {
+        const data = await buildAnnualRecap(
+            owner,
+            Date.now(),
+            true,
+            useAnnualRecapStore.getState().requestedYear
+        );
+        if (id !== attemptId) {
+            return false;
+        }
+        failures = 0;
+        releaseWarmedImages();
+        useAnnualRecapStore.getState().finishLoading(data);
+        return true;
+    } catch (error) {
+        if (id !== attemptId) {
+            return false;
+        }
+        throw error;
+    } finally {
+        if (id === attemptId) {
+            useAnnualRecapStore.getState().setRegenerating(false);
+        }
+    }
 }

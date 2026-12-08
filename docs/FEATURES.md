@@ -181,7 +181,7 @@ sharing it again; manage shares on the website.
 ### Year in review for any year
 
 Upstream VRCX-0 makes the Activity page's Year in review only for years listed in the app
-(2026 so far), and keeps the first recap it builds for a year. The fork can make one for
+(2026 so far), and keeps the recap it builds for a year until you regenerate it. The fork can make one for
 any year your game log has activity in: the Year in review button lists those years and
 builds the chosen one when you pick it. A finished year's recap is kept; the current
 year's is rebuilt once a day. The ready notice runs from December 1 through January.

@@ -6115,7 +6115,8 @@
         "alertdialog": {
             "ok": "OK",
             "cancel": "Cancel",
-            "confirm": "Confirm"
+            "confirm": "Confirm",
+            "details": "Details"
         },
         "app_launcher": {
             "header": "App Launcher",
@@ -9560,8 +9561,10 @@
     "repository": {
         "sqlite_repository": {
             "modal": {
-                "please_repair_or_delete_your_database_file_by_fo": "Please repair or delete your database file. See the VRCX-0-Nanashi database repair instructions for details.",
-                "your_database_is_corrupted": "Your database is corrupted",
+                "database_corrupted_title": "Database read error",
+                "database_corrupted_description": "VRCX-0-Nanashi couldn't read part of its database. If everything looks normal, you can keep using it, but back up your data now. If this keeps happening, send us the details below.",
+                "open_backup_tools": "Open backup tools",
+                "not_now": "Not now",
                 "disk_full_description": "The disk containing the database is full",
                 "disk_full_title": "Disk containing database is full",
                 "database_locked_description": "Please close other applications that might be using the database file",
@@ -9712,7 +9715,12 @@
             "watch": "Watch",
             "watch_anyway": "Watch anyway",
             "later": "Later",
-            "footnote": "You can open it any time from the Activity page."
+            "footnote": "You can open it any time from the Activity page.",
+            "regenerate_hint": "This covers up to {date}. If you've had new activity or taken new screenshots since then, you can regenerate it.",
+            "regenerate": "Regenerate",
+            "regenerating": "Regenerating...",
+            "regenerate_done": "Your {year} in review has been updated",
+            "regenerate_failed": "Your {year} in review couldn't be regenerated. Try again later."
         },
         "nav": {
             "keys": "Left/Right arrows to move, P to pause, Esc to close",

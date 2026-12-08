@@ -9,6 +9,10 @@
   including the provider's reply when the AI Assistant fails. Open it from Settings > Advanced >
   Troubleshooting. Attach it when reporting a bug, but read it first: it can contain local paths
   and account IDs.
+- **"Database read error"**: the app couldn't read part of its database. If everything looks
+  normal you can keep going, but back up your data (**Open backup tools**). If it keeps
+  happening, open **Details** and include that text in a bug report. A damaged screenshot cache
+  is different: the app deletes and rebuilds it on its own, then rescans your screenshots.
 - **Report a bug** from the app menu (**Report Issue on GitHub**), on this fork's repository,
   in English. Problems in this fork do not belong in upstream VRCX-0's tracker. Security
   problems are reported privately; see [SECURITY.md](../SECURITY.md).

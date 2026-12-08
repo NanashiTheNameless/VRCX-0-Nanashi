@@ -12,6 +12,9 @@ pub struct AnnualRecapInput {
     /// or the year that just ended while it is January.
     #[serde(default)]
     pub year: Option<i32>,
+    /// Rebuild the recap even if a saved one is current.
+    #[serde(default)]
+    pub regenerate: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq, specta::Type)]

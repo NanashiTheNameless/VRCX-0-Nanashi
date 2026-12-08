@@ -9,6 +9,7 @@ import {
     ANNUAL_RECAP_RETRY_DELAYS_MS,
     ANNUAL_RECAP_START_DELAY_MS,
     openAnnualRecapYear,
+    regenerateAnnualRecap,
     startAnnualRecapWarmup,
     stopAnnualRecapWarmup
 } from './annualRecapWarmup';
@@ -112,6 +113,7 @@ describe('annual recap warm-up', () => {
         expect(build).toHaveBeenLastCalledWith(
             'usr_b',
             expect.any(Number),
+            false,
             null
         );
         expect(useAnnualRecapStore.getState().data?.year).toBe(2026);
@@ -144,6 +146,7 @@ describe('annual recap warm-up', () => {
         expect(build).toHaveBeenLastCalledWith(
             'usr_a',
             expect.any(Number),
+            false,
             2024
         );
         expect(useAnnualRecapStore.getState().data?.year).toBe(2024);
@@ -162,5 +165,43 @@ describe('annual recap warm-up', () => {
 
         expect(useAnnualRecapStore.getState().status).toBe('empty');
         expect(build).toHaveBeenCalledTimes(2);
+    });
+
+    it('regenerates the recap and replaces the shown one', async () => {
+        build.mockResolvedValueOnce({ ...recap(2026), toMs: 1 });
+        startAnnualRecapWarmup('usr_a');
+        await vi.advanceTimersByTimeAsync(ANNUAL_RECAP_START_DELAY_MS);
+
+        const rebuilt = deferred<AnnualRecapView | null>();
+        build.mockReturnValueOnce(rebuilt.promise);
+        const result = regenerateAnnualRecap();
+        expect(build).toHaveBeenLastCalledWith(
+            'usr_a',
+            expect.any(Number),
+            true,
+            null
+        );
+        expect(useAnnualRecapStore.getState().regenerating).toBe(true);
+
+        rebuilt.resolve({ ...recap(2026), toMs: 2 });
+        await expect(result).resolves.toBe(true);
+        expect(useAnnualRecapStore.getState().regenerating).toBe(false);
+        expect(useAnnualRecapStore.getState().data?.toMs).toBe(2);
+    });
+
+    it('drops a regenerated recap after signing out', async () => {
+        build.mockResolvedValueOnce(recap(2026));
+        startAnnualRecapWarmup('usr_a');
+        await vi.advanceTimersByTimeAsync(ANNUAL_RECAP_START_DELAY_MS);
+
+        const rebuilt = deferred<AnnualRecapView | null>();
+        build.mockReturnValueOnce(rebuilt.promise);
+        const result = regenerateAnnualRecap();
+        stopAnnualRecapWarmup();
+        rebuilt.resolve(recap(1999));
+
+        await expect(result).resolves.toBe(false);
+        expect(useAnnualRecapStore.getState().data).toBeNull();
+        expect(useAnnualRecapStore.getState().regenerating).toBe(false);
     });
 });

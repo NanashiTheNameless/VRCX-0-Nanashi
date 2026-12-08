@@ -12,6 +12,7 @@ type AnnualRecapStoreState = {
     notified: boolean;
     promptOpen: boolean;
     overlayOpen: boolean;
+    regenerating: boolean;
     startLoading(): void;
     switchYear(year: number | null): void;
     finishLoading(data: AnnualRecapView | null): void;
@@ -21,6 +22,7 @@ type AnnualRecapStoreState = {
     markNotified(): void;
     setPromptOpen(open: boolean): void;
     setOverlayOpen(open: boolean): void;
+    setRegenerating(regenerating: boolean): void;
 };
 
 export const useAnnualRecapStore = create<AnnualRecapStoreState>(
@@ -32,6 +34,7 @@ export const useAnnualRecapStore = create<AnnualRecapStoreState>(
         notified: false,
         promptOpen: false,
         overlayOpen: false,
+        regenerating: false,
         startLoading() {
             set({ status: get().data ? 'ready' : 'loading' });
         },
@@ -62,7 +65,8 @@ export const useAnnualRecapStore = create<AnnualRecapStoreState>(
                 assetsReady: false,
                 notified: false,
                 promptOpen: false,
-                overlayOpen: false
+                overlayOpen: false,
+                regenerating: false
             });
         },
         setAssetsReady(assetsReady) {
@@ -76,6 +80,9 @@ export const useAnnualRecapStore = create<AnnualRecapStoreState>(
         },
         setOverlayOpen(overlayOpen) {
             set({ overlayOpen });
+        },
+        setRegenerating(regenerating) {
+            set({ regenerating });
         }
     })
 );

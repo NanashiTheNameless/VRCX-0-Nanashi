@@ -250,6 +250,7 @@ fn any_started_year_opens_and_the_notice_runs_from_december_through_january() {
         utc_offset_minutes: JST / MINUTE_MS,
         now_ms,
         year,
+        regenerate: false,
     };
 
     assert_eq!(annual_recap_year(&input(at(2026, 11), None)), Some(2026));
@@ -315,6 +316,29 @@ fn a_saved_recap_is_reused_while_current_and_the_running_year_refreshes_daily() 
         year_end - 29 * DAY_MS,
         offset
     ));
+}
+
+#[test]
+fn regenerating_ignores_a_current_snapshot() {
+    let year_end = local_month_start_ms(2027, 0, JST).unwrap();
+    let cached = CachedAnnualRecap {
+        view: AnnualRecapView {
+            year: 2026,
+            to_ms: year_end,
+            ..AnnualRecapView::default()
+        },
+        payload_version: RECAP_PAYLOAD_VERSION,
+    };
+    let input = |regenerate: bool| AnnualRecapInput {
+        owner_user_id: OwnerId::new("usr_me"),
+        utc_offset_minutes: JST / MINUTE_MS,
+        now_ms: year_end + HOUR,
+        year: None,
+        regenerate,
+    };
+
+    assert!(annual_recap_reuses_snapshot(&input(false), &cached));
+    assert!(!annual_recap_reuses_snapshot(&input(true), &cached));
 }
 
 fn stay(user_id: &str, start_ms: i64, end_ms: i64, is_friend: bool) -> AnnualRecapPresence {

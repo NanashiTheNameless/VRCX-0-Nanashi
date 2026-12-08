@@ -121,6 +121,13 @@ fn local_month0(now_ms: i64, offset_ms: i64) -> u32 {
         .map_or(0, |at| at.month0())
 }
 
+/// Whether a saved recap can be shown instead of building it again: not when
+/// the user asked to regenerate it, otherwise while it is current.
+pub fn annual_recap_reuses_snapshot(input: &AnnualRecapInput, cached: &CachedAnnualRecap) -> bool {
+    !input.regenerate
+        && annual_recap_cache_is_current(cached, input.now_ms, input.utc_offset_minutes)
+}
+
 /// The year the recap is about: the requested year if it has started, or by
 /// default the current year, except in January, when it is the year that
 /// just ended.
@@ -202,9 +209,7 @@ pub fn annual_recap_view_build(
     let owner = &input.owner_user_id;
     let cached = recap_store.read_cached_recap(owner, year)?;
     let notified = cached.as_ref().is_some_and(|cached| cached.view.notified);
-    let cached = cached.filter(|cached| {
-        annual_recap_cache_is_current(cached, input.now_ms, input.utc_offset_minutes)
-    });
+    let cached = cached.filter(|cached| annual_recap_reuses_snapshot(&input, cached));
     let view = match cached {
         Some(cached) => Some(cached.view),
         None => {

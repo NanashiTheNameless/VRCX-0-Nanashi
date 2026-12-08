@@ -298,7 +298,9 @@ the first time can take a few minutes, since it also sorts your screenshots. A f
 year's recap is kept once built; the current year's is rebuilt once a day so it keeps up.
 From December 1 to the end of January the app also lets you know once the recap of the year
 is ready. You can **Watch** it, **Maximize and watch** when the window is small, or choose
-**Later**; it stays available from the Activity page.
+**Later**; it stays available from the Activity page. The window also says how far the recap
+goes, and **Regenerate** builds it again now, rescanning your screenshots first, if you have
+played or taken photos since.
 
 It is a short slideshow (about two minutes): your hours online, the worlds you spent the
 most time in and new ones you found, standout days, the videos you watched, the people you
