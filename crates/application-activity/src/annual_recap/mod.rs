@@ -8,6 +8,8 @@ mod wash;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
+use chrono::Datelike;
+
 use vrcx_0_application_core::{Error, Result};
 use vrcx_0_contracts::activity_page::{
     ActivityCompanionOrder, ActivityLocationSpan, ActivityPageBuildInput,
@@ -33,7 +35,15 @@ use model::{
     reel_picks, room_split, world_at, world_wall, DAY_MS, MINUTE_MS,
 };
 
-const RECAP_YEARS: &[(i32, i64)] = &[(2026, 2)];
+// Fork: recaps can be built for any year up to the current one. Raise this
+// when a change to the recap should rebuild every saved recap (upstream does
+// so per year in its RECAP_YEARS list).
+pub const RECAP_PAYLOAD_VERSION: i64 = 2;
+// The current year's saved recap is rebuilt once it is older than this, so it
+// keeps up with the year instead of stopping at the day it was first built.
+const CURRENT_YEAR_REFRESH_MS: i64 = DAY_MS;
+// The ready notice runs from December 1 through January of the next year.
+const NOTICE_FROM_MONTH0: u32 = 11;
 const COMPANION_LIMIT: usize = 5;
 const NEW_FRIEND_LIMIT: usize = 40;
 const TOP_WORLD_LIMIT: usize = 5;
@@ -81,6 +91,8 @@ pub trait AnnualRecapStore {
     fn first_photo(&self, from_ms: i64, to_ms: i64) -> Result<Option<AnnualRecapPhoto>>;
     fn first_meeting(&self, owner: &OwnerId, user_id: &str) -> Result<Option<AnnualRecapFirstMet>>;
     fn presence_log_start(&self, owner: &OwnerId) -> Result<Option<i64>>;
+    /// Local calendar years that have game log locations for the owner.
+    fn activity_years(&self, owner: &OwnerId, utc_offset_minutes: i64) -> Result<Vec<i32>>;
     fn friend_log(&self, owner: &OwnerId, from_ms: i64, to_ms: i64)
         -> Result<AnnualRecapFriendLog>;
     fn home_world_id(&self) -> Option<String>;
@@ -99,30 +111,74 @@ fn ensure_wanted(recap_store: &impl AnnualRecapStore) -> Result<()> {
     Ok(())
 }
 
-fn payload_version(year: i32) -> Option<i64> {
-    RECAP_YEARS
-        .iter()
-        .find(|(listed, _)| *listed == year)
-        .map(|(_, version)| *version)
+fn local_year(now_ms: i64, offset_ms: i64) -> i32 {
+    chrono::DateTime::from_timestamp_millis(now_ms.saturating_add(offset_ms))
+        .map_or(1970, |at| at.year())
 }
 
-pub fn annual_recap_payload_is_current(year: i32, payload_version: i64) -> bool {
-    self::payload_version(year) == Some(payload_version)
+fn local_month0(now_ms: i64, offset_ms: i64) -> u32 {
+    chrono::DateTime::from_timestamp_millis(now_ms.saturating_add(offset_ms))
+        .map_or(0, |at| at.month0())
 }
 
+/// The year the recap is about: the requested year if it has started, or by
+/// default the current year, except in January, when it is the year that
+/// just ended.
 pub fn annual_recap_year(input: &AnnualRecapInput) -> Option<i32> {
     let offset_ms = input.utc_offset_minutes * MINUTE_MS;
-    RECAP_YEARS
-        .iter()
-        .map(|(year, _)| *year)
-        .filter(|year| {
-            local_year_start_ms(*year, offset_ms).is_some_and(|start| input.now_ms > start)
-        })
-        .max()
+    let current = local_year(input.now_ms, offset_ms);
+    match input.year {
+        Some(year) => {
+            (year <= current && local_year_start_ms(year, offset_ms).is_some()).then_some(year)
+        }
+        None if local_month0(input.now_ms, offset_ms) == 0 => Some(current - 1),
+        None => Some(current),
+    }
+}
+
+/// A saved recap is reused while its payload version is current and, for a
+/// year that had not ended when it was built, until it is a day old.
+pub fn annual_recap_cache_is_current(
+    cached: &CachedAnnualRecap,
+    now_ms: i64,
+    utc_offset_minutes: i64,
+) -> bool {
+    if cached.payload_version != RECAP_PAYLOAD_VERSION {
+        return false;
+    }
+    let offset_ms = utc_offset_minutes * MINUTE_MS;
+    let Some(year_end_ms) = local_year_start_ms(cached.view.year + 1, offset_ms) else {
+        return false;
+    };
+    cached.view.to_ms >= year_end_ms
+        || now_ms.saturating_sub(cached.view.to_ms) < CURRENT_YEAR_REFRESH_MS
 }
 
 fn recap_in_season(year: i32, now_ms: i64, offset_ms: i64) -> bool {
-    local_month_start_ms(year + 1, 1, offset_ms).is_some_and(|end| now_ms < end)
+    let (Some(start), Some(end)) = (
+        local_month_start_ms(year, NOTICE_FROM_MONTH0, offset_ms),
+        local_month_start_ms(year + 1, 1, offset_ms),
+    ) else {
+        return false;
+    };
+    now_ms >= start && now_ms < end
+}
+
+/// Years a recap can be made for, newest first: every year with recorded
+/// activity, up to the current one.
+pub fn annual_recap_years(
+    recap_store: &impl AnnualRecapStore,
+    input: &AnnualRecapInput,
+) -> Result<Vec<i32>> {
+    let current = local_year(input.now_ms, input.utc_offset_minutes * MINUTE_MS);
+    let mut years: Vec<i32> = recap_store
+        .activity_years(&input.owner_user_id, input.utc_offset_minutes)?
+        .into_iter()
+        .filter(|year| *year <= current)
+        .collect();
+    years.sort_unstable_by(|a, b| b.cmp(a));
+    years.dedup();
+    Ok(years)
 }
 
 pub fn annual_recap_view_build(
@@ -146,8 +202,9 @@ pub fn annual_recap_view_build(
     let owner = &input.owner_user_id;
     let cached = recap_store.read_cached_recap(owner, year)?;
     let notified = cached.as_ref().is_some_and(|cached| cached.view.notified);
-    let cached =
-        cached.filter(|cached| annual_recap_payload_is_current(year, cached.payload_version));
+    let cached = cached.filter(|cached| {
+        annual_recap_cache_is_current(cached, input.now_ms, input.utc_offset_minutes)
+    });
     let view = match cached {
         Some(cached) => Some(cached.view),
         None => {
@@ -156,12 +213,12 @@ pub fn annual_recap_view_build(
                     view.pages = pages::recap_pages(&view);
                     view
                 });
-            if let (Some(view), Some(payload_version)) = (&view, payload_version(year)) {
+            if let Some(view) = &view {
                 recap_store.write_cached_recap(
                     owner,
                     &CachedAnnualRecap {
                         view: view.clone(),
-                        payload_version,
+                        payload_version: RECAP_PAYLOAD_VERSION,
                     },
                 )?;
             }
@@ -172,7 +229,7 @@ pub fn annual_recap_view_build(
         return Ok(None);
     };
     view.notified = notified;
-    view.announce = recap_in_season(year, input.now_ms, offset_ms);
+    view.announce = input.year.is_none() && recap_in_season(year, input.now_ms, offset_ms);
     view.favorite_photos = recap_store.favorite_photos(view.from_ms, view.to_ms)?;
     wash::hide_former_friends(&mut view, &recap_store.former_friend_ids(owner)?);
     wash::hide_unreadable_photos(&mut view, |path| recap_store.photo_readable(path));

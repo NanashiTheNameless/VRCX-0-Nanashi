@@ -9699,11 +9699,13 @@
     },
     "annual_recap": {
         "title_bar_label": "Year in review",
+        "year_option": "{year} in review",
         "prompt": {
             "title": "Your {year} in review is ready",
             "meta": "Takes about two minutes",
             "loading": "Getting your year ready. The first time also sorts your screenshots, so it can take a few minutes. We'll let you know when it's ready.",
             "empty": "Nothing has been recorded this year yet.",
+            "empty_year": "Nothing was recorded in {year}.",
             "error": "Your year in review couldn't be prepared. Try again later.",
             "window_hint": "It looks best in a bigger window.",
             "maximize_and_watch": "Maximize and watch",

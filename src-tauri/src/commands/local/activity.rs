@@ -20,7 +20,7 @@ use vrcx_0_core::OwnerId;
 use vrcx_0_host_desktop::host_capabilities::{require_host_capability, HostCapability};
 use vrcx_0_runtime_host_desktop::{
     annual_recap_mark_notified, annual_recap_snapshot_exists, annual_recap_view,
-    AnnualRecapPreparation, RecapMusicRuntime,
+    annual_recap_years, AnnualRecapPreparation, RecapMusicRuntime,
 };
 
 #[tauri::command]
@@ -119,6 +119,19 @@ pub async fn app__annual_recap_view(
     })
     .await
     .map_err(AppError::from)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app__annual_recap_years(
+    state: State<'_, AppState>,
+    input: AnnualRecapInput,
+) -> Result<Vec<i32>, AppError> {
+    let local_data = state.runtime_host().local_data().clone();
+    run_blocking("annual recap years", move || {
+        annual_recap_years(&local_data, &input)
+    })
+    .await
 }
 
 #[tauri::command]

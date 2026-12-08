@@ -7,11 +7,13 @@ type AnnualRecapStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
 type AnnualRecapStoreState = {
     status: AnnualRecapStatus;
     data: AnnualRecapView | null;
+    requestedYear: number | null;
     assetsReady: boolean;
     notified: boolean;
     promptOpen: boolean;
     overlayOpen: boolean;
     startLoading(): void;
+    switchYear(year: number | null): void;
     finishLoading(data: AnnualRecapView | null): void;
     failLoading(): void;
     reset(): void;
@@ -25,12 +27,21 @@ export const useAnnualRecapStore = create<AnnualRecapStoreState>(
     (set, get) => ({
         status: 'idle',
         data: null,
+        requestedYear: null,
         assetsReady: false,
         notified: false,
         promptOpen: false,
         overlayOpen: false,
         startLoading() {
             set({ status: get().data ? 'ready' : 'loading' });
+        },
+        switchYear(requestedYear) {
+            set({
+                status: 'loading',
+                data: null,
+                requestedYear,
+                assetsReady: false
+            });
         },
         finishLoading(data) {
             set({
@@ -47,6 +58,7 @@ export const useAnnualRecapStore = create<AnnualRecapStoreState>(
             set({
                 status: 'idle',
                 data: null,
+                requestedYear: null,
                 assetsReady: false,
                 notified: false,
                 promptOpen: false,

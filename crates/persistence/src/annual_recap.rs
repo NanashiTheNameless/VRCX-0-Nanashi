@@ -297,6 +297,30 @@ pub fn presence_log_start(
         .and_then(|row| activity_ms_from_value(row_value(row, 0))))
 }
 
+/// Local calendar years with game log locations for the owner. Dates are
+/// epoch seconds; the offset is the display timezone's, in minutes.
+pub fn activity_years(
+    db: &DatabaseService,
+    owner_user_id: &OwnerId,
+    utc_offset_minutes: i64,
+) -> Result<Vec<i32>, Error> {
+    ensure_game_log_tables(db)?;
+    let rows = db.execute(
+        "SELECT DISTINCT CAST(strftime('%Y', created_at + @offset, 'unixepoch') AS INTEGER)
+         FROM gamelog_location
+         WHERE owner_id IN (0, @owner_id) AND typeof(created_at) = 'integer'",
+        &ParamsBuilder::new()
+            .set("owner_id", owner_id_for_filter(db, owner_user_id)?)
+            .set("offset", utc_offset_minutes.saturating_mul(60))
+            .build(),
+    )?;
+    Ok(rows
+        .iter()
+        .filter_map(|row| row_value(row, 0).as_i64())
+        .filter_map(|year| i32::try_from(year).ok())
+        .collect())
+}
+
 pub fn list_video_plays(
     db: &DatabaseService,
     owner_user_id: &OwnerId,
@@ -586,6 +610,32 @@ mod tests {
             presence_log_start(&db, &owner).unwrap(),
             Some(at("2025-03-01T10:00:00.000Z") * 1000)
         );
+    }
+
+    #[test]
+    fn activity_years_follow_the_display_offset() {
+        let db = test_db("years");
+        let owner = OwnerId::new("usr_me");
+        ensure_game_log_tables(&db).unwrap();
+        for created_at in [
+            at("2024-06-01T10:00:00.000Z"),
+            at("2024-12-31T20:00:00.000Z"),
+            at("2026-03-01T10:00:00.000Z"),
+        ] {
+            db.execute_non_query(
+                "INSERT INTO gamelog_location (created_at, location, world_id, world_name, time)
+                 VALUES (@created_at, 'wrld_a:1', 'wrld_a', 'World A', 0)",
+                &ParamsBuilder::new().set("created_at", created_at).build(),
+            )
+            .unwrap();
+        }
+
+        let mut utc = activity_years(&db, &owner, 0).unwrap();
+        utc.sort_unstable();
+        assert_eq!(utc, [2024, 2026]);
+        let mut tokyo = activity_years(&db, &owner, 9 * 60).unwrap();
+        tokyo.sort_unstable();
+        assert_eq!(tokyo, [2024, 2025, 2026]);
     }
 
     #[test]

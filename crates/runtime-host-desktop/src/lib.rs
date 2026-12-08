@@ -58,7 +58,7 @@ pub mod vrcx_compat;
 
 pub use ancillary_snapshot::AncillaryRuntimeSnapshot;
 pub use annual_recap::{
-    annual_recap_mark_notified, annual_recap_snapshot_exists, annual_recap_view,
+    annual_recap_mark_notified, annual_recap_snapshot_exists, annual_recap_view, annual_recap_years,
 };
 pub use annual_recap_preparation::{
     AnnualRecapCancellation, AnnualRecapPreparation, AnnualRecapReadiness, AnnualRecapTurn,

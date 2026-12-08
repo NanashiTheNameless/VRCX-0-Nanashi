@@ -1143,6 +1143,8 @@ export const commands = {
         __TAURI_INVOKE<AnnualRecapView | null>('app__annual_recap_view', {
             input
         }),
+    appAnnualRecapYears: (input: AnnualRecapInput) =>
+        __TAURI_INVOKE<number[]>('app__annual_recap_years', { input }),
     appAnnualRecapMarkNotified: (ownerUserId: OwnerId, year: number) =>
         __TAURI_INVOKE<null>('app__annual_recap_mark_notified', {
             ownerUserId,
@@ -3377,6 +3379,11 @@ export type AnnualRecapInput = {
     ownerUserId: OwnerId;
     utcOffsetMinutes: number;
     nowMs: number;
+    /**
+     *  Fork: the year to show. Without it the recap shows the current year,
+     *  or the year that just ended while it is January.
+     */
+    year?: number | null;
 };
 
 export type AnnualRecapLateNight = {

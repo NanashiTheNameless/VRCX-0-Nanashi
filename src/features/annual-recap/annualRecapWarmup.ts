@@ -29,14 +29,21 @@ function runAttempt(): void {
     }
     const id = ++attemptId;
     useAnnualRecapStore.getState().startLoading();
-    buildAnnualRecap(owner, Date.now()).then(
+    buildAnnualRecap(
+        owner,
+        Date.now(),
+        useAnnualRecapStore.getState().requestedYear
+    ).then(
         (data) => {
             if (id !== attemptId) {
                 return;
             }
             failures = 0;
             useAnnualRecapStore.getState().finishLoading(data);
-            if (!data) {
+            if (
+                !data &&
+                useAnnualRecapStore.getState().requestedYear === null
+            ) {
                 schedule(ANNUAL_RECAP_EMPTY_RECHECK_MS);
             }
         },
@@ -79,6 +86,22 @@ export function openAnnualRecapPrompt(): void {
         ownerUserId &&
         (status === 'error' || status === 'idle' || status === 'empty')
     ) {
+        runAttempt();
+    }
+    useAnnualRecapStore.getState().setPromptOpen(true);
+}
+
+/** Opens the recap for one year, building it first if needed. */
+export function openAnnualRecapYear(year: number): void {
+    const state = useAnnualRecapStore.getState();
+    if (!ownerUserId) {
+        return;
+    }
+    if (state.data?.year !== year || state.status !== 'ready') {
+        clearTimer();
+        failures = 0;
+        releaseWarmedImages();
+        state.switchYear(year);
         runAttempt();
     }
     useAnnualRecapStore.getState().setPromptOpen(true);

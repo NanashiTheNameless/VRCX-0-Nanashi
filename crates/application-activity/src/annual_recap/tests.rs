@@ -243,28 +243,78 @@ fn world_wall_orders_worlds_by_time_inside_the_year() {
 }
 
 #[test]
-fn only_listed_years_open_and_the_notice_ends_with_january() {
+fn any_started_year_opens_and_the_notice_runs_from_december_through_january() {
     let at = |year: i32, month0: u32| local_month_start_ms(year, month0, JST).unwrap() + HOUR;
-    let input = |now_ms: i64| AnnualRecapInput {
+    let input = |now_ms: i64, year: Option<i32>| AnnualRecapInput {
         owner_user_id: OwnerId::new("usr_me"),
         utc_offset_minutes: JST / MINUTE_MS,
         now_ms,
+        year,
     };
 
-    assert_eq!(annual_recap_year(&input(at(2025, 11))), None);
-    assert_eq!(annual_recap_year(&input(at(2026, 11))), Some(2026));
-    assert_eq!(annual_recap_year(&input(at(2027, 4))), Some(2026));
+    assert_eq!(annual_recap_year(&input(at(2026, 11), None)), Some(2026));
+    assert_eq!(annual_recap_year(&input(at(2027, 0), None)), Some(2026));
+    assert_eq!(annual_recap_year(&input(at(2027, 4), None)), Some(2027));
+    assert_eq!(
+        annual_recap_year(&input(at(2027, 4), Some(2019))),
+        Some(2019)
+    );
+    assert_eq!(
+        annual_recap_year(&input(at(2027, 4), Some(2027))),
+        Some(2027)
+    );
+    assert_eq!(annual_recap_year(&input(at(2027, 4), Some(2028))), None);
+    // Just after midnight on January 1 in Tokyo is still December 31 in UTC.
+    assert_eq!(
+        annual_recap_year(&input(
+            local_month_start_ms(2027, 0, JST).unwrap() + MINUTE_MS,
+            None
+        )),
+        Some(2026)
+    );
+
+    assert!(!recap_in_season(2026, at(2026, 10), JST));
     assert!(recap_in_season(2026, at(2026, 11), JST));
     assert!(recap_in_season(2026, at(2027, 0), JST));
     assert!(!recap_in_season(2026, at(2027, 1), JST));
 }
 
 #[test]
-fn a_built_recap_is_reused_only_at_its_year_payload_version() {
-    let current = payload_version(2026).unwrap();
-    assert!(annual_recap_payload_is_current(2026, current));
-    assert!(!annual_recap_payload_is_current(2026, current - 1));
-    assert!(!annual_recap_payload_is_current(2027, current));
+fn a_saved_recap_is_reused_while_current_and_the_running_year_refreshes_daily() {
+    let year_end = local_month_start_ms(2027, 0, JST).unwrap();
+    let offset = JST / MINUTE_MS;
+    let saved = |to_ms: i64, payload_version: i64| CachedAnnualRecap {
+        view: AnnualRecapView {
+            year: 2026,
+            to_ms,
+            ..AnnualRecapView::default()
+        },
+        payload_version,
+    };
+
+    let finished = saved(year_end, RECAP_PAYLOAD_VERSION);
+    assert!(annual_recap_cache_is_current(
+        &finished,
+        year_end + 400 * DAY_MS,
+        offset
+    ));
+    assert!(!annual_recap_cache_is_current(
+        &saved(year_end, RECAP_PAYLOAD_VERSION - 1),
+        year_end + DAY_MS,
+        offset
+    ));
+
+    let running = saved(year_end - 30 * DAY_MS, RECAP_PAYLOAD_VERSION);
+    assert!(annual_recap_cache_is_current(
+        &running,
+        year_end - 30 * DAY_MS + HOUR,
+        offset
+    ));
+    assert!(!annual_recap_cache_is_current(
+        &running,
+        year_end - 29 * DAY_MS,
+        offset
+    ));
 }
 
 fn stay(user_id: &str, start_ms: i64, end_ms: i64, is_friend: bool) -> AnnualRecapPresence {

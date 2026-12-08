@@ -68,6 +68,7 @@ function AnnualRecapPrompt() {
         (state) => state.status === 'ready' && state.assetsReady
     );
     const data = useAnnualRecapStore((state) => state.data);
+    const requestedYear = useAnnualRecapStore((state) => state.requestedYear);
     const setPromptOpen = useAnnualRecapStore((state) => state.setPromptOpen);
     const setOverlayOpen = useAnnualRecapStore((state) => state.setOverlayOpen);
     const [small, setSmall] = useState(false);
@@ -111,7 +112,11 @@ function AnnualRecapPrompt() {
                         {ready
                             ? t('prompt.meta')
                             : status === 'empty'
-                              ? t('prompt.empty')
+                              ? requestedYear === null
+                                  ? t('prompt.empty')
+                                  : t('prompt.empty_year', {
+                                        year: requestedYear
+                                    })
                               : status === 'error'
                                 ? t('prompt.error')
                                 : t('prompt.loading')}

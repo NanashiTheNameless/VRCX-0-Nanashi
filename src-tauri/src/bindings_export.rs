@@ -441,6 +441,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::local::activity::app__activity_view,
             commands::local::activity::app__activity_page_view,
             commands::local::activity::app__annual_recap_view,
+            commands::local::activity::app__annual_recap_years,
             commands::local::activity::app__annual_recap_mark_notified,
             commands::local::activity::app__annual_recap_photo,
             commands::local::activity::app__annual_recap_music_prepare,

@@ -290,12 +290,15 @@ Activity is only recorded while the app runs; the page says since when.
 
 ### Year in review
 
-The **Year in review** button on the Activity page opens a recap of your year in VRChat
-(currently 2026), built on this PC from your game log, friend log and screenshots; nothing is
-sent anywhere to make it. Getting it ready the first time can take a few minutes, since it
-also sorts your screenshots. Until the end of January the app also lets you know once the
-recap is ready. You can **Watch** it, **Maximize and watch** when the window is small, or
-choose **Later**; it stays available from the Activity page.
+The **Year in review** button on the Activity page opens a recap of a year in VRChat, built on
+this PC from your game log, friend log and screenshots; nothing is sent anywhere to make it.
+When your game log covers more than one year, the button opens a menu of every year with
+recorded activity, and choosing one builds that year's recap on demand. Getting a year ready
+the first time can take a few minutes, since it also sorts your screenshots. A finished
+year's recap is kept once built; the current year's is rebuilt once a day so it keeps up.
+From December 1 to the end of January the app also lets you know once the recap of the year
+is ready. You can **Watch** it, **Maximize and watch** when the window is small, or choose
+**Later**; it stays available from the Activity page.
 
 It is a short slideshow (about two minutes): your hours online, the worlds you spent the
 most time in and new ones you found, standout days, the videos you watched, the people you

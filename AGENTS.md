@@ -512,6 +512,11 @@ Things upstream merges keep bringing back or breaking:
   release, checks them against the signed `recap-music.json`, keeps them in
   memory only while the recap is open and releases them when it closes.
   Only CC0 tracks go there.
+- **Year in review years**: upstream lists recap years with a payload version
+  each (`RECAP_YEARS`). The fork builds any year with game log activity on
+  demand (`annual_recap_years`, the year menu on the Activity page) with one
+  `RECAP_PAYLOAD_VERSION`; when upstream raises a year's version, raise
+  `RECAP_PAYLOAD_VERSION` instead of bringing the list back.
 - **Desktop Overlay**: preserve avatar alignment with the first text line's
   layout box in `crates/vr-overlay/ui/desktop_widget.slint`. Upstream cap-height
   offsets break mixed-script alignment with DejaVu Sans. Run the `slint-ui`

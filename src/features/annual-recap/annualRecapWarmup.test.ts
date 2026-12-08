@@ -8,6 +8,7 @@ import {
     ANNUAL_RECAP_EMPTY_RECHECK_MS,
     ANNUAL_RECAP_RETRY_DELAYS_MS,
     ANNUAL_RECAP_START_DELAY_MS,
+    openAnnualRecapYear,
     startAnnualRecapWarmup,
     stopAnnualRecapWarmup
 } from './annualRecapWarmup';
@@ -108,7 +109,11 @@ describe('annual recap warm-up', () => {
         first.resolve(recap(1999));
         await vi.advanceTimersByTimeAsync(ANNUAL_RECAP_START_DELAY_MS);
 
-        expect(build).toHaveBeenLastCalledWith('usr_b', expect.any(Number));
+        expect(build).toHaveBeenLastCalledWith(
+            'usr_b',
+            expect.any(Number),
+            null
+        );
         expect(useAnnualRecapStore.getState().data?.year).toBe(2026);
     });
 
@@ -121,5 +126,41 @@ describe('annual recap warm-up', () => {
 
         await vi.advanceTimersByTimeAsync(ANNUAL_RECAP_EMPTY_RECHECK_MS);
         expect(useAnnualRecapStore.getState().status).toBe('ready');
+    });
+
+    it('builds a chosen year on demand and reuses it when it is already shown', async () => {
+        build
+            .mockResolvedValueOnce(recap(2026))
+            .mockResolvedValueOnce(recap(2024));
+        startAnnualRecapWarmup('usr_a');
+        await vi.advanceTimersByTimeAsync(ANNUAL_RECAP_START_DELAY_MS);
+
+        openAnnualRecapYear(2024);
+        expect(useAnnualRecapStore.getState().status).toBe('loading');
+        expect(useAnnualRecapStore.getState().data).toBeNull();
+        expect(useAnnualRecapStore.getState().promptOpen).toBe(true);
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(build).toHaveBeenLastCalledWith(
+            'usr_a',
+            expect.any(Number),
+            2024
+        );
+        expect(useAnnualRecapStore.getState().data?.year).toBe(2024);
+
+        openAnnualRecapYear(2024);
+        expect(build).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not keep rechecking a chosen year that has no data', async () => {
+        build.mockResolvedValueOnce(recap(2026)).mockResolvedValue(null);
+        startAnnualRecapWarmup('usr_a');
+        await vi.advanceTimersByTimeAsync(ANNUAL_RECAP_START_DELAY_MS);
+
+        openAnnualRecapYear(2019);
+        await vi.advanceTimersByTimeAsync(ANNUAL_RECAP_EMPTY_RECHECK_MS * 2);
+
+        expect(useAnnualRecapStore.getState().status).toBe('empty');
+        expect(build).toHaveBeenCalledTimes(2);
     });
 });

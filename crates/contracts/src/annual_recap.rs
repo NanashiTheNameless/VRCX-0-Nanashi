@@ -8,6 +8,10 @@ pub struct AnnualRecapInput {
     pub owner_user_id: OwnerId,
     pub utc_offset_minutes: i64,
     pub now_ms: i64,
+    /// Fork: the year to show. Without it the recap shows the current year,
+    /// or the year that just ended while it is January.
+    #[serde(default)]
+    pub year: Option<i32>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq, specta::Type)]

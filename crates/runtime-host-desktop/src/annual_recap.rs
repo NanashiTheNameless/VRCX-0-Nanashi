@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 
 use vrcx_0_application_activity::annual_recap::{
-    annual_recap_payload_is_current, annual_recap_view_build, annual_recap_year, AnnualRecapStore,
+    annual_recap_cache_is_current, annual_recap_view_build, annual_recap_year,
+    annual_recap_years as annual_recap_years_build, AnnualRecapStore,
 };
 use vrcx_0_contracts::annual_recap::{
     AnnualRecapFirstMet, AnnualRecapFriendAdd, AnnualRecapFriendLog, AnnualRecapGroupVisit,
@@ -244,6 +245,18 @@ impl AnnualRecapStore for DesktopAnnualRecapStore<'_> {
         Ok(annual_recap::presence_log_start(self.db, owner)?)
     }
 
+    fn activity_years(
+        &self,
+        owner: &OwnerId,
+        utc_offset_minutes: i64,
+    ) -> vrcx_0_application_core::Result<Vec<i32>> {
+        Ok(annual_recap::activity_years(
+            self.db,
+            owner,
+            utc_offset_minutes,
+        )?)
+    }
+
     fn home_world_id(&self) -> Option<String> {
         self.home_world_id.clone()
     }
@@ -332,6 +345,24 @@ pub fn annual_recap_view(
     )?)
 }
 
+pub fn annual_recap_years(
+    local_data: &LocalDataRuntime,
+    input: &AnnualRecapInput,
+) -> Result<Vec<i32>> {
+    let never = || false;
+    Ok(annual_recap_years_build(
+        &DesktopAnnualRecapStore {
+            db: local_data.db.as_ref(),
+            screenshots: None,
+            owner: &input.owner_user_id,
+            home_world_id: None,
+            friend_ids: None,
+            cancelled: &never,
+        },
+        input,
+    )?)
+}
+
 pub fn annual_recap_mark_notified(
     local_data: &LocalDataRuntime,
     owner: &OwnerId,
@@ -353,6 +384,8 @@ pub fn annual_recap_snapshot_exists(
     };
     Ok(
         annual_recap::read_cached_recap(local_data.db.as_ref(), &input.owner_user_id, year)?
-            .is_some_and(|cached| annual_recap_payload_is_current(year, cached.payload_version)),
+            .is_some_and(|cached| {
+                annual_recap_cache_is_current(&cached, input.now_ms, input.utc_offset_minutes)
+            }),
     )
 }
