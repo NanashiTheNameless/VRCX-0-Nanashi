@@ -225,6 +225,12 @@ mod tests {
         }
     }
 
+    async fn until_index_polled(readiness: &Readiness) {
+        while readiness.scan_requests.load(Ordering::SeqCst) == 0 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    }
+
     fn preparation() -> Arc<AnnualRecapPreparation> {
         Arc::new(AnnualRecapPreparation::with_timing(
             Duration::from_millis(5),
@@ -256,9 +262,9 @@ mod tests {
             let readiness = readiness.clone();
             tokio::spawn(async move { build(&preparation, "usr_a", &readiness, false).await })
         };
-        tokio::time::sleep(Duration::from_millis(40)).await;
+        until_index_polled(&readiness).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
         assert!(!waiting.is_finished());
-        assert!(readiness.scan_requests.load(Ordering::SeqCst) > 0);
 
         readiness.screenshots.store(true, Ordering::SeqCst);
         assert_eq!(waiting.await.unwrap().unwrap(), "usr_a");
@@ -293,7 +299,7 @@ mod tests {
             let readiness = readiness.clone();
             tokio::spawn(async move { build(&preparation, "usr_a", &readiness, false).await })
         };
-        tokio::time::sleep(Duration::from_millis(20)).await;
+        until_index_polled(&readiness).await;
         assert_eq!(readiness.rescans.load(Ordering::SeqCst), 0);
         readiness.unreachable.store(false, Ordering::SeqCst);
 
