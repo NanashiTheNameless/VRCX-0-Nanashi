@@ -5,6 +5,10 @@
 /// number of times; call it before building an HTTP client or opening a TLS
 /// websocket, since neither works without a provider.
 pub fn install_crypto_provider() {
+    // rustls 0.23.48 deprecates ring's provider because it lacks post-quantum
+    // key exchange. The fork keeps ring on purpose: AWS-LC's C build was the
+    // slowest dependency on every platform.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 

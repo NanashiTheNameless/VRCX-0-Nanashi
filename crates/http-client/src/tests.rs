@@ -220,6 +220,8 @@ async fn explicit_proxy_skips_direct_http3_probe() {
     assert!(!supports_h3(&Url::parse("https://unresolvable.invalid/").unwrap(), true).await);
 }
 
+// Same ring provider the app installs; see vrcx_0_core::tls.
+#[allow(deprecated)]
 fn test_tls() -> (rustls::ServerConfig, reqwest::Certificate) {
     let certified = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
     let certificate = reqwest::Certificate::from_der(certified.cert.der()).unwrap();
