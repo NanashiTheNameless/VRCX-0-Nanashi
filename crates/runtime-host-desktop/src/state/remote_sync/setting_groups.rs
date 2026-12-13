@@ -165,6 +165,7 @@ pub(super) const SETTING_GROUPS: &[(&str, &[&str], &[&str])] = &[
             "taskbaricondot",
             "showpostupdatechangelogtoast",
             "seenpostupdatechangelogversion",
+            "queuereadysoundfollowsnotificationsound",
         ],
     ),
     (

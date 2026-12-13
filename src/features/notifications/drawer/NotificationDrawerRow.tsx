@@ -2,7 +2,8 @@ import {
     CheckCheckIcon,
     MoreHorizontalIcon,
     Trash2Icon,
-    TriangleAlertIcon
+    TriangleAlertIcon,
+    XIcon
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +13,7 @@ import { UserBadges } from '@/components/UserBadges';
 import { useMinuteNowMs } from '@/lib/useMinuteNowMs';
 import { cn } from '@/lib/utils';
 import type { NotificationRow } from '@/repositories/notificationPersistenceRepository';
+import { hideVrcNotificationsFromDrawer } from '@/services/vrcNotificationService';
 import { getDismissResponse } from '@/shared/utils/notificationResponse';
 import {
     selectMarkAllSeenRowState,
@@ -158,6 +160,15 @@ export const NotificationDrawerRow = memo(function NotificationDrawerRow({
         handlers,
         t
     });
+    if (notification.type === 'groupChange') {
+        orderedActions.push({
+            key: 'clear-from-drawer',
+            label: t('side_panel.notification_center.clear'),
+            Icon: XIcon,
+            scope: 'local',
+            onClick: () => hideVrcNotificationsFromDrawer(notification.id ?? '')
+        });
+    }
     const inlineActionCount = notification.type === 'friendRequest' ? 3 : 2;
     const inlineActions = orderedActions.slice(0, inlineActionCount);
     const overflowActions = orderedActions.slice(inlineActionCount);

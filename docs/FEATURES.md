@@ -193,7 +193,9 @@ Upstream VRCX-0 downloads background music for the Activity page's Year in revie
 instead (listed with their sources in `data/recap-music/README.md`), downloaded from the
 `data-assets` release on GitHub only while the recap is open. The track list is signed with
 the update key and every file is checked against it; nothing is written to disk, the music
-is dropped when the recap closes, and the app names each piece while it plays.
+is dropped when the recap closes, and the app names each piece while it plays. On Linux the
+recap has no music and nothing is downloaded, because playing audio in the Linux webview can
+crash the app.
 
 ### Self-hosted Recorder (experimental), from this fork's builds
 

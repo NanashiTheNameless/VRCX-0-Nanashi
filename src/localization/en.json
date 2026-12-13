@@ -1066,6 +1066,8 @@
         "settings": "Settings",
         "expand_nav": "Expand Navigation",
         "collapse_nav": "Collapse Navigation",
+        "pin_nav": "Pin Navigation",
+        "unpin_nav": "Unpin Navigation",
         "toggle_theme": "Toggle Theme"
     },
     "nav_menu": {
@@ -1074,6 +1076,7 @@
         "update_downloading": "Downloading",
         "update_downloaded": "Restart",
         "mark_all_read": "Mark All as Read",
+        "peek_on_hover": "Expand on Hover When Collapsed",
         "edit_dashboard": "Edit Dashboard",
         "delete_dashboard": "Delete Dashboard",
         "custom_nav": {
@@ -1476,6 +1479,7 @@
             "marking_all_read": "Marking as read...",
             "mark_read_failed": "Couldn't sync to VRChat",
             "mark_as_read": "Mark as read",
+            "clear": "Clear",
             "more_actions": "More actions",
             "join_now": "Join now",
             "group_action": "Needs Action",
@@ -3871,7 +3875,12 @@
                 "interaction": {
                     "header": "Interaction",
                     "auto_decline_friend_requests": "Auto-decline friend requests from people you've never met",
-                    "auto_decline_friend_requests_description": "Declines a friend request when VRCX-0-Nanashi's game log has no record of you ever being in the same instance as the sender. Encounters from before you used VRCX-0-Nanashi, or while the game log was off, aren't recorded, so someone you have met may still be declined."
+                    "auto_decline_friend_requests_description": "Declines a friend request when VRCX-0-Nanashi's game log has no record of you ever being in the same instance as the sender. Encounters from before you used VRCX-0-Nanashi, or while the game log was off, aren't recorded, so someone you have met may still be declined.",
+                    "auto_decline_group_invites": "Auto-decline group invites",
+                    "auto_decline_group_invites_description": "Declines group invites as they arrive, the same as pressing Decline in VRChat. Invites received while VRCX-0-Nanashi isn't running are left alone.",
+                    "auto_decline_group_invites_off": "Off",
+                    "auto_decline_group_invites_non_friends": "From non-friends",
+                    "auto_decline_group_invites_everyone": "From everyone"
                 },
                 "favorites": {
                     "header": "Favorites"
@@ -4055,7 +4064,11 @@
             "interface": {
                 "navigation": {
                     "header": "Navigation",
-                    "show_new_dashboard_button": "Show New Dashboard Button"
+                    "show_new_dashboard_button": "Show New Dashboard Button",
+                    "collapse_mode": "Collapsed Navigation",
+                    "collapse_mode_hover": "Expand on Hover",
+                    "collapse_mode_icons": "Icons Only",
+                    "collapse_mode_description": "Expand on Hover: resting the pointer on the icon bar shows the full navigation, and the bottom button pins or unpins it. Icons Only: only icons are shown, and the bottom button expands or collapses the navigation."
                 },
                 "lists_tables": {
                     "header": "Lists & Tables"
@@ -4812,6 +4825,8 @@
                         "notification_filters": "Desktop Notification Filters",
                         "desktop_notification_while_afk": "Show Notifications While AFK",
                         "notification_sound": "Notification Sound",
+                        "queue_ready_sound_follows_notification_sound": "Instance Queue Ready Sound Follows Notification Sound",
+                        "queue_ready_sound_follows_notification_sound_description": "When off, Instance Queue Ready notifications always play their own sound.",
                         "friend_icons": "Show Friend Icons"
                     },
                     "desktop_widget": {
@@ -6059,16 +6074,28 @@
             "title": "My Groups",
             "description": "Manage the groups you joined: their in-game order, who sees them on your profile, and which ones to leave.",
             "group_count": "{count} group(s)",
-            "edit_mode": "Edit",
-            "exit_edit_mode": "Done",
+            "group_by": "Group by",
+            "group_by_ownership": "By ownership",
+            "group_by_visibility": "By visibility",
+            "reorder_mode": "Reorder",
+            "reorder_done": "Done",
+            "reorder_title": "Set the in-game order",
             "section_own": "Owned Groups",
             "section_joined": "Joined Groups",
+            "section_visible": "Shown to Everyone",
+            "section_friends": "Shown to Friends",
+            "section_hidden": "Hidden",
             "section_pending": "Invitations & Requests",
             "section_blocked": "Blocked Groups",
-            "order_hint": "Drag groups to set the order VRChat shows them in.",
+            "order_hint": "Drag groups or move them to the top or bottom. Changes are saved when you click Done.",
+            "order_search_hint": "While searching, groups can only be moved to the top or bottom.",
+            "move_to_top": "Move to top",
+            "move_to_bottom": "Move to bottom",
+            "drag_handle": "Drag to reorder {name}",
             "order_game_running": "VRChat is running. Order changes may be overwritten when the game exits.",
             "order_unavailable": "Group order is unavailable: {reason}",
             "order_unavailable_reason_fallback": "VRChat preferences cannot be read on this system.",
+            "order_load_failed": "Failed to read the in-game group order.",
             "order_save_failed": "Failed to save the in-game group order.",
             "row_actions": "Group actions",
             "leave": "Leave",
@@ -7870,6 +7897,21 @@
             "loading_gallery_description": "Reading the indexed screenshot list.",
             "gallery_load_failed": "Failed to load screenshot gallery",
             "scan_failed": "Failed to scan screenshot library",
+            "external_directories": {
+                "title": "External folders",
+                "on_demand_hint": "If this folder syncs with OneDrive or another cloud drive, scanning downloads all of its photos to this computer.",
+                "overlaps_primary": "Overlaps the VRChat photos folder, not in use",
+                "offline": "Offline",
+                "remove_directory": "Remove {path} from the screenshot library",
+                "remove": "Remove",
+                "scan_running": "Wait for the screenshot scan to finish.",
+                "add": "Add folder",
+                "overlaps": "Choose a folder that is neither inside nor a parent of an existing screenshot folder.",
+                "unavailable": "The selected folder is unavailable.",
+                "failed": "Could not update external folders.",
+                "original_unavailable": "This folder is offline. The original photo is unavailable.",
+                "badge": "External"
+            },
             "thumbnail_failed": "Thumbnail unavailable",
             "hide_details": "Hide info",
             "show_details": "Show info",

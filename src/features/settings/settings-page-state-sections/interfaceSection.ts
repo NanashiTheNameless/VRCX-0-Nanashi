@@ -25,6 +25,7 @@ type InterfaceSectionInput = SettingsSectionInput<
     | 'setDataTableStripedPreference'
     | 'setAccessibleStatusIndicatorsPreference'
     | 'setShowNewDashboardButtonPreference'
+    | 'setNavPeekOnHoverPreference'
     | 'openTablePageSizesDialog'
     | 'openTableLimitsDialog'
     | 'setIntConfigPreference'
@@ -52,6 +53,7 @@ export function buildInterfaceSection({
     setDataTableStripedPreference,
     setAccessibleStatusIndicatorsPreference,
     setShowNewDashboardButtonPreference,
+    setNavPeekOnHoverPreference,
     openTablePageSizesDialog,
     openTableLimitsDialog,
     setIntConfigPreference,
@@ -78,6 +80,7 @@ export function buildInterfaceSection({
         setDataTableStripedPreference,
         setAccessibleStatusIndicatorsPreference,
         setShowNewDashboardButtonPreference,
+        setNavPeekOnHoverPreference,
         openTablePageSizesDialog,
         openTableLimitsDialog,
         setIntConfigPreference,
@@ -253,6 +256,11 @@ export function buildInterfaceSection({
         onShowNewDashboardButtonChange: (checked: boolean) => {
             savePreferenceValue('showNewDashboardButton', checked, () =>
                 setShowNewDashboardButtonPreference(checked)
+            );
+        },
+        onNavPeekOnHoverChange: (checked: boolean) => {
+            savePreferenceValue('navPeekOnHover', checked, () =>
+                setNavPeekOnHoverPreference(checked)
             );
         },
         onOpenTablePageSizes: () => {

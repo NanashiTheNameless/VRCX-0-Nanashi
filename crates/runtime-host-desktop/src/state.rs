@@ -318,6 +318,7 @@ impl DesktopRuntimeHostState {
             &game,
             &desktop,
             &wiring.profile_config,
+            wiring.screenshot_directories,
         );
         assembly::desktop::attach_desktop_realtime(
             &runtime,
@@ -474,6 +475,7 @@ impl DesktopRuntimeHostState {
             &self.runtime,
             Some(self.mcp_reminders()),
             self.mcp_chatbox(),
+            self.screenshots.directories().clone(),
             caller,
         )
     }
@@ -483,6 +485,7 @@ impl DesktopRuntimeHostState {
             &self.runtime,
             Some(self.mcp_reminders()),
             self.mcp_chatbox(),
+            self.screenshots.directories().clone(),
         )
     }
 
@@ -1310,6 +1313,7 @@ pub(crate) fn mcp_runtime_for(
     runtime: &RuntimeHostState,
     reminders: Option<vrcx_0_mcp::McpReminders>,
     chatbox: vrcx_0_mcp::McpChatbox,
+    screenshot_directories: vrcx_0_outbound_adapters::screenshots::ScreenshotDirectories,
     caller: vrcx_0_mcp::McpCaller,
 ) -> vrcx_0_mcp::McpRuntime {
     let db = runtime.database();
@@ -1347,7 +1351,7 @@ pub(crate) fn mcp_runtime_for(
             )),
             screenshots: Arc::new(crate::mcp_adapters::DesktopMcpScreenshotAdapter::new(
                 runtime.paths().app_data.join("metadataCache.db"),
-                vrcx_0_host_desktop::vrchat_paths::vrchat_photos_location(),
+                screenshot_directories,
             )),
             chatbox,
             favorite_mutations: assembly.favorite_mutations().clone(),
@@ -1362,6 +1366,7 @@ pub(crate) fn assistant_controller_deps_for(
     runtime: &RuntimeHostState,
     reminders: Option<vrcx_0_mcp::McpReminders>,
     chatbox: vrcx_0_mcp::McpChatbox,
+    screenshot_directories: vrcx_0_outbound_adapters::screenshots::ScreenshotDirectories,
 ) -> vrcx_0_assistant::AssistantControllerDeps {
     let assembly = runtime.desktop_assembly();
     vrcx_0_assistant::AssistantControllerDeps {
@@ -1376,6 +1381,7 @@ pub(crate) fn assistant_controller_deps_for(
             runtime,
             reminders,
             chatbox,
+            screenshot_directories,
             vrcx_0_mcp::McpCaller::Assistant,
         ),
         session_persistence: Arc::new(

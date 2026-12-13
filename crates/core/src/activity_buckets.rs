@@ -12,6 +12,7 @@ pub enum ActivityTimeBucket {
     Year,
     Month,
     Week,
+    Day,
     DayOfWeek,
     HourOfDay,
 }
@@ -211,6 +212,7 @@ fn bucket_key(ms: i64, bucket: ActivityTimeBucket, offset_minutes: i64) -> Optio
             let week = local.iso_week();
             format!("{:04}-W{:02}", week.year(), week.week())
         }
+        ActivityTimeBucket::Day => local.format("%Y-%m-%d").to_string(),
         ActivityTimeBucket::DayOfWeek => local.weekday().num_days_from_monday().to_string(),
         ActivityTimeBucket::HourOfDay => format!("{:02}", local.hour()),
     })
@@ -218,7 +220,9 @@ fn bucket_key(ms: i64, bucket: ActivityTimeBucket, offset_minutes: i64) -> Optio
 
 fn bucket_label(key: &str, bucket: ActivityTimeBucket) -> String {
     match bucket {
-        ActivityTimeBucket::Year | ActivityTimeBucket::Week => key.to_string(),
+        ActivityTimeBucket::Year | ActivityTimeBucket::Week | ActivityTimeBucket::Day => {
+            key.to_string()
+        }
         ActivityTimeBucket::Month => month_label(key).unwrap_or_else(|| key.to_string()),
         ActivityTimeBucket::DayOfWeek => weekday_label(key).unwrap_or(key).to_string(),
         ActivityTimeBucket::HourOfDay => hour_label(key).unwrap_or_else(|| key.to_string()),
@@ -240,7 +244,10 @@ fn fill_histogram_buckets(
                 buckets.entry(format!("{hour:02}")).or_default();
             }
         }
-        ActivityTimeBucket::Year | ActivityTimeBucket::Month | ActivityTimeBucket::Week => {}
+        ActivityTimeBucket::Year
+        | ActivityTimeBucket::Month
+        | ActivityTimeBucket::Week
+        | ActivityTimeBucket::Day => {}
     }
 }
 

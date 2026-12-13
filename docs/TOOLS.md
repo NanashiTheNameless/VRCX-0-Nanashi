@@ -12,7 +12,13 @@ top of the page, or pinned to the left navigation as its own item.
   copy and delete screenshots, add a frame to one or several, and **send screenshots to Discord**
   through webhooks you set up (stored only on this PC), choosing what details to include and
   the image quality. Albums group screenshots by world or by people; the **People** albums are
-  split into **Friends**, **Former friends** and **Others**.
+  split into **Friends**, **Former friends** and **Others**. **External folders** adds other
+  photo folders (an archive drive, for example) to the library. Their photos are marked
+  **External** and are read-only: the app does not delete them. A folder that is inside or
+  contains the VRChat photos folder is not used, and an unplugged or unreachable folder shows
+  as **Offline** with its photos kept in the list. If a folder syncs with OneDrive or another
+  cloud drive, scanning it downloads all of its photos to the PC. A folder can be removed even
+  while a scan runs.
 - **Gallery**: your VRChat photos, profile icons and prints. Upload (Ctrl+V pastes an image),
   crop, select and delete. Favorite prints show a star.
 - **Inventory**: your emojis, stickers, items and cosmetics. **Redeem** takes a code VRChat
@@ -163,8 +169,11 @@ approve each request.
 
 - **Calendar**: upcoming events from your groups.
 - **My Groups**: your owned and joined groups, invitations and requests, and blocked groups.
-  Drag groups to set the order VRChat shows them in (changes made while VRChat runs may be
-  overwritten when the game exits), choose who sees each one on your profile, and leave them.
+  **Group by** sorts the list by ownership or by visibility (Shown to Everyone, Shown to
+  Friends, Hidden). Select groups to choose who sees each one on your profile or to leave
+  them. **Reorder** sets the order VRChat shows them in: drag groups or move them to the top or
+  bottom (while searching, only top and bottom), then click **Done** to save. Changes made
+  while VRChat runs may be overwritten when the game exits.
 - **Group Moderation**: members, bans, invites and join requests for groups you manage.
 
 ## Data

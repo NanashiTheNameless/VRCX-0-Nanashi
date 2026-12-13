@@ -31,6 +31,7 @@ export {
     setScreenshotHelperModifyFilenamePreference,
     setScreenshotHelperPreference,
     setShowNewDashboardButtonPreference,
+    setNavPeekOnHoverPreference,
     setStartAsMinimizedPreference,
     setStartAtWindowsStartupPreference,
     setStringConfigPreference,

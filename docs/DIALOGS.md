@@ -238,7 +238,8 @@ current, own or favorite avatars. You can copy the VRChat link, the VRCX-0-Nanas
 instance ID, or share it.
 
 Expand **Launch profile** to enter a VRChat profile number. Each profile keeps its own login;
-the dialog remembers the five most recently used numbers. This selection replaces any
+the dialog remembers, separately for each of your accounts, whether the section is open and
+the five most recently used numbers. This selection replaces any
 `--profile` in Launch Options. Keep `--profile` out of Steam's launch options, since the app
 cannot inspect them. Starting a profile that is already running is refused; if running
 profiles cannot be identified, the app asks before starting another client. The avatar

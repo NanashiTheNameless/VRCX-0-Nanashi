@@ -85,6 +85,11 @@ Show friend icons in notifications, choose whether to notify while you are AFK, 
 **notification sound**. Nothing plays until you pick one: choose a built-in sound (all public
 domain) or your own file. See [FEATURES.md](FEATURES.md) for the built-in sounds.
 
+Instance Queue Ready notifications flash the taskbar and use a different system sound from
+other notifications. With **Instance Queue Ready Sound Follows Notification Sound** on (the
+default) that sound plays only when the **Notification Sound** switch is on; turn it off to
+always play it for queue ready notifications.
+
 ## Desktop Overlay
 
 A small window on the desktop that keeps the last 50 activity entries, for people playing in

@@ -29,6 +29,7 @@ export function SettingsInterfaceTab() {
             showInstanceIdInLocation: state.showInstanceIdInLocation,
             isAgeGatedInstancesVisible: state.isAgeGatedInstancesVisible,
             showNewDashboardButton: state.showNewDashboardButton,
+            navPeekOnHover: state.navPeekOnHover,
             dtHour12: state.dtHour12,
             dtIsoFormat: state.dtIsoFormat,
             dtDateFormat: state.dtDateFormat,
@@ -58,6 +59,7 @@ export function SettingsInterfaceTab() {
         onShowInstanceIdInLocationChange,
         onAgeGatedInstancesVisibleChange,
         onShowNewDashboardButtonChange,
+        onNavPeekOnHoverChange,
         onOpenTablePageSizes,
         onOpenTableLimits,
         onHour12Change,
@@ -102,6 +104,7 @@ export function SettingsInterfaceTab() {
                     onAgeGatedInstancesVisibleChange
                 }
                 onShowNewDashboardButtonChange={onShowNewDashboardButtonChange}
+                onNavPeekOnHoverChange={onNavPeekOnHoverChange}
                 onOpenTablePageSizes={onOpenTablePageSizes}
                 onOpenTableLimits={onOpenTableLimits}
                 onHour12Change={onHour12Change}

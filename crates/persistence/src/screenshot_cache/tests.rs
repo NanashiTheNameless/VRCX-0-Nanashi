@@ -435,7 +435,8 @@ fn screenshot_library_navigation_crosses_folders_without_wrapping() -> Result<()
     ];
     store_entries(&cache, &root_str, &entries)?;
 
-    let first = cache.screenshot_library_navigation_for_root(&root_str, &a)?;
+    let first =
+        cache.screenshot_library_navigation_for_roots(std::slice::from_ref(&root_str), &a)?;
     assert_eq!(first.as_ref().and_then(|item| item.previous.as_ref()), None);
     assert_eq!(
         first
@@ -445,7 +446,8 @@ fn screenshot_library_navigation_crosses_folders_without_wrapping() -> Result<()
         Some(b.as_str())
     );
 
-    let boundary = cache.screenshot_library_navigation_for_root(&root_str, &c)?;
+    let boundary =
+        cache.screenshot_library_navigation_for_roots(std::slice::from_ref(&root_str), &c)?;
     assert_eq!(
         boundary.and_then(|item| item.previous),
         Some(ScreenshotLibraryNeighbor {
@@ -454,10 +456,14 @@ fn screenshot_library_navigation_crosses_folders_without_wrapping() -> Result<()
         })
     );
 
-    let last = cache.screenshot_library_navigation_for_root(&root_str, &d)?;
+    let last =
+        cache.screenshot_library_navigation_for_roots(std::slice::from_ref(&root_str), &d)?;
     assert_eq!(last.and_then(|item| item.next), None);
     assert_eq!(
-        cache.screenshot_library_navigation_for_root(&root_str, "missing.png")?,
+        cache.screenshot_library_navigation_for_roots(
+            std::slice::from_ref(&root_str),
+            "missing.png"
+        )?,
         None
     );
     Ok(())
@@ -475,7 +481,8 @@ fn list_world_screenshots_for_root_filters_by_world_id() -> Result<()> {
     entry_world_b.world_id = Some("wrld_b".into());
     store_entries(&cache, &root_str, &[entry_world_a, entry_world_b])?;
 
-    let images = cache.list_world_screenshots_for_root(&root_str, "wrld_a")?;
+    let images =
+        cache.list_world_screenshots_for_roots(std::slice::from_ref(&root_str), "wrld_a")?;
 
     assert_eq!(images.len(), 1);
     assert_eq!(images[0].path, "a.png");
@@ -499,8 +506,8 @@ fn list_screenshots_in_windows_counts_and_limits_each_window() -> Result<()> {
         .collect::<Vec<_>>();
     store_entries(&cache, &root_str, &entries)?;
 
-    let windows = cache.list_screenshots_in_windows_for_root(
-        &root_str,
+    let windows = cache.list_screenshots_in_windows_for_roots(
+        std::slice::from_ref(&root_str),
         &[
             ScreenshotTimeWindow { from: 100, to: 300 },
             ScreenshotTimeWindow { from: 400, to: 800 },
@@ -543,8 +550,20 @@ fn vrchat_only_windows_skip_saved_stickers() -> Result<()> {
     store_entries(&cache, &root_str, &entries)?;
     let window = [ScreenshotTimeWindow { from: 0, to: 1_000 }];
 
-    let all = cache.list_screenshots_in_windows_for_root(&root_str, &window, 5, false, "")?;
-    let shots = cache.list_screenshots_in_windows_for_root(&root_str, &window, 5, true, "")?;
+    let all = cache.list_screenshots_in_windows_for_roots(
+        std::slice::from_ref(&root_str),
+        &window,
+        5,
+        false,
+        "",
+    )?;
+    let shots = cache.list_screenshots_in_windows_for_roots(
+        std::slice::from_ref(&root_str),
+        &window,
+        5,
+        true,
+        "",
+    )?;
 
     assert_eq!(all[0].total, 2);
     assert_eq!(shots[0].total, 1);
@@ -580,9 +599,15 @@ fn windows_keep_the_owner_and_unknown_authors_but_not_other_accounts() -> Result
         to: 10_000,
     };
 
-    let mine =
-        cache.list_screenshots_in_windows_for_root(&root_str, &[window], 10, true, "usr_me")?;
-    let top = cache.top_screenshot_world_for_root(&root_str, window, "usr_me")?;
+    let mine = cache.list_screenshots_in_windows_for_roots(
+        std::slice::from_ref(&root_str),
+        &[window],
+        10,
+        true,
+        "usr_me",
+    )?;
+    let top =
+        cache.top_screenshot_world_for_roots(std::slice::from_ref(&root_str), window, "usr_me")?;
 
     assert_eq!(mine[0].total, 3);
     assert!(mine[0]
@@ -842,7 +867,7 @@ fn filter_matches_people_together_or_any_newest_first() {
     assert_eq!(
         names(
             &cache
-                .query_screenshots_for_root(&root, &together, None)
+                .query_screenshots_for_roots(std::slice::from_ref(&root), &together, None)
                 .unwrap()
         ),
         ["a.png"]
@@ -852,7 +877,9 @@ fn filter_matches_people_together_or_any_newest_first() {
         people_match: ScreenshotPeopleMatch::Any,
         ..together.clone()
     };
-    let result = cache.query_screenshots_for_root(&root, &any, None).unwrap();
+    let result = cache
+        .query_screenshots_for_roots(std::slice::from_ref(&root), &any, None)
+        .unwrap();
     assert_eq!(names(&result), ["c.png", "b.png", "a.png"]);
     assert_eq!(result.without_people, 1);
 }
@@ -868,7 +895,7 @@ fn filter_combines_world_time_and_text() {
     assert_eq!(
         names(
             &cache
-                .query_screenshots_for_root(&root, &filter, None)
+                .query_screenshots_for_roots(std::slice::from_ref(&root), &filter, None)
                 .unwrap()
         ),
         ["b.png"]
@@ -881,7 +908,7 @@ fn filter_combines_world_time_and_text() {
     assert_eq!(
         names(
             &cache
-                .query_screenshots_for_root(&root, &text, Some(1))
+                .query_screenshots_for_roots(std::slice::from_ref(&root), &text, Some(1))
                 .unwrap()
         ),
         ["c.png"]
@@ -892,7 +919,11 @@ fn filter_combines_world_time_and_text() {
 fn facets_rank_people_without_the_photographer_and_worlds_by_count() {
     let (_dir, cache, root) = filter_fixture("filter-facets");
     let people = cache
-        .screenshot_people_for_root(&root, &ScreenshotFilter::default(), 10)
+        .screenshot_people_for_roots(
+            std::slice::from_ref(&root),
+            &ScreenshotFilter::default(),
+            10,
+        )
         .unwrap();
     let ranked: Vec<_> = people
         .iter()
@@ -906,7 +937,7 @@ fn facets_rank_people_without_the_photographer_and_worlds_by_count() {
         ..ScreenshotFilter::default()
     };
     let worlds = cache
-        .screenshot_worlds_for_root(&root, &in_loft, 10)
+        .screenshot_worlds_for_roots(std::slice::from_ref(&root), &in_loft, 10)
         .unwrap();
     let ranked: Vec<_> = worlds
         .iter()
@@ -919,7 +950,7 @@ fn facets_rank_people_without_the_photographer_and_worlds_by_count() {
         ..ScreenshotFilter::default()
     };
     let others: Vec<_> = cache
-        .screenshot_people_for_root(&root, &with_alice, 10)
+        .screenshot_people_for_roots(std::slice::from_ref(&root), &with_alice, 10)
         .unwrap()
         .into_iter()
         .map(|row| (row.name, row.count))
@@ -927,7 +958,10 @@ fn facets_rank_people_without_the_photographer_and_worlds_by_count() {
     assert_eq!(others, [("Bob".to_string(), 1)]);
     assert_eq!(
         cache
-            .screenshots_by_file_names_for_root(&root, &["b.png".into(), "zz.png".into()])
+            .screenshots_by_file_names_for_roots(
+                std::slice::from_ref(&root),
+                &["b.png".into(), "zz.png".into()]
+            )
             .unwrap()
             .len(),
         1
@@ -945,7 +979,11 @@ fn facets_use_the_newest_screenshot_of_each_group_as_cover() {
             .into_owned()
     };
     let people: Vec<_> = cache
-        .screenshot_people_for_root(&root, &ScreenshotFilter::default(), 10)
+        .screenshot_people_for_roots(
+            std::slice::from_ref(&root),
+            &ScreenshotFilter::default(),
+            10,
+        )
         .unwrap()
         .into_iter()
         .map(|row| (row.name, file_name(&row.cover_path)))
@@ -959,7 +997,11 @@ fn facets_use_the_newest_screenshot_of_each_group_as_cover() {
     );
 
     let worlds: Vec<_> = cache
-        .screenshot_worlds_for_root(&root, &ScreenshotFilter::default(), 10)
+        .screenshot_worlds_for_roots(
+            std::slice::from_ref(&root),
+            &ScreenshotFilter::default(),
+            10,
+        )
         .unwrap()
         .into_iter()
         .map(|row| (row.id, file_name(&row.cover_path)))
@@ -1008,7 +1050,7 @@ fn filter_text_ignores_case_beyond_ascii_and_end_is_exclusive() {
         assert_eq!(
             names(
                 &cache
-                    .query_screenshots_for_root(&root, &filter, None)
+                    .query_screenshots_for_roots(std::slice::from_ref(&root), &filter, None)
                     .unwrap()
             ),
             ["a.png"],
@@ -1022,9 +1064,51 @@ fn filter_text_ignores_case_beyond_ascii_and_end_is_exclusive() {
     assert_eq!(
         names(
             &cache
-                .query_screenshots_for_root(&root, &until, None)
+                .query_screenshots_for_roots(std::slice::from_ref(&root), &until, None)
                 .unwrap()
         ),
         ["a.png"]
     );
+}
+
+#[test]
+fn screenshot_windows_query_only_the_supplied_roots() -> Result<()> {
+    let dir = TestDir::new("multi-root-recap");
+    let cache = open_cache(&dir);
+    let photo = path_string(&dir.path.join("VRChat_online.png"));
+    let offline = path_string(&dir.path.join("VRChat_offline.png"));
+    std::fs::write(&photo, b"present")?;
+    for (root, path, time) in [
+        ("primary", photo.as_str(), 200),
+        ("archive", offline.as_str(), 100),
+        ("removed", "VRChat_removed.png", 300),
+    ] {
+        let mut entry = library_entry(root, path, root, "VRChat_photo.png");
+        entry.captured_at = time;
+        entry.world_id = Some("wrld_shared".into());
+        store_entries(&cache, root, &[entry])?;
+    }
+
+    let configured = ["primary".into(), "archive".into()];
+    let results =
+        cache.query_screenshots_for_roots(&configured, &ScreenshotFilter::default(), Some(10))?;
+    assert_eq!(results.total, 2);
+    assert_eq!(results.images[0].path, photo);
+    assert_eq!(results.images[1].path, offline);
+    assert_eq!(
+        cache
+            .list_world_screenshots_for_roots(&configured, "wrld_shared")?
+            .len(),
+        2
+    );
+
+    let windows = [ScreenshotTimeWindow { from: 0, to: 400 }];
+    let activity =
+        cache.list_screenshots_in_windows_for_roots(&configured, &windows, 1, true, "")?;
+    assert_eq!(activity[0].images[0].path, offline);
+    let recap =
+        cache.list_screenshots_in_windows_for_roots(&configured[..1], &windows, 1, true, "")?;
+    assert_eq!(recap[0].total, 1);
+    assert_eq!(recap[0].images[0].path, photo);
+    Ok(())
 }

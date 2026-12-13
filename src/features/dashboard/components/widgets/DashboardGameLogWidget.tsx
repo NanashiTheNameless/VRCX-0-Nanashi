@@ -6,7 +6,7 @@ import {
     SettingsIcon,
     WaypointsIcon
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AffinityBadge } from '@/components/affinity/AffinityBadge';
@@ -301,6 +301,22 @@ export function DashboardGameLogWidget({
     const [loadStatus, setLoadStatus] =
         useState<DashboardGameLogLoadStatus>('idle');
     const [detail, setDetail] = useState('');
+    const [reloadToken, setReloadToken] = useState(0);
+    const loadRunningRef = useRef(false);
+    const reloadQueuedRef = useRef(false);
+    const seenLiveEventCountRef = useRef(throttledGameLogEventCount);
+
+    useEffect(() => {
+        if (seenLiveEventCountRef.current === throttledGameLogEventCount) {
+            return;
+        }
+        seenLiveEventCountRef.current = throttledGameLogEventCount;
+        if (loadRunningRef.current) {
+            reloadQueuedRef.current = true;
+            return;
+        }
+        setReloadToken((current) => current + 1);
+    }, [throttledGameLogEventCount]);
 
     const favoriteIdSet = useMemo(
         () => buildFavoriteIdSet(remoteFavoriteFriendIds, localFriendFavorites),
@@ -309,6 +325,8 @@ export function DashboardGameLogWidget({
 
     useEffect(() => {
         let active = true;
+        loadRunningRef.current = false;
+        reloadQueuedRef.current = false;
 
         if (!currentUserId) {
             setRows([]);
@@ -321,6 +339,7 @@ export function DashboardGameLogWidget({
 
         setLoadStatus('running');
         setDetail('');
+        loadRunningRef.current = true;
 
         gameLogRepository
             .queryGameLog({
@@ -356,12 +375,22 @@ export function DashboardGameLogWidget({
                         'Failed to load game-log widget.'
                     )
                 );
+            })
+            .finally(() => {
+                if (!active) {
+                    return;
+                }
+                loadRunningRef.current = false;
+                if (reloadQueuedRef.current) {
+                    reloadQueuedRef.current = false;
+                    setReloadToken((current) => current + 1);
+                }
             });
 
         return () => {
             active = false;
         };
-    }, [throttledGameLogEventCount, config.filters, currentUserId]);
+    }, [reloadToken, config.filters, currentUserId]);
 
     const annotatedRows = useMemo(
         () =>

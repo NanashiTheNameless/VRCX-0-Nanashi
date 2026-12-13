@@ -111,7 +111,7 @@ Hidden tabs pause their effects, including while search results are shown.
   Appearance; Display; Navigation; Lists & Tables; Time/Date (time and date format, week
   start, Feed time format, timezone); User Colors; User Dialog.
 - **Social** - Interaction (recent action icon, auto-decline requests from people you never
-  met); Friend History; Friend bios; Friends hidden from the feed; Favorites; User Badges
+  met, auto-decline group invites from non-friends or everyone); Friend History; Friend bios; Friends hidden from the feed; Favorites; User Badges
   (your own badges next to user names).
 - **Notifications** - In-App Indicators; Do Not Disturb; Desktop Notifications; Desktop
   Overlay (a small window of recent notifications for desktop players, Windows only);

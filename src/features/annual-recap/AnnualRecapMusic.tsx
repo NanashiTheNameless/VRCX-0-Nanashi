@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { convertFileSrc } from '@/platform/tauri/assets';
 import { commands } from '@/platform/tauri/bindings';
+import { useRuntimeStore } from '@/state/runtimeStore';
 
 import type { RecapPageKey } from './annualRecapModel';
 
@@ -66,6 +67,9 @@ export function releaseRecapMusic(): void {
 export function useRecapMusicTracks(): RecapMusicTracks | null {
     const [tracks, setTracks] = useState<RecapMusicTracks | null>(null);
     useEffect(() => {
+        if (useRuntimeStore.getState().hostCapabilities.platform === 'linux') {
+            return;
+        }
         let live = true;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const attempt = (index: number) => {

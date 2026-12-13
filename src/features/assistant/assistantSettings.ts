@@ -228,6 +228,8 @@ function lockedSettingReason(entry: SettingsManifestEntry): string {
             return 'Automatic hiding and other safety actions must be configured and reviewed manually.';
         case 'social.interaction.auto-decline-friend-requests':
             return 'Automatic friend-request rejection affects other users and must be configured manually.';
+        case 'social.interaction.auto-decline-group-invites':
+            return 'Automatically declining group invites acts on your account and must be configured manually.';
         case 'system.updates.update-check-disabled':
         case 'ai.mcp.status':
         case 'integrations.api.status':

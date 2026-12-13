@@ -9,6 +9,11 @@ secondary text for values and descriptions, and quieter labels and helper text.
 ## The window
 
 - **Left navigation**: every page. It can be collapsed to icons (Ctrl+B, or Cmd+B on macOS).
+  While it is collapsed, resting the pointer on the icon bar shows the full navigation over
+  the page, and the button at the bottom pins it open (**Pin Navigation**) or lets it collapse
+  again (**Unpin Navigation**). To keep only icons instead, set Settings > Interface >
+  Navigation > **Collapsed Navigation** to **Icons Only**; the bottom button then expands or
+  collapses the navigation.
   Right-click a navigation item to customize the menu: drag items to reorder them, drop them
   into folders, rename folders, change icons, and hide items (they move to a Hidden list you
   can bring them back from). You can also restore the default arrangement. See
@@ -63,7 +68,9 @@ The sidebar lists your friends and groups in tabs.
   after completion or cancellation. The confirmation explains that the job can take a while
   and should be allowed to finish once started.
 - The **Notification Center** in the sidebar shows recent notifications grouped by Needs
-  Action, Activity and System, with **Join now**, mark as read and mark all read.
+  Action, Activity and System, with **Join now**, mark as read and mark all read. Group change
+  notifications have a **Clear** button that removes them from the drawer, and mark all read
+  removes them too; they stay on the Notifications page.
 
 ## Sidebar Mode
 
