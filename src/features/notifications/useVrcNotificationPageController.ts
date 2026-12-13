@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router';
 
+import { invalidateGroupJoinRequestCount } from '@/components/hosts/tools-dialogs/group-moderation/useGroupJoinRequestCounts';
 import {
     selectCanMarkAllSeen,
     useVrcNotificationStore
@@ -48,12 +50,17 @@ export function useVrcNotificationPageController() {
         setInviteResponseRequest: dialogs.setInviteResponseRequest
     });
 
+    const navigate = useNavigate();
     const handlers: NotificationFeedHandlers = {
         onAcceptFriendRequest: actions.acceptFriendRequest,
         onAcceptRequestInvite: actions.acceptRequestInvite,
         onDeleteNotification: actions.deleteNotification,
         onHideNotification: actions.hideNotification,
         onMarkSeen: actions.markSeen,
+        onOpenGroupModeration: (groupId) => {
+            void invalidateGroupJoinRequestCount(groupId);
+            navigate(`/tools/group-moderation/${groupId}`);
+        },
         onOpenImagePreview: actions.openNotificationImagePreview,
         onOpenLink: actions.openNotificationLink,
         onSendInviteResponseWithMessage: actions.sendInviteResponseWithMessage,

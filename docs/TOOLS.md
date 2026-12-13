@@ -174,7 +174,10 @@ approve each request.
   them. **Reorder** sets the order VRChat shows them in: drag groups or move them to the top or
   bottom (while searching, only top and bottom), then click **Done** to save. Changes made
   while VRChat runs may be overwritten when the game exits.
-- **Group Moderation**: members, bans, invites and join requests for groups you manage.
+- **Group Moderation**: members, bans, invites and join requests for groups you manage. The
+  group list on the left can be resized and searched, and shows each group's number of
+  pending join requests (refresh them with the button above the list). A group join
+  request notification has **Open moderation**, which opens that group here.
 
 ## Data
 

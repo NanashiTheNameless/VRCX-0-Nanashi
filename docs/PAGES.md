@@ -322,7 +322,10 @@ downloaded, the recap plays without music.
 ## Mutual Friend Graph
 
 How your friends know each other. **Start Fetch** downloads mutual friends in the background
-(progress shows in the status bar); **Fetch Again** refreshes it.
+(progress shows in the status bar); **Fetch Again** refreshes it. The graph needs VRChat's
+mutual friend sharing: while yours is off, the page says so and offers **Turn on sharing**
+instead of fetching an empty graph (with it on, others can also see the friends they have in
+common with you).
 
 - Each dot is a friend; bigger dots have more mutual friends. A hollow dot means that friend does
   not share their mutual friends.

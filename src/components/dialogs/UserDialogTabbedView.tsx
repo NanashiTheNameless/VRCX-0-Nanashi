@@ -334,6 +334,7 @@ export function UserDialogTabbedView({
         toggleSelfAvatarCopying: onToggleSelfAvatarCopying,
         toggleSelfBooping: onToggleSelfBooping,
         toggleSelfSharedConnections: onToggleSelfSharedConnections,
+        toggleSelfAgeVerification: onToggleSelfAgeVerification,
         toggleSelfDiscordConnections: onToggleSelfDiscordConnections,
         toggleBadgeVisibility: onToggleBadgeVisibility,
         toggleBadgeShowcased: onToggleBadgeShowcased
@@ -726,6 +727,7 @@ export function UserDialogTabbedView({
         onShowInstanceHistory: openInstanceHistory,
         onToggleBadgeShowcased,
         onToggleBadgeVisibility,
+        onToggleSelfAgeVerification,
         onToggleSelfAvatarCopying,
         onToggleSelfBooping,
         onToggleSelfDiscordConnections,

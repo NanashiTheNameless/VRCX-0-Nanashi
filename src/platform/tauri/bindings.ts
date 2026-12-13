@@ -1598,6 +1598,11 @@ export const commands = {
         __TAURI_INVOKE<HttpApiExecuteResponse>('app__vrchat_group_get', {
             input
         }),
+    appVrchatGroupJoinRequestCountGet: (input: VrchatGroupIdInput) =>
+        __TAURI_INVOKE<number | null>(
+            'app__vrchat_group_join_request_count_get',
+            { input }
+        ),
     appVrchatGroupMemberRoleIdsGet: (input: VrchatGroupUserInput) =>
         __TAURI_INVOKE<string[] | null>(
             'app__vrchat_group_member_role_ids_get',
@@ -3279,6 +3284,8 @@ export type ActivityViewOutput = {
  */
 export type AdoptionCensusLock = 'policy' | 'environment' | 'file';
 
+export type AgeVerificationStatus = '18+' | 'hidden';
+
 export type AncillaryRuntimeSnapshot = {
     communityThemeState: CommunityThemeProjection | null;
     profileBackupCurrentStatus: ProfileBackupStatus;
@@ -4744,6 +4751,7 @@ export type CurrentUserUpdateRequest = {
     isBoopingEnabled?: boolean | null;
     hasSharedConnectionsOptOut?: boolean | null;
     hasDiscordFriendsOptOut?: boolean | null;
+    ageVerificationStatus?: AgeVerificationStatus | null;
     contentFilters?: ContentFilter[] | null;
 };
 
@@ -9612,6 +9620,7 @@ export type VrchatGroupLogsInput = {
     startDate?: string;
     endDate?: string;
     targetIds?: string;
+    actorIds?: string;
 };
 
 export type VrchatGroupMemberPropsInput = {

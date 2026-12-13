@@ -90,6 +90,9 @@ back preserves their controls and scroll position. Hidden tabs catch up when you
   suggestive content, or adult language and themes; changes save to your VRChat account and
   apply in game. **Account Standing** shows your standing as VRChat reports it, with the raw
   data.
+  The header of your own profile also has switches for avatar cloning, booping, showing
+  mutual friends and Discord connections, and, on an age-verified account, **Show Age
+  Verification** (shows or hides your 18+ badge to others).
 - Copy the user ID, VRChat URL, display name, or open **Show Discord Connections** and
   **Show Mutual Friends**.
 
@@ -111,7 +114,8 @@ The developer's own user dialog always uses a black, white and red color scheme.
   **Release** (when it was created, updated and published, and published to Labs, release
   status), **Technical** (version, platforms, allowed video player domains, persistent data
   and its cache size on your PC, YouTube preview) and **Tags & Restrictions** (author tags,
-  restrictions and other attributes).
+  restrictions and other attributes, plus the world's **AI tags** and **AI disclosure** when
+  the creator set them).
 - **Instances**: the world's open instances with their players and friends in them. Each row
   leads with the room name when the instance has one, followed by its location, category and
   vibes, its description, and its languages on the right, keeping the languages the host set
@@ -211,9 +215,11 @@ when you return, and switching to another group clears the set of retained tabs.
   delete it.
 
 The moderation audit log can filter by event type, date range in your selected display
-timezone, and target user. Right-click a member in the moderation tables and choose
-**View group history** to open that user's audit entries. Clear the user filter to return to
-the full log.
+timezone, target user and moderator. Right-click a member in the moderation tables and choose
+**View group history** to open that user's audit entries, or **Report User** to report them
+to VRChat; right-click an audit entry and choose **Only show actions by** to filter by its
+moderator. Clear the user or moderator filter to return to the full log.
+How many links, languages and roles a group can have comes from VRChat's current limits.
 
 ## New instance
 

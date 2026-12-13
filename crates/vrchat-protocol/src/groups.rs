@@ -388,6 +388,7 @@ pub struct GroupLogsFilter {
     pub start_date: String,
     pub end_date: String,
     pub target_ids: String,
+    pub actor_ids: String,
 }
 
 pub fn logs_get_input(
@@ -406,6 +407,7 @@ pub fn logs_get_input(
         ("startDate", filter.start_date),
         ("endDate", filter.end_date),
         ("targetIds", filter.target_ids),
+        ("actorIds", filter.actor_ids),
     ] {
         let value = normalize_text(value);
         if !value.is_empty() {
@@ -982,6 +984,7 @@ mod tests {
             GroupLogsFilter {
                 start_date: "2026-11-01T00:00:00.000Z".into(),
                 target_ids: "usr_1".into(),
+                actor_ids: "usr_2".into(),
                 ..GroupLogsFilter::default()
             },
         )
@@ -996,6 +999,7 @@ mod tests {
             params.get("targetIds"),
             Some(&Value::String("usr_1".into()))
         );
+        assert_eq!(params.get("actorIds"), Some(&Value::String("usr_2".into())));
         assert!(!params.contains_key("endDate"));
         assert!(!params.contains_key("eventTypes"));
     }
@@ -1074,6 +1078,27 @@ mod tests {
     }
 
     #[test]
+    fn group_profile_update_leaves_list_limits_to_vrchat() {
+        let languages: Vec<String> = (0..10).map(|index| format!("l{index}")).collect();
+        let links: Vec<String> = (0..4)
+            .map(|index| format!("https://{index}.test"))
+            .collect();
+        let (_, request) = profile_update_input(
+            "grp_1".into(),
+            GroupProfileUpdate {
+                languages: languages.clone(),
+                links: links.clone(),
+                ..profile_update()
+            },
+        )
+        .unwrap();
+
+        let body = request.body.as_json().unwrap();
+        assert_eq!(body["languages"], serde_json::json!(languages));
+        assert_eq!(body["links"], serde_json::json!(links));
+    }
+
+    #[test]
     fn group_profile_update_rejects_invalid_fields() {
         let invalid = [
             GroupProfileUpdate {
@@ -1082,10 +1107,6 @@ mod tests {
             },
             GroupProfileUpdate {
                 short_code: "grp1".into(),
-                ..profile_update()
-            },
-            GroupProfileUpdate {
-                links: vec!["a".into(), "b".into(), "c".into(), "d".into()],
                 ..profile_update()
             },
             GroupProfileUpdate {

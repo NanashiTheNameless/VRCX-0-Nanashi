@@ -1,8 +1,10 @@
 import { BellIcon, CheckCheckIcon, RefreshCcwIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 
 import { InviteMessageDialog } from '@/components/dialogs/InviteMessageDialog';
+import { invalidateGroupJoinRequestCount } from '@/components/hosts/tools-dialogs/group-moderation/useGroupJoinRequestCounts';
 import { BoopReplyDialog } from '@/features/notifications/components/NotificationViewParts';
 import { NotificationDrawerList } from '@/features/notifications/drawer/NotificationDrawerList';
 import { NotificationActionPendingContext } from '@/features/notifications/notificationActionPending';
@@ -108,6 +110,8 @@ export function VrcNotificationCenterHost() {
         setInviteResponseRequest
     });
 
+    const navigate = useNavigate();
+
     function markAllRead() {
         void markAllSeen();
     }
@@ -132,6 +136,12 @@ export function VrcNotificationCenterHost() {
                 notification?.details?.worldName ||
                 ''
         });
+    }
+
+    function openGroupModeration(groupId: string) {
+        handleOpenChange(false);
+        void invalidateGroupJoinRequestCount(groupId);
+        navigate(`/tools/group-moderation/${groupId}`);
     }
 
     function navigateToTable() {
@@ -312,6 +322,7 @@ export function VrcNotificationCenterHost() {
                                 onHideNotification: hideNotification,
                                 onDeleteNotification: deleteNotification,
                                 onMarkSeen: markSeen,
+                                onOpenGroupModeration: openGroupModeration,
                                 onJoinQueueReady: joinQueueReady
                             }}
                             onNavigateToTable={navigateToTable}

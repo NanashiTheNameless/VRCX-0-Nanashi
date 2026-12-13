@@ -56,6 +56,9 @@
         "mutual_friends_title": "See how your friends are connected",
         "mutual_friends_description": "Load mutual friends to build a map of the communities in your friends list.",
         "load_mutual_friends": "Load mutual friends",
+        "mutual_friends_sharing_off_title": "Mutual friend sharing is off",
+        "mutual_friends_sharing_off_description": "This map needs mutual friend sharing. When it is on, others can also see the friends they have in common with you.",
+        "turn_on_mutual_friends_sharing": "Turn on sharing",
         "gallery_images_title": "No images here yet",
         "gallery_images_description": "Images you upload to VRChat will appear here.",
         "inventory_title": "No inventory items yet",
@@ -2240,7 +2243,8 @@
                 "decline": "Decline",
                 "ignore": "Ignore",
                 "delete_log": "Delete notification",
-                "decline_with_message": "Decline with message"
+                "decline_with_message": "Decline with message",
+                "open_moderation": "Open moderation"
             },
             "filters": {
                 "requestInvite": "Request Invite",
@@ -6350,6 +6354,7 @@
                 "instance_age_restricted": "Restricted",
                 "instance_age_restricted_tooltip": "In an age-restricted instance",
                 "show_mutual_friends": "Show Mutual Friends",
+                "show_age_verification": "Show Age Verification",
                 "show_discord_connections": "Show Discord Connections"
             },
             "groups": {
@@ -6514,6 +6519,7 @@
                 "avatar_cloning_setting_updated": "Avatar cloning setting updated",
                 "booping_setting_updated": "Booping setting updated",
                 "shared_connections_setting_updated": "Shared connections setting updated",
+                "age_verification_setting_updated": "Age verification setting updated",
                 "discord_connections_setting_updated": "Discord connections setting updated",
                 "report_sent": "Report sent",
                 "profile_details_updated": "Profile details updated",
@@ -6556,6 +6562,7 @@
                 "failed_to_update_avatar_cloning_setting": "Failed to update avatar cloning setting",
                 "failed_to_update_booping_setting": "Failed to update booping setting",
                 "failed_to_update_shared_connections_setting": "Failed to update shared connections setting",
+                "failed_to_update_age_verification_setting": "Failed to update age verification setting",
                 "failed_to_update_discord_connections_setting": "Failed to update Discord connections setting",
                 "failed_to_update_badge": "Failed to update badge",
                 "failed_to_unfriend_user": "Failed to unfriend user",
@@ -6787,6 +6794,8 @@
                 "url": "VRChat URL",
                 "youtube_preview": "YouTube Preview",
                 "author_tags": "Author Tags",
+                "ai_tags": "AI tags",
+                "ai_disclosure": "AI disclosure",
                 "players": "Players",
                 "favorites": "Favorites",
                 "visits": "Visits",
@@ -8210,6 +8219,9 @@
             "filter_type": "Filter Type",
             "date_range": "Date range",
             "clear_user_filter": "Clear user filter",
+            "clear_moderator_filter": "Clear moderator filter",
+            "filter_moderator": "Moderator",
+            "show_moderator_actions": "Only show actions by {value}",
             "group_history": "View group history",
             "members": "Members",
             "bans": "Bans",
@@ -9549,7 +9561,9 @@
                 "select_a_group_title": "Select a group",
                 "select_a_group_description": "Choose a group from the list to manage members, bans, invites, and join requests.",
                 "moderator_hint": "You have moderation access in this group",
-                "member_online_count": "{members} members - {online} online"
+                "member_online_count": "{members} members - {online} online",
+                "join_request_count": "Pending join requests: {value}",
+                "refresh_join_request_counts": "Refresh join request counts"
             }
         }
     },
