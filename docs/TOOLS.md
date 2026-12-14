@@ -139,9 +139,18 @@ reaches VRChat.
 - **AFK**: switch to an AFK text, optionally showing how long you have been away, by hand or
   automatically when you take off your headset (off by default; needs the wrist overlay or HMD
   notifications on).
-- **Heart rate**: **Connect** pairs a standard Bluetooth heart rate device (chest straps and
+- **Heart rate**: **Source** chooses where the reading comes from. With **Bluetooth**,
+  **Connect** pairs a standard Bluetooth heart rate device (chest straps and
   armbands, Garmin, COROS, Huawei, Amazfit, Xiaomi Smart Band 10 and more; turn on heart rate
-  broadcast on the device). The card shows the device and the current reading in bpm. Insert
+  broadcast on the device). With **Pulsoid**, the reading comes from your
+  [Pulsoid](https://pulsoid.net/) account, so devices that work with the Pulsoid app work too,
+  including Apple Watch and Galaxy Watch; keep Pulsoid open and sending your heart rate.
+  **Sign in to Pulsoid** opens Pulsoid's page in your browser; allow access there and heart
+  rate connects automatically afterward (**Open the page again** reopens it if you closed
+  it). Once signed in, **Sign in again** switches accounts and **Sign out** forgets the
+  sign-in. If Pulsoid stops accepting the sign-in, the card asks you to sign in again. The
+  Pulsoid sign-in is stored obfuscated on this PC and is never part of Settings Sync. The
+  card shows the device and the current reading in bpm. Insert
   the `{heartrate}` value into a status line to show it in the chatbox. With **Send to avatar
   parameters** on (the default) and Send to VRChat on, the reading is also sent as avatar
   parameters: by default the common `HR` and `isHRBeat` names (Pulsoid and many Booth
@@ -152,8 +161,8 @@ reaches VRChat.
   divided by 240) parameters. Separate several names with commas, leave a field empty to
   stop sending it, or use **Reset** to go back to the defaults. VRCOSC's names are always
   sent and are not affected by these settings. Some devices connect to
-  only one thing at a time, so a phone app may disconnect. The paired device belongs to this
-  PC and is never part of Settings Sync. On macOS the system asks for Bluetooth access the
+  only one thing at a time, so a phone app may disconnect. The paired device and the chosen
+  source belong to this PC and is never part of Settings Sync. On macOS the system asks for Bluetooth access the
   first time.
 - The chatbox pauses while VRChat is not running or game isolation is on. **OSC connection**
   sets the **Address** and **Port** OSC messages go to.

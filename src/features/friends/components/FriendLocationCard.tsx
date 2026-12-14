@@ -15,7 +15,8 @@ import { Location } from '@/components/Location';
 import {
     ProfileAvatarFrame,
     ProfileNameplate,
-    useDecorationHover
+    useDecorationHover,
+    useUnobscuredDecorationActive
 } from '@/components/ProfileDecorations';
 import { UserHoverCard } from '@/components/user-hover-card/UserHoverCard';
 import { UserBadges } from '@/components/UserBadges';
@@ -199,8 +200,9 @@ export function FriendLocationCard({
         : presenceTravelingTag(presence) || undefined;
     const isTraveling =
         travelingValue !== undefined && locationValue === 'traveling';
-    const decorationActive =
-        decorationHover.active || recentlyOnline || isTraveling;
+    const decorationActive = useUnobscuredDecorationActive(
+        decorationHover.active || recentlyOnline || isTraveling
+    );
     const resolvedDensityConfig = densityConfig || DEFAULT_CARD_DENSITY_CONFIG;
     const isDense = resolvedDensityConfig.layout === 'item';
     const resolvedWorldActionLabel =

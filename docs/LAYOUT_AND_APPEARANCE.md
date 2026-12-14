@@ -197,6 +197,8 @@ Under **Settings > Interface**:
 - **Profile Appearance**: VRChat profile decorations (backgrounds, avatar frames, profile and
   nameplate effects). They are off by default and can be turned on separately for the user
   dialog, hover cards, the sidebar, the friends and worlds views, and the Activity journey.
+  In the user dialog, animated decorations play for eight seconds after the profile opens and
+  again while you hover over the header.
 - **Display**: show instance IDs, show age-gated instances.
 - **Lists & Tables**: page sizes and how many entries tables keep.
 - **Time/Date**: 12 or 24 hour time, date format (time or date first, MM/DD/YY, DD/MM/YY or

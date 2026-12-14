@@ -16,6 +16,7 @@ import { AppSidebar } from './AppSidebar';
 import { AppStatusBar } from './AppStatusBar';
 import { KeepAliveOutlet } from './KeepAliveOutlet';
 import { useRightSidePanelVisibility } from './useRightSidePanelVisibility';
+import { WindowAwayMarker } from './WindowAwayMarker';
 
 const sidePanelStorageKey = STORAGE_KEYS.rightSidebarWidth;
 
@@ -234,6 +235,7 @@ export function AppShellLayout() {
             <SidebarWindowModeRouteEffect
                 sidebarWindowMode={sidebarWindowMode}
             />
+            <WindowAwayMarker />
         </div>
     );
 }

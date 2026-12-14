@@ -1,12 +1,15 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 use std::time::Duration;
+
+use futures_util::future::BoxFuture;
 
 use super::friend_profile::FriendProfileRefreshExpectation;
 use super::friend_profile_bulk_load::{
-    select_friend_profile_bulk_load_targets, FriendProfileBulkLoadInitialProgress,
-    FriendProfileBulkLoadItemOutcome, FriendProfileBulkLoadStatus,
-    FRIEND_PROFILE_BULK_LOAD_CONCURRENCY, FRIEND_PROFILE_BULK_LOAD_REQUEST_INTERVAL,
-    FRIEND_PROFILE_BULK_LOAD_REQUEST_SPACING,
+    select_friend_profile_bulk_load_targets, FriendProfileBioLoader,
+    FriendProfileBulkLoadInitialProgress, FriendProfileBulkLoadItemOutcome,
+    FriendProfileBulkLoadStatus, FriendProfileBulkLoadTarget, FRIEND_PROFILE_BULK_LOAD_CONCURRENCY,
+    FRIEND_PROFILE_BULK_LOAD_REQUEST_INTERVAL, FRIEND_PROFILE_BULK_LOAD_REQUEST_SPACING,
 };
 use super::test_support::*;
 use super::*;
@@ -25,6 +28,48 @@ fn friend_entry(extra: serde_json::Value) -> FriendBaselineEntry {
     serde_json::from_value(extra).unwrap()
 }
 
+#[derive(Default)]
+struct TestProfileBioLoader {
+    stale: HashSet<String>,
+    loaded: Mutex<Vec<String>>,
+}
+
+impl FriendProfileBioLoader for TestProfileBioLoader {
+    fn stale_user_ids(
+        &self,
+        _owner_user_id: &str,
+        friend_ids: Vec<String>,
+    ) -> Result<HashSet<String>> {
+        Ok(friend_ids
+            .into_iter()
+            .filter(|user_id| self.stale.contains(user_id))
+            .collect())
+    }
+
+    fn load<'a>(
+        &'a self,
+        _realtime: &'a Arc<RealtimeHostRuntime>,
+        _owner_user_id: &'a str,
+        _endpoint: &'a str,
+        user_id: &'a str,
+    ) -> BoxFuture<'a, Result<i32>> {
+        self.loaded.lock().unwrap().push(user_id.to_string());
+        Box::pin(async { Ok(200) })
+    }
+}
+
+fn fresh_profiles() -> Arc<dyn FriendProfileBioLoader> {
+    Arc::new(TestProfileBioLoader::default())
+}
+
+fn target(user_id: &str, needs_user: bool, needs_profile: bool) -> FriendProfileBulkLoadTarget {
+    FriendProfileBulkLoadTarget {
+        user_id: user_id.into(),
+        needs_user,
+        needs_profile,
+    }
+}
+
 #[test]
 fn select_targets_includes_friends_missing_date_joined() {
     let mut friends_by_id = HashMap::new();
@@ -41,8 +86,32 @@ fn select_targets_includes_friends_missing_date_joined() {
         friend_record(json!({"id": "usr_c", "displayName": "C", "date_joined": "2026-01-01"})),
     );
 
-    let targets = select_friend_profile_bulk_load_targets(&friends_by_id, false);
-    assert_eq!(targets, vec!["usr_a".to_string(), "usr_b".to_string()]);
+    let targets = select_friend_profile_bulk_load_targets(&friends_by_id, false, &HashSet::new());
+    assert_eq!(
+        targets,
+        vec![target("usr_a", true, false), target("usr_b", true, false)]
+    );
+}
+
+#[test]
+fn select_targets_includes_friends_with_stale_profiles() {
+    let friends_by_id = HashMap::from([
+        ("usr_a".to_string(), friend_record(json!({"id": "usr_a"}))),
+        (
+            "usr_b".to_string(),
+            friend_record(json!({"id": "usr_b", "date_joined": "2026-01-01"})),
+        ),
+        (
+            "usr_c".to_string(),
+            friend_record(json!({"id": "usr_c", "date_joined": "2026-01-01"})),
+        ),
+    ]);
+    let stale = HashSet::from(["usr_a".to_string(), "usr_b".to_string()]);
+
+    assert_eq!(
+        select_friend_profile_bulk_load_targets(&friends_by_id, false, &stale),
+        vec![target("usr_a", true, true), target("usr_b", false, true)]
+    );
 }
 
 #[test]
@@ -52,10 +121,12 @@ fn select_targets_excludes_fully_loaded_roster() {
         "usr_a".to_string(),
         friend_record(json!({"id": "usr_a", "date_joined": "2026-01-01"})),
     );
-    assert!(select_friend_profile_bulk_load_targets(&friends_by_id, false).is_empty());
+    assert!(
+        select_friend_profile_bulk_load_targets(&friends_by_id, false, &HashSet::new()).is_empty()
+    );
     assert_eq!(
-        select_friend_profile_bulk_load_targets(&friends_by_id, true),
-        ["usr_a"]
+        select_friend_profile_bulk_load_targets(&friends_by_id, true, &HashSet::new()),
+        [target("usr_a", true, false)]
     );
 }
 
@@ -124,7 +195,9 @@ fn start_requires_active_realtime_session() -> Result<()> {
         web,
     ));
 
-    assert!(runtime.start_friend_profile_bulk_load().is_err());
+    assert!(runtime
+        .start_friend_profile_bulk_load(fresh_profiles())
+        .is_err());
     Ok(())
 }
 
@@ -150,7 +223,9 @@ fn start_completes_immediately_when_no_targets() -> Result<()> {
         1,
     );
 
-    let payload = runtime.runtime().start_friend_profile_bulk_load()?;
+    let payload = runtime
+        .runtime()
+        .start_friend_profile_bulk_load(fresh_profiles())?;
     assert_eq!(payload.status, FriendProfileBulkLoadStatus::Completed);
     assert_eq!(payload.total, 1);
     assert_eq!(payload.processed, 1);
@@ -165,7 +240,9 @@ fn start_is_idempotent_while_a_run_is_active() -> Result<()> {
         .runtime()
         .test_force_friend_profile_bulk_load_running(5, 3);
 
-    let payload = runtime.runtime().start_friend_profile_bulk_load()?;
+    let payload = runtime
+        .runtime()
+        .start_friend_profile_bulk_load(fresh_profiles())?;
     assert_eq!(payload.run_id, 5);
     assert_eq!(payload.status, FriendProfileBulkLoadStatus::Running);
     assert_eq!(payload.total, 3);
@@ -186,15 +263,30 @@ async fn refresh_all_cooldown_survives_normal_loads_and_expires_after_five_minut
         1,
     );
 
-    let first = runtime.runtime().refresh_all_friend_profiles()?;
+    let first = runtime
+        .runtime()
+        .refresh_all_friend_profiles(fresh_profiles())?;
     assert_eq!(first.status, FriendProfileBulkLoadStatus::Completed);
-    assert!(runtime.runtime().refresh_all_friend_profiles().is_err());
-    runtime.runtime().start_friend_profile_bulk_load()?;
-    assert!(runtime.runtime().refresh_all_friend_profiles().is_err());
+    assert!(runtime
+        .runtime()
+        .refresh_all_friend_profiles(fresh_profiles())
+        .is_err());
+    runtime
+        .runtime()
+        .start_friend_profile_bulk_load(fresh_profiles())?;
+    assert!(runtime
+        .runtime()
+        .refresh_all_friend_profiles(fresh_profiles())
+        .is_err());
     tokio::time::advance(Duration::from_secs(299)).await;
-    assert!(runtime.runtime().refresh_all_friend_profiles().is_err());
+    assert!(runtime
+        .runtime()
+        .refresh_all_friend_profiles(fresh_profiles())
+        .is_err());
     tokio::time::advance(Duration::from_secs(1)).await;
-    let next = runtime.runtime().refresh_all_friend_profiles()?;
+    let next = runtime
+        .runtime()
+        .refresh_all_friend_profiles(fresh_profiles())?;
     assert!(next.run_id > first.run_id);
     Ok(())
 }
@@ -242,7 +334,9 @@ async fn refresh_all_bypasses_cached_profiles_even_when_details_are_complete() -
         )
         .await
         .expect("the existing friend profile should be cached");
-    let started = runtime.runtime().refresh_all_friend_profiles()?;
+    let started = runtime
+        .runtime()
+        .refresh_all_friend_profiles(fresh_profiles())?;
     assert_eq!(started.status, FriendProfileBulkLoadStatus::Running);
     assert_eq!(started.total, 1);
     assert_eq!(started.processed, 0);
@@ -330,7 +424,9 @@ async fn unexpected_exit_and_same_account_replacement_keep_bulk_worker_active() 
         .expect("first bulk response should be cached");
     let (second_response_tx, second_query) =
         hold_user_query(runtime.runtime(), &active_session.endpoint, "usr_b").await;
-    let started = runtime.runtime().start_friend_profile_bulk_load()?;
+    let started = runtime
+        .runtime()
+        .start_friend_profile_bulk_load(fresh_profiles())?;
     assert_eq!(started.status, FriendProfileBulkLoadStatus::Running);
     wait_for_bulk_load_processed(runtime.runtime(), 1).await;
     assert_eq!(
@@ -408,6 +504,60 @@ async fn unexpected_exit_and_same_account_replacement_keep_bulk_worker_active() 
     assert_eq!(payload.status, FriendProfileBulkLoadStatus::Completed);
     assert_eq!(payload.processed, 2);
     assert_eq!(payload.loaded + payload.failed, payload.processed);
+    Ok(())
+}
+
+#[tokio::test]
+async fn bulk_load_refreshes_stale_profile_bios_of_loaded_friends() -> Result<()> {
+    let (_dir, runtime, active_session) =
+        runtime_with_active_session("friend-profile-bulk-load-profile-bio")?;
+    runtime.runtime().friends.set_baseline(
+        vrcx_0_core::friends::FriendRosterBaseline {
+            current_user_id: active_session.user_id.clone(),
+            endpoint: active_session.endpoint.clone(),
+            websocket: active_session.websocket.clone(),
+            friends_by_id: HashMap::from([
+                (
+                    "usr_a".to_string(),
+                    friend_entry(json!({"id": "usr_a", "date_joined": "2026-01-01"})),
+                ),
+                (
+                    "usr_b".to_string(),
+                    friend_entry(json!({"id": "usr_b", "date_joined": "2026-01-01"})),
+                ),
+            ]),
+        },
+        7,
+        1,
+    );
+    let profile_bio = Arc::new(TestProfileBioLoader {
+        stale: HashSet::from(["usr_a".to_string()]),
+        ..TestProfileBioLoader::default()
+    });
+
+    let started = runtime
+        .runtime()
+        .start_friend_profile_bulk_load(profile_bio.clone())?;
+    assert_eq!(started.status, FriendProfileBulkLoadStatus::Running);
+    assert_eq!(started.total, 2);
+    assert_eq!(started.processed, 1);
+
+    for _ in 0..200 {
+        if runtime.runtime().friend_profile_bulk_load_status().status
+            == FriendProfileBulkLoadStatus::Completed
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let finished = runtime.runtime().friend_profile_bulk_load_status();
+    assert_eq!(finished.status, FriendProfileBulkLoadStatus::Completed);
+    assert_eq!(finished.processed, 2);
+    assert_eq!(finished.loaded, 1);
+    assert_eq!(
+        *profile_bio.loaded.lock().unwrap(),
+        vec!["usr_a".to_string()]
+    );
     Ok(())
 }
 
@@ -511,7 +661,9 @@ async fn explicit_stop_keeps_a_real_worker_cancelled_after_it_exits() -> Result<
 
     let (response_tx, query) =
         hold_user_query(runtime.runtime(), &active_session.endpoint, "usr_a").await;
-    let started = runtime.runtime().start_friend_profile_bulk_load()?;
+    let started = runtime
+        .runtime()
+        .start_friend_profile_bulk_load(fresh_profiles())?;
     assert_eq!(started.status, FriendProfileBulkLoadStatus::Running);
     runtime.runtime().stop(RealtimeStopRequest {
         user_id: Some(active_session.user_id),
@@ -661,7 +813,9 @@ fn session_replacement_cancels_old_run_without_blocking_the_new_owner() -> Resul
             FriendProfileBulkLoadItemOutcome::Loaded,
         ));
 
-    let next = runtime.runtime().start_friend_profile_bulk_load()?;
+    let next = runtime
+        .runtime()
+        .start_friend_profile_bulk_load(fresh_profiles())?;
     assert_eq!(next.run_id, 14);
     assert_eq!(next.status, FriendProfileBulkLoadStatus::Completed);
     assert_eq!(next.total, 0);
@@ -1035,7 +1189,9 @@ async fn load_uses_saved_profile_details_without_a_request() -> Result<()> {
             &[saved],
         )?;
 
-    let started = runtime.runtime().start_friend_profile_bulk_load()?;
+    let started = runtime
+        .runtime()
+        .start_friend_profile_bulk_load(fresh_profiles())?;
     assert_eq!(started.total, 1);
     wait_for_bulk_load_processed(runtime.runtime(), 1).await;
     let completed = runtime.runtime().friend_profile_bulk_load_status();

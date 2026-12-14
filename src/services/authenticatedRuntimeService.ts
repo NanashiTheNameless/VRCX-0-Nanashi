@@ -17,6 +17,9 @@ import { flushRealtimeRosterUpdates } from './realtimeRosterUpdateQueue';
 import { syncStartupServicesTask } from './startupServicesStatus';
 
 let latestSnapshot: AuthenticatedRuntimePhaseSnapshot | null = null;
+let deferredSnapshot: AuthenticatedRuntimePhaseSnapshot | null = null;
+let deferredFriendBaselineSnapshot: AuthenticatedRuntimePhaseSnapshot | null =
+    null;
 let appliedFriendBaselineKey = '';
 let appliedFavoritesRunId = 0;
 let initializedTransportKey = '';
@@ -42,22 +45,37 @@ function matchesCurrentSession(
     );
 }
 
-function replacesLatestSnapshot(
-    snapshot: AuthenticatedRuntimePhaseSnapshot
+function isNewerSnapshot(
+    snapshot: AuthenticatedRuntimePhaseSnapshot,
+    current: AuthenticatedRuntimePhaseSnapshot | null
 ): boolean {
-    if (!latestSnapshot || snapshot.runId !== latestSnapshot.runId) {
-        return !latestSnapshot || snapshot.runId > latestSnapshot.runId;
+    if (!current || snapshot.runId !== current.runId) {
+        return !current || snapshot.runId > current.runId;
+    }
+    if (snapshot.friendBaselineRevision !== current.friendBaselineRevision) {
+        return snapshot.friendBaselineRevision > current.friendBaselineRevision;
+    }
+    return snapshot.updatedAt >= current.updatedAt;
+}
+
+function deferSnapshot(snapshot: AuthenticatedRuntimePhaseSnapshot): void {
+    if (isNewerSnapshot(snapshot, deferredSnapshot)) {
+        deferredSnapshot = snapshot;
     }
     if (
-        snapshot.friendBaselineRevision !==
-        latestSnapshot.friendBaselineRevision
+        snapshot.friendBaseline?.snapshot &&
+        isNewerSnapshot(snapshot, deferredFriendBaselineSnapshot)
     ) {
-        return (
-            snapshot.friendBaselineRevision >
-            latestSnapshot.friendBaselineRevision
-        );
+        deferredFriendBaselineSnapshot = snapshot;
     }
-    return snapshot.updatedAt >= latestSnapshot.updatedAt;
+    if (
+        deferredFriendBaselineSnapshot &&
+        (deferredFriendBaselineSnapshot.runId !== deferredSnapshot?.runId ||
+            deferredFriendBaselineSnapshot.friendBaselineRevision !==
+                deferredSnapshot.friendBaselineRevision)
+    ) {
+        deferredFriendBaselineSnapshot = null;
+    }
 }
 
 function applyFriendStep(snapshot: AuthenticatedRuntimePhaseSnapshot): void {
@@ -81,6 +99,12 @@ function applyFriendStep(snapshot: AuthenticatedRuntimePhaseSnapshot): void {
         }
     }
 
+    applyFriendBaseline(snapshot);
+}
+
+function applyFriendBaseline(
+    snapshot: AuthenticatedRuntimePhaseSnapshot
+): void {
     const output = snapshot.friendBaseline;
     const baseline = output?.snapshot ?? null;
     const baselineKey = `${snapshot.runId}:${snapshot.friendBaselineRevision}`;
@@ -336,7 +360,19 @@ function applyRealtimeStatus(
 export function applyAuthenticatedRuntimePhaseSnapshot(
     snapshot: AuthenticatedRuntimePhaseSnapshot
 ): void {
-    if (!matchesCurrentSession(snapshot) || !replacesLatestSnapshot(snapshot)) {
+    if (!matchesCurrentSession(snapshot)) {
+        deferSnapshot(snapshot);
+        return;
+    }
+    if (!isNewerSnapshot(snapshot, latestSnapshot)) {
+        if (
+            latestSnapshot &&
+            snapshot.runId === latestSnapshot.runId &&
+            snapshot.friendBaselineRevision ===
+                latestSnapshot.friendBaselineRevision
+        ) {
+            applyFriendBaseline(snapshot);
+        }
         return;
     }
     latestSnapshot = snapshot;
@@ -352,6 +388,19 @@ export function applyAuthenticatedRuntimePhaseSnapshot(
             snapshot.favorites.detail,
             snapshot.realtime.detail
         ]);
+    }
+}
+
+export function replayDeferredAuthenticatedRuntimePhaseSnapshots(): void {
+    const snapshot = deferredSnapshot;
+    const friendBaselineSnapshot = deferredFriendBaselineSnapshot;
+    deferredSnapshot = null;
+    deferredFriendBaselineSnapshot = null;
+    if (snapshot) {
+        applyAuthenticatedRuntimePhaseSnapshot(snapshot);
+    }
+    if (friendBaselineSnapshot && friendBaselineSnapshot !== snapshot) {
+        applyAuthenticatedRuntimePhaseSnapshot(friendBaselineSnapshot);
     }
 }
 
@@ -376,6 +425,8 @@ export function currentRealtimeTransportGeneration(): number | null {
 
 export function resetAuthenticatedRuntimeMirror(): void {
     latestSnapshot = null;
+    deferredSnapshot = null;
+    deferredFriendBaselineSnapshot = null;
     appliedFriendBaselineKey = '';
     appliedFavoritesRunId = 0;
     initializedTransportKey = '';

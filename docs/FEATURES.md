@@ -77,7 +77,8 @@ choices under Settings > Social > Profile History. Recording defaults off; synci
 History Sync to be enabled and paired. A user's **Profile History** tab shows observed changes
 with before and after values. These choices also control existing status and bio history.
 The app also keeps each friend's last seen full-profile details on this PC, so after a
-restart **Load friend details** only fetches friends whose full profile was never loaded.
+restart **Load friend details** only fetches friends whose full profile was never loaded
+(plus the bios of friends not checked in the last 12 hours, as upstream does).
 See [Profile History](PROFILE_HISTORY.md).
 
 Automatic recording is limited to friends, players currently in your instance, and your
@@ -90,7 +91,7 @@ popover, fetches fresh profile data for the entire friend roster, including prof
 details were already loaded or cached. It asks for confirmation first. Requests run one at a time, at least half a second apart, with long
 rate-limit backoff that honors VRChat's retry delays. A 5-minute cooldown follows completion
 or cancellation, with a countdown on both buttons. **Load friend details** itself, which
-only fetches friends whose full profile was never loaded, also asks for confirmation and
+only fetches friends whose full profile was never loaded or whose bio is due a check, also asks for confirmation and
 has its own 1-minute cooldown; the two cooldowns are separate.
 
 The server collector records the same profile fields using its own copy of the primary

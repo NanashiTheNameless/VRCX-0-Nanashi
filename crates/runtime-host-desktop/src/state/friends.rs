@@ -1,4 +1,8 @@
+use std::sync::Arc;
+
+use vrcx_0_application::social::FriendProfileBioBulkLoader;
 use vrcx_0_application_core::RuntimeOperationStatus;
+use vrcx_0_outbound_adapters::{LocalProfileBioStore, VrchatRequestAdapter};
 
 use serde_json::Value;
 use vrcx_0_application_core::{FriendProfileLoadStatusPayload, VrcStatusSnapshot};
@@ -37,18 +41,27 @@ impl DesktopRuntimeHostState {
         self.runtime.realtime_runtime().ingest_user_facts(entries);
     }
 
+    fn friend_profile_bio_loader(
+        &self,
+    ) -> Arc<FriendProfileBioBulkLoader<LocalProfileBioStore, VrchatRequestAdapter>> {
+        Arc::new(FriendProfileBioBulkLoader::new(
+            LocalProfileBioStore::new(Arc::clone(self.runtime.database())),
+            VrchatRequestAdapter::new(Arc::clone(self.runtime.web_client())),
+        ))
+    }
+
     pub fn start_friend_profile_bulk_load(&self) -> Result<FriendProfileLoadStatusPayload> {
         Ok(self
             .runtime
             .realtime_runtime()
-            .start_friend_profile_bulk_load()?)
+            .start_friend_profile_bulk_load(self.friend_profile_bio_loader())?)
     }
 
     pub fn refresh_all_friend_profiles(&self) -> Result<FriendProfileLoadStatusPayload> {
         Ok(self
             .runtime
             .realtime_runtime()
-            .refresh_all_friend_profiles()?)
+            .refresh_all_friend_profiles(self.friend_profile_bio_loader())?)
     }
 
     pub fn cancel_friend_profile_bulk_load(&self) -> Result<FriendProfileLoadStatusPayload> {

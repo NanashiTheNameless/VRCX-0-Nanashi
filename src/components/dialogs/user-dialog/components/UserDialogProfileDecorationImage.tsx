@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { FadeInImage } from '@/components/media/FadeInImage';
+import { DECORATION_FADE_OUT_MS } from '@/components/ProfileDecorations';
+import { useWindowAway } from '@/lib/useWindowAway';
 import { cn } from '@/lib/utils';
 import type { InventoryItemRecord } from '@/repositories/vrchatMediaRepository';
 
@@ -8,16 +10,45 @@ import { resolveProfileDecorationAssetUrls } from '../userDialogProfileAppearanc
 
 export function UserDialogProfileDecorationImage({
     item,
+    animated,
     className,
     imageClassName
 }: {
     item: InventoryItemRecord | null | undefined;
+    animated: boolean;
     className?: string;
     imageClassName?: string;
 }) {
     const { animatedUrl, staticUrl } = resolveProfileDecorationAssetUrls(item);
     const [failedAnimatedUrl, setFailedAnimatedUrl] = useState('');
-    const animationFailed = failedAnimatedUrl === animatedUrl;
+    const [loadedAnimatedUrl, setLoadedAnimatedUrl] = useState('');
+    const windowAway = useWindowAway();
+    const animationUsable =
+        Boolean(animatedUrl) && failedAnimatedUrl !== animatedUrl;
+    const playing =
+        animationUsable && (!staticUrl || (animated && !windowAway));
+    const [fadingOut, setFadingOut] = useState(false);
+    const [wasPlaying, setWasPlaying] = useState(playing);
+    let fadeActive = fadingOut;
+    if (wasPlaying !== playing) {
+        fadeActive = !playing && animationUsable;
+        setWasPlaying(playing);
+        setFadingOut(fadeActive);
+    }
+    useEffect(() => {
+        if (!fadingOut) {
+            return undefined;
+        }
+        const timer = setTimeout(
+            () => setFadingOut(false),
+            DECORATION_FADE_OUT_MS
+        );
+        return () => clearTimeout(timer);
+    }, [fadingOut]);
+    const showAnimation = playing || fadeActive;
+    if (!showAnimation && loadedAnimatedUrl) {
+        setLoadedAnimatedUrl('');
+    }
     if (!animatedUrl && !staticUrl) {
         return null;
     }
@@ -27,19 +58,31 @@ export function UserDialogProfileDecorationImage({
             aria-hidden="true"
             className={cn('pointer-events-none block', className)}
         >
-            {animatedUrl && !animationFailed ? (
-                <FadeInImage
-                    src={animatedUrl}
-                    alt=""
-                    data-profile-decoration-asset="animation"
-                    loading="lazy"
-                    decoding="async"
-                    fallback={null}
-                    className={cn('size-full', imageClassName)}
-                    onError={() => {
-                        setFailedAnimatedUrl(animatedUrl);
-                    }}
-                />
+            {showAnimation ? (
+                <span
+                    data-decoration-animation={playing ? 'on' : 'fading'}
+                    className={cn(
+                        'absolute inset-0',
+                        !playing &&
+                            'opacity-0 transition-opacity duration-500 ease-out'
+                    )}
+                >
+                    <FadeInImage
+                        src={animatedUrl}
+                        alt=""
+                        data-profile-decoration-asset="animation"
+                        loading="lazy"
+                        decoding="async"
+                        fallback={null}
+                        className={cn('size-full', imageClassName)}
+                        onLoad={() => {
+                            setLoadedAnimatedUrl(animatedUrl);
+                        }}
+                        onError={() => {
+                            setFailedAnimatedUrl(animatedUrl);
+                        }}
+                    />
+                </span>
             ) : null}
             {staticUrl ? (
                 <FadeInImage
@@ -50,7 +93,9 @@ export function UserDialogProfileDecorationImage({
                     decoding="async"
                     className={cn(
                         'size-full',
-                        animatedUrl && !animationFailed && 'hidden',
+                        playing &&
+                            loadedAnimatedUrl === animatedUrl &&
+                            'hidden',
                         imageClassName
                     )}
                 />

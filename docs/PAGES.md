@@ -193,8 +193,10 @@ and removed-friend history, so removing a friend does not free their number for 
 
 **Load friend details**, in the toolbar above the friends table, fills in missing full
 profiles: it fetches only friends whose full profile was never loaded and reuses saved
-copies. It asks you to confirm first and has a 1-minute cooldown after finishing or being
-canceled, with a countdown on the button.
+copies. It also loads the bio and bio links of friends whose bio was not checked in the last
+12 hours, and the friends list and the Player List then show the stored links. It asks you
+to confirm first and has a 1-minute cooldown after finishing or being canceled, with a
+countdown on the button.
 The arrow beside it opens **Refresh all friend profiles**, which is also in the
 bottom-right sidebar settings popover, beside **Refresh friends list**. Both places ask you
 to confirm that the refresh can take a while and should be allowed to finish once started,

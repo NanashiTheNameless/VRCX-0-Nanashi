@@ -7,14 +7,16 @@ import {
 } from '@/components/dialogs/user-dialog/userDialogProfileAppearance';
 import { FadeInImage } from '@/components/media/FadeInImage';
 import { entityQueryPolicies } from '@/lib/entityQueryCache';
+import { useWindowAway } from '@/lib/useWindowAway';
 import { cn } from '@/lib/utils';
 import type { ProfileDecorationEquipSlot } from '@/platform/tauri/bindings';
 import vrchatMediaRepository, {
     type InventoryItemRecord
 } from '@/repositories/vrchatMediaRepository';
+import { useDialogStore } from '@/state/dialogStore';
 import { usePreferencesStore } from '@/state/preferencesStore';
 
-const DECORATION_FADE_OUT_MS = 500;
+export const DECORATION_FADE_OUT_MS = 500;
 
 function useProfileDecorationItem(
     itemType: ProfileDecorationEquipSlot,
@@ -55,7 +57,8 @@ function DecorationImage({
         (animated &&
             window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ===
                 true);
-    const playing = animated && !reducedMotion;
+    const windowAway = useWindowAway();
+    const playing = animated && !reducedMotion && !windowAway;
     const [fadingOut, setFadingOut] = useState(false);
     const [wasPlaying, setWasPlaying] = useState(playing);
     if (wasPlaying !== playing) {
@@ -117,6 +120,13 @@ function DecorationImage({
     );
 }
 
+export function useUnobscuredDecorationActive(active: boolean): boolean {
+    const entityDialogOpen = useDialogStore(
+        (state) => state.activeDialog !== null
+    );
+    return active && !entityDialogOpen;
+}
+
 export function useDecorationHover() {
     const [hoverTarget, setHoverTarget] = useState<Element | null>(null);
 
@@ -147,6 +157,14 @@ export function useDecorationHover() {
         hoverProps: {
             onPointerEnter: (event: PointerEvent<HTMLElement>) =>
                 setHoverTarget(event.currentTarget),
+            onPointerMove: (event: PointerEvent<HTMLElement>) => {
+                if (
+                    event.target instanceof Node &&
+                    event.currentTarget.contains(event.target)
+                ) {
+                    setHoverTarget(event.currentTarget);
+                }
+            },
             onPointerLeave: () => setHoverTarget(null)
         }
     };

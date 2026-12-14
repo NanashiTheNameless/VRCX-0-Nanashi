@@ -40,6 +40,7 @@ import {
     EntityLinkFactRow,
     EntityOverviewCard
 } from '../../EntityDialogScaffold';
+import { useProfileDecorationPlayback } from '../useProfileDecorationPlayback';
 import type {
     resolveFriendRequestState,
     resolvePlatformMeta
@@ -755,8 +756,10 @@ export function UserDialogHeaderSection({
     const collapseHeaderMedia =
         !hasHeaderMedia && (loadStatus === 'ready' || loadStatus === 'error');
     const fallbackInitial = Array.from(copyableDisplayName)[0] ?? '';
+    const decorationPlayback = useProfileDecorationPlayback(profile.id ?? '');
     return (
         <EntityOverviewCard
+            {...decorationPlayback.hoverProps}
             style={profileBackgroundStyle}
             className={cn(
                 'relative isolate overflow-hidden',
@@ -776,6 +779,7 @@ export function UserDialogHeaderSection({
                             ? profileAppearance.iconFrame
                             : undefined
                     }
+                    iconFrameAnimated={decorationPlayback.active}
                     onBannerClick={onImageClick}
                     onOpenUserIcon={onOpenUserIcon}
                     userIconLabel={t('dialog.user.action.open_user_icon')}
@@ -789,6 +793,7 @@ export function UserDialogHeaderSection({
                         ? profileAppearance.profileEffect
                         : undefined
                 }
+                animated={decorationPlayback.active}
                 className="absolute inset-x-0 top-0 z-20 aspect-[4/5] overflow-hidden rounded-t-lg"
                 imageClassName="object-cover"
             />
@@ -800,6 +805,7 @@ export function UserDialogHeaderSection({
                     >
                         <UserDialogProfileDecorationImage
                             item={nameplateEffect}
+                            animated={decorationPlayback.active}
                             className="absolute inset-0 z-0"
                             imageClassName="object-cover"
                         />
