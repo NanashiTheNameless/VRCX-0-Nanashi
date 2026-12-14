@@ -53,6 +53,7 @@ it.each([
                 onSendInviteResponseWithMessage: vi.fn(),
                 onSendNotificationResponse: vi.fn(),
                 onDeleteNotification: vi.fn(),
+                onOpenGroupModeration: vi.fn(),
                 onOpenImagePreview: vi.fn(),
                 onOpenLink: vi.fn()
             }
