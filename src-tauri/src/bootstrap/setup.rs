@@ -91,13 +91,6 @@ pub fn init_tls_crypto_provider() {
     vrcx_0_core::tls::install_crypto_provider();
 }
 
-pub fn updater_public_key() -> String {
-    match option_env!("TAURI_UPDATER_PUBLIC_KEY") {
-        Some(value) if !value.trim().is_empty() => value.to_string(),
-        _ => "TAURI_UPDATER_PUBLIC_KEY_NOT_CONFIGURED".to_string(),
-    }
-}
-
 pub fn app_update_build_label() -> String {
     option_env!("VRCX_0_BUILD_LABEL")
         .unwrap_or("")
