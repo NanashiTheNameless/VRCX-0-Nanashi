@@ -63,7 +63,9 @@ Settings > System > VRChat behavior:
   OVR Toolkit and text-to-speech are off, and game-based automation, Discord status, screenshot
   info and crash relaunch are off. Desktop notifications and the Desktop Overlay keep working.
   Turn it on before launching VRChat; if VRChat is already running, recording stops from the
-  next room.
+  next room. When VRChat on this PC is playing a different account that is saved in the
+  account menu with its login, the Game Isolation card in the status bar also offers
+  **Switch to <name>**, which closes the card and signs in as that account instead.
 
 ## Storage and cleanup
 
