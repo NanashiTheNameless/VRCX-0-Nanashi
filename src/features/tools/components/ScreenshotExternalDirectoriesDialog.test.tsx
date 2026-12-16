@@ -39,13 +39,14 @@ it('allows removing a folder during a scan and explains on-demand downloads', as
     );
     render(
         <ScreenshotExternalDirectoriesDialog
+            open
+            onClose={vi.fn()}
             directories={[{ path, online: true, overlapsPrimary: false }]}
             scanRunning
             onChange={onChange}
         />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: copy.title }));
     expect(
         screen.getByRole('dialog', {
             name: copy.title,
@@ -65,4 +66,30 @@ it('allows removing a folder during a scan and explains on-demand downloads', as
         path
     );
     await waitFor(() => expect(onChange).toHaveBeenCalledOnce());
+});
+
+it('clears an earlier error when the dialog opens again', async () => {
+    const path = '/photos/archive';
+    vi.mocked(commands.appRemoveScreenshotExternalDirectory).mockRejectedValue(
+        new Error('boom')
+    );
+    const dialog = (open: boolean) => (
+        <ScreenshotExternalDirectoriesDialog
+            open={open}
+            onClose={vi.fn()}
+            directories={[{ path, online: true, overlapsPrimary: false }]}
+            scanRunning={false}
+            onChange={vi.fn(async () => {})}
+        />
+    );
+    const { rerender } = render(dialog(true));
+    fireEvent.click(
+        screen.getByRole('button', {
+            name: copy.remove_directory.replace('{path}', path)
+        })
+    );
+    await screen.findByText(copy.failed);
+    rerender(dialog(false));
+    rerender(dialog(true));
+    expect(screen.queryByText(copy.failed)).toBeNull();
 });

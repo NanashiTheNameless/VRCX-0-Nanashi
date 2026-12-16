@@ -121,7 +121,7 @@ const feed = {
         search: string,
         filters: FeedFilter[],
         vipList: string[],
-        maxEntries: number = DEFAULT_SEARCH_LIMIT,
+        maxEntries: number,
         dateFrom: string = '',
         dateTo: string = '',
         userId: string = '',
@@ -145,6 +145,10 @@ const feed = {
             maxRows: maxEntries
         } satisfies FeedSearchQueryInput;
         return commands.appFeedSearchQuery(query);
+    },
+
+    async searchFeedPage(options: Omit<FeedRowsQueryOptions, 'mode'>) {
+        return queryFeedRows({ ...options, mode: 'search' });
     },
 
     async queryFeedLatest({

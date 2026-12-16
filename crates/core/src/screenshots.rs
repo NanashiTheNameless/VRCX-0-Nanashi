@@ -13,7 +13,10 @@ pub struct ScreenshotMetadata {
     pub version: i32,
     pub author: AuthorDetail,
     pub world: WorldDetail,
+    #[serde(default)]
     pub players: Vec<PlayerDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inferred_from_history: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub timestamp: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -37,6 +40,14 @@ pub struct ScreenshotLibraryScanStatus {
     pub deleted: u32,
     pub error: Option<String>,
     pub last_scan_at: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenshotBackfillProgress {
+    pub id: u32,
+    pub processed: u32,
+    pub total: u32,
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, specta::Type)]
@@ -377,10 +388,15 @@ impl ScreenshotMetadata {
 }
 
 pub fn parse_vrc_image(xml_string: &str) -> ScreenshotMetadata {
-    let idx = match xml_string.find("<x:xmpmeta") {
-        Some(i) => i,
-        None => return ScreenshotMetadata::default(),
-    };
+    read_xmp(xml_string, false).unwrap_or_default()
+}
+
+pub fn checked_vrc_image(xml_string: &str) -> Option<ScreenshotMetadata> {
+    read_xmp(xml_string, true)
+}
+
+fn read_xmp(xml_string: &str, strict: bool) -> Option<ScreenshotMetadata> {
+    let idx = xml_string.find("<x:xmpmeta")?;
     let xml = &xml_string[idx..];
 
     let mut creator_tool: Option<String> = None;
@@ -427,18 +443,23 @@ pub fn parse_vrc_image(xml_string: &str) -> ScreenshotMetadata {
                     _ => {}
                 }
             }
-            Ok(Event::Eof) => break,
-            Err(_) => break,
+            Ok(Event::End(e)) if e.name().as_ref() == "x:xmpmeta" => break,
+            Ok(Event::Eof) | Err(_) if strict => return None,
+            Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
         buf.clear();
     }
 
-    if author_id.is_none() {
+    if author_id.is_none()
+        && author_name
+            .as_ref()
+            .is_some_and(|name| name.starts_with("usr_"))
+    {
         author_id = author_name.take();
     }
 
-    ScreenshotMetadata {
+    Some(ScreenshotMetadata {
         application: creator_tool,
         version: 1,
         author: AuthorDetail {
@@ -453,7 +474,7 @@ pub fn parse_vrc_image(xml_string: &str) -> ScreenshotMetadata {
         timestamp: date_time,
         note,
         ..Default::default()
-    }
+    })
 }
 
 pub fn parse_lfs_picture(metadata_string: &str) -> ScreenshotMetadata {
@@ -683,15 +704,19 @@ static VRCHAT_FILE_NAME_TIME: LazyLock<Regex> = LazyLock::new(|| {
 
 /// In epoch seconds. VRChat writes the file name in the PC's own timezone.
 pub fn screenshot_captured_at(timestamp: Option<&str>, file_name: &str, modified_at: i64) -> i64 {
-    captured_at_in(&chrono::Local, timestamp, file_name, modified_at)
+    screenshot_capture_time(timestamp, file_name).unwrap_or(modified_at)
+}
+
+/// In epoch seconds, or `None` when neither the metadata nor the file name has a time.
+pub fn screenshot_capture_time(timestamp: Option<&str>, file_name: &str) -> Option<i64> {
+    captured_at_in(&chrono::Local, timestamp, file_name)
 }
 
 fn captured_at_in<Tz: chrono::TimeZone>(
     tz: &Tz,
     timestamp: Option<&str>,
     file_name: &str,
-    modified_at: i64,
-) -> i64 {
+) -> Option<i64> {
     timestamp
         .and_then(|value| chrono::DateTime::parse_from_rfc3339(value.trim()).ok())
         .map(|value| value.timestamp())
@@ -699,7 +724,6 @@ fn captured_at_in<Tz: chrono::TimeZone>(
             file_name_local_time(file_name)
                 .map(|local| crate::game_log_parser::log_time_to_utc(tz, local).timestamp())
         })
-        .unwrap_or(modified_at)
 }
 
 fn file_name_local_time(file_name: &str) -> Option<chrono::NaiveDateTime> {

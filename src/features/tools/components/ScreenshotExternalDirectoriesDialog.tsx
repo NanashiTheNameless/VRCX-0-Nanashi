@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -14,17 +14,20 @@ import {
     DialogDescription,
     DialogFooter,
     DialogHeader,
-    DialogTitle,
-    DialogTrigger
+    DialogTitle
 } from '@/ui/shadcn/dialog';
 
 const strings = 'dialog.screenshot_metadata.external_directories';
 
 export function ScreenshotExternalDirectoriesDialog({
+    open,
+    onClose,
     directories,
     scanRunning,
     onChange
 }: {
+    open: boolean;
+    onClose: () => void;
     directories: readonly ScreenshotExternalDirectory[];
     scanRunning: boolean;
     onChange: () => Promise<void>;
@@ -32,6 +35,10 @@ export function ScreenshotExternalDirectoriesDialog({
     const { t } = useTranslation();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+
+    useEffect(() => {
+        if (open) setError('');
+    }, [open]);
 
     async function update(
         operation: () => Promise<ScreenshotExternalDirectoryChange | null>
@@ -59,15 +66,11 @@ export function ScreenshotExternalDirectoriesDialog({
 
     return (
         <Dialog
-            onOpenChange={(open) => {
-                if (open) setError('');
+            open={open}
+            onOpenChange={(value) => {
+                if (!value) onClose();
             }}
         >
-            <DialogTrigger
-                render={<Button type="button" size="sm" variant="outline" />}
-            >
-                {t(strings + '.title')}
-            </DialogTrigger>
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>{t(strings + '.title')}</DialogTitle>

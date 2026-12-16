@@ -89,7 +89,9 @@ The [safety watchlists](FEATURES.md) also mark suspicious links and known player
 
 The instances you, or a user you pick, have been in.
 
-- **Search** mode lists instances by date range, for you or for a selected user.
+- **Search** mode lists instances by date range, for you or for a selected user. The user
+  picker also finds people you have only met in game (from your local game log), with when you
+  last saw them.
 - **Day** mode shows one day at a time, with an activity chart of online time you can expand.
   Its settings let you change the bar width and show or hide solo instances and instances
   without friends.

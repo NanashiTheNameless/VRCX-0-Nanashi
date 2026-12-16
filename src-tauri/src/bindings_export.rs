@@ -36,7 +36,9 @@ use vrcx_0_assistant::{
     AssistantTurnEntitiesEvent,
 };
 use vrcx_0_core::realtime::RealtimeWsStatusPayload;
-use vrcx_0_core::screenshots::{ScreenshotExportProgress, ScreenshotLibraryScanStatus};
+use vrcx_0_core::screenshots::{
+    ScreenshotBackfillProgress, ScreenshotExportProgress, ScreenshotLibraryScanStatus,
+};
 use vrcx_0_host_desktop::tts::TtsVoice;
 use vrcx_0_integration_api::{IntegrationApiStartFailedPayload, IntegrationApiStatus};
 use vrcx_0_mcp::McpServerStatus;
@@ -83,6 +85,7 @@ struct BackendRuntimeEventPayloadMap {
     mutual_graph_fetch_status: MutualGraphFetchStatus,
     screenshot_library_scan_status: ScreenshotLibraryScanStatus,
     screenshot_export_progress: ScreenshotExportProgress,
+    screenshot_backfill_progress: ScreenshotBackfillProgress,
     shared_collection_import_status: SharedCollectionImportStatus,
     note_export_status: NoteExportStatus,
     friend_profile_load_status: FriendProfileLoadStatusPayload,
@@ -439,6 +442,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::local::game_log::app__game_log_previous_instances_by_world_id,
             commands::local::game_log::app__game_log_sessions_query,
             commands::local::game_log::app__instance_history_query,
+            commands::local::game_log::app__seen_players_search,
             commands::local::player_list::app__player_list_current_snapshot,
             commands::local::player_list::app__instance_activity_dates_get,
             commands::local::player_list::app__instance_activity_rows_get,
@@ -839,6 +843,12 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::host::media::app__resize_image_to_fit_limits,
             commands::host::screenshots::app__get_extra_screenshot_data,
             commands::host::screenshots::app__get_screenshot_metadata,
+            commands::host::screenshots::app__screenshot_backfill_accounts,
+            commands::host::screenshots::app__pick_screenshot_backfill_folder,
+            commands::host::screenshots::app__preview_screenshot_backfill,
+            commands::host::screenshots::app__cancel_screenshot_backfill_check,
+            commands::host::screenshots::app__run_screenshot_backfill,
+            commands::host::screenshots::app__cancel_screenshot_backfill,
             commands::host::screenshots::app__start_screenshot_library_scan,
             commands::host::screenshots::app__get_screenshot_library_status,
             commands::host::screenshots::app__get_screenshot_folder_tree,

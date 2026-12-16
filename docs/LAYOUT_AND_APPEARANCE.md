@@ -54,7 +54,7 @@ The sidebar lists your friends and groups in tabs.
   **Possibly Offline**.
 - **Groups** shows your groups' open instances.
 - Its settings can group friends in the same instance, split favorites by favorite group, also
-  show grouped friends in other sections, place the same-instance section above favorites,
+  show grouped friends in other sections (on by default), place the same-instance section above favorites,
   switch to a **Compact Friend List** with smaller rows, and sort by up to three rules in turn
   (by default: private friends at the bottom, then status, then name).
 - **Customize tabs** reorders the tabs and adds your own tabs built from VRChat or local
@@ -69,9 +69,10 @@ The sidebar lists your friends and groups in tabs.
   after completion or cancellation. The confirmation explains that the job can take a while
   and should be allowed to finish once started.
 - The **Notification Center** in the sidebar shows recent notifications grouped by Needs
-  Action, Activity and System, with **Join now**, mark as read and mark all read. Group change
-  notifications have a **Clear** button that removes them from the drawer, and mark all read
-  removes them too; they stay on the Notifications page.
+  Action, Activity and System, with **Join now**, mark as read and a **Mark all read** button in
+  its header. Its **...** menu has **Refresh** and **View notification history** (the
+  Notifications page). Group change notifications have a **Clear** button that removes them
+  from the drawer, and mark all read removes them too; they stay on the Notifications page.
 
 ## Sidebar Mode
 

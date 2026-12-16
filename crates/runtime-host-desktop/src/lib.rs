@@ -102,7 +102,7 @@ pub use profile_backup::{
 pub use proxy_connectivity::test_proxy_connectivity;
 pub use recap_music::RecapMusicRuntime;
 pub use registry_backup::HostRegistryBackupActions;
-pub use screenshot::DesktopScreenshotRuntime;
+pub use screenshot::{DesktopScreenshotRuntime, ScreenshotBackfillReport};
 pub use social::DesktopSocialRuntime;
 pub use startup_bootstrap::{system_culture, system_language, StartupBootstrapSnapshot};
 pub use state::follow_share;

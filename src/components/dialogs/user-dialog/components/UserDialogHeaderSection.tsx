@@ -808,6 +808,7 @@ export function UserDialogHeaderSection({
                             animated={decorationPlayback.active}
                             className="absolute inset-0 z-0"
                             imageClassName="object-cover"
+                            staticResolution={256}
                         />
                         <CardTitle
                             className={cn(

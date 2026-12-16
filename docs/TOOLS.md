@@ -18,7 +18,18 @@ top of the page, or pinned to the left navigation as its own item.
   contains the VRChat photos folder is not used, and an unplugged or unreachable folder shows
   as **Offline** with its photos kept in the list. If a folder syncs with OneDrive or another
   cloud drive, scanning it downloads all of its photos to the PC. A folder can be removed even
-  while a scan runs.
+  while a scan runs. Search and the library buttons sit in the page's title row.
+  **Fill in missing players** adds player lists from your local game history to photos that
+  have none. Pick the main screenshot folder or an external one (with **Include subfolders**
+  if you like) and the account whose history to use; photos without an author are recorded as
+  taken by that account. **Check photos** matches each photo's capture time to the visit you
+  were in, and lists what can be updated and what is skipped and why (no game history for that
+  time, capture time unknown, already has players, taken by an account not on this PC, not a
+  PNG, damaged). History exists only if VRCX-0-Nanashi was running when you took the photo, or
+  if it was imported from VRCX or VRCX-0. Nothing changes until you confirm. Updating writes
+  into the original PNG files, keeping their file dates; each photo is saved as soon as it is
+  done, and **Stop** keeps the ones already updated. Both the check and the update can be
+  stopped. Players added this way are marked **Inferred from history** in the details.
 - **Gallery**: your VRChat photos, profile icons and prints. Upload (Ctrl+V pastes an image),
   crop, select and delete. Favorite prints show a star.
 - **Inventory**: your emojis, stickers, items and cosmetics. **Redeem** takes a code VRChat

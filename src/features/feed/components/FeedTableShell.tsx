@@ -41,6 +41,7 @@ type FeedTableShellProps = {
     emptyFilterModel: FeedEmptyFilterModel;
     favoritesOnly: boolean;
     filterCommands: LogFilterCommands;
+    hasMore: boolean;
     isFavoritesLoaded: boolean;
     loadStatus: FeedLoadStatus;
     loadingPreviousInstancesKey: string;
@@ -62,6 +63,7 @@ export function FeedTableShell({
     emptyFilterModel,
     favoritesOnly,
     filterCommands,
+    hasMore,
     isFavoritesLoaded,
     loadStatus,
     loadingPreviousInstancesKey,
@@ -209,15 +211,20 @@ export function FeedTableShell({
 
             <PageFooter>
                 <div className="text-muted-foreground text-sm">
-                    {rows.length} {t('view.feed.label.rows')}
-                    {favoritesOnly
-                        ? ` · ${t('view.feed.label.favorites_only')}`
-                        : ''}
+                    {[
+                        hasMore
+                            ? ''
+                            : `${rows.length} ${t('view.feed.label.rows')}`,
+                        favoritesOnly ? t('view.feed.label.favorites_only') : ''
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
                 </div>
                 <DataTablePagination
                     table={table}
                     pageIndex={table.state.pagination.pageIndex}
                     pageCount={table.getPageCount() || 1}
+                    totalPagesKnown={!hasMore}
                     pageSize={pagination.pageSize}
                     pageSizes={pageSizes}
                     pageSizeLabel={t('table.pagination.rows_per_page')}

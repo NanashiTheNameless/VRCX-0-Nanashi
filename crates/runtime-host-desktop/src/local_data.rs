@@ -55,6 +55,7 @@ use vrcx_0_contracts::mutual_graph::MutualGraphSnapshotOutput;
 use vrcx_0_contracts::notifications::{NotificationListItemOutput, NotificationListQueryInput};
 use vrcx_0_contracts::player_list::InstanceActivityRowOutput;
 use vrcx_0_contracts::profile_bio::ProfileBioOutput;
+use vrcx_0_contracts::social_aggregates::ResolvedUserRow;
 use vrcx_0_contracts::vrchat_api::VrchatResponse;
 use vrcx_0_contracts::{
     AvatarCacheOutput, AvatarTagInput, AvatarTagOutput, AvatarTagsPatchInput,
@@ -216,7 +217,7 @@ impl LocalDataRuntime {
         self.realtime.query_feed_latest(query)
     }
 
-    pub fn query_feed_search(&self, query: FeedSearchQueryInput) -> Result<Vec<FeedRowOutput>> {
+    pub fn query_feed_search(&self, query: FeedSearchQueryInput) -> Result<FeedReadModelOutput> {
         self.realtime.query_feed_search(query)
     }
 
@@ -650,6 +651,15 @@ impl LocalDataRuntime {
             &self.current_owner(),
             input,
         )
+    }
+
+    pub fn seen_players_search(
+        &self,
+        name_query: String,
+        limit: i64,
+    ) -> Result<Vec<ResolvedUserRow>> {
+        self.store
+            .seen_players_search(&self.current_owner(), name_query, limit)
     }
 
     pub fn instance_history_query(

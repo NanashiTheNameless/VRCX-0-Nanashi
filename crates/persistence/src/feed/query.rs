@@ -411,6 +411,7 @@ pub fn feed_latest_query(
     let persisted_cursor = rows.last().and_then(feed_cursor_from_row);
     let persisted_has_more =
         include_persisted_rows && query.max_rows > 0 && rows.len() >= query.max_rows as usize;
+    let live_entries = live_entries_within_page(&rows, live_entries, persisted_has_more);
     let context = FeedLiveQueryParts {
         current_user_id: &query.user_id,
         filters: &query.filters,
@@ -422,7 +423,7 @@ pub fn feed_latest_query(
         scoped_user_ids: &query.scoped_user_ids,
         excluded_user_ids: &query.excluded_user_ids,
         location_hidden_user_ids: &query.location_hidden_user_ids,
-        max_rows: query.max_rows,
+        max_rows: 0,
     };
     let mut output = merge_feed_rows_with_live(rows, &live_entries, 0, context);
     output.max_sequence = watermark.max(output.max_sequence);
@@ -472,6 +473,10 @@ pub fn feed_search_query(
     } else {
         Vec::new()
     };
+    let persisted_cursor = rows.last().and_then(feed_cursor_from_row);
+    let persisted_has_more =
+        include_persisted_rows && query.max_rows > 0 && rows.len() >= query.max_rows as usize;
+    let live_entries = live_entries_within_page(&rows, live_entries, persisted_has_more);
     let context = FeedLiveQueryParts {
         current_user_id: &query.user_id,
         filters: &query.filters,
@@ -483,11 +488,31 @@ pub fn feed_search_query(
         scoped_user_ids: &query.scoped_user_ids,
         excluded_user_ids: &query.excluded_user_ids,
         location_hidden_user_ids: &query.location_hidden_user_ids,
-        max_rows: query.max_rows,
+        max_rows: 0,
     };
     let mut output = merge_feed_rows_with_live(rows, &live_entries, 0, context);
     output.max_sequence = watermark.max(output.max_sequence);
+    output.persisted_cursor = persisted_cursor;
+    output.persisted_has_more = persisted_has_more;
     Ok(output)
+}
+
+fn live_entries_within_page(
+    rows: &[FeedRowOutput],
+    live_entries: Vec<FeedLiveEntryInput>,
+    persisted_has_more: bool,
+) -> Vec<FeedLiveEntryInput> {
+    let Some(boundary) = rows
+        .last()
+        .and_then(|row| row.created_at)
+        .filter(|_| persisted_has_more)
+    else {
+        return live_entries;
+    };
+    live_entries
+        .into_iter()
+        .filter(|live| live.entry.created_at() >= boundary)
+        .collect()
 }
 
 const FEED_GPS_SOURCE_RANK: i64 = 60;

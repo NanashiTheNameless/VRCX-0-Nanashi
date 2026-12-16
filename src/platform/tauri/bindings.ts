@@ -1083,7 +1083,9 @@ export const commands = {
             query
         }),
     appFeedSearchQuery: (query: FeedSearchQueryInput) =>
-        __TAURI_INVOKE<FeedRowOutput[]>('app__feed_search_query', { query }),
+        __TAURI_INVOKE<FeedReadModelOutput>('app__feed_search_query', {
+            query
+        }),
     appFeedRowsQuery: (query: FeedRowsQueryInput) =>
         __TAURI_INVOKE<FeedRowOutput[]>('app__feed_rows_query', { query }),
     appGameLogEntriesAdd: (kind: GameLogWriteKind, entries: JsonValue[]) =>
@@ -1133,6 +1135,11 @@ export const commands = {
             'app__instance_history_query',
             { input }
         ),
+    appSeenPlayersSearch: (nameQuery: string, limit: number) =>
+        __TAURI_INVOKE<ResolvedUserRow[]>('app__seen_players_search', {
+            nameQuery,
+            limit
+        }),
     appPlayerListCurrentSnapshot: (currentLocation: string) =>
         __TAURI_INVOKE<PlayerListSnapshotOutput>(
             'app__player_list_current_snapshot',
@@ -2836,6 +2843,30 @@ export const commands = {
         }),
     appGetScreenshotMetadata: (path: string) =>
         __TAURI_INVOKE<string>('app__get_screenshot_metadata', { path }),
+    appScreenshotBackfillAccounts: () =>
+        __TAURI_INVOKE<{ [key in string]: string }>(
+            'app__screenshot_backfill_accounts'
+        ),
+    appPickScreenshotBackfillFolder: () =>
+        __TAURI_INVOKE<string | null>('app__pick_screenshot_backfill_folder'),
+    appPreviewScreenshotBackfill: (
+        folder: string,
+        includeSubfolders: boolean,
+        account: string
+    ) =>
+        __TAURI_INVOKE<ScreenshotBackfillReport | null>(
+            'app__preview_screenshot_backfill',
+            { folder, includeSubfolders, account }
+        ),
+    appCancelScreenshotBackfillCheck: () =>
+        __TAURI_INVOKE<null>('app__cancel_screenshot_backfill_check'),
+    appRunScreenshotBackfill: (id: number) =>
+        __TAURI_INVOKE<ScreenshotBackfillReport>(
+            'app__run_screenshot_backfill',
+            { id }
+        ),
+    appCancelScreenshotBackfill: (id: number) =>
+        __TAURI_INVOKE<null>('app__cancel_screenshot_backfill', { id }),
     appStartScreenshotLibraryScan: (force: boolean | null) =>
         __TAURI_INVOKE<ScreenshotLibraryScanStatus>(
             'app__start_screenshot_library_scan',
@@ -4225,6 +4256,7 @@ export type BackendRuntimeEventPayloadMap = {
     mutualGraphFetchStatus: MutualGraphFetchStatus;
     screenshotLibraryScanStatus: ScreenshotLibraryScanStatus;
     screenshotExportProgress: ScreenshotExportProgress;
+    screenshotBackfillProgress: ScreenshotBackfillProgress;
     sharedCollectionImportStatus: SharedCollectionImportStatus;
     noteExportStatus: NoteExportStatus;
     friendProfileLoadStatus: FriendProfileLoadStatusPayload;
@@ -6036,6 +6068,17 @@ export type GameLogQuery =
           };
       }
     | {
+          kind: 'searchPage';
+          params: {
+              search?: string;
+              currentUserId?: string;
+              filters?: string[];
+              vipList?: string[];
+              limit?: number;
+              cursor?: GameLogRowCursor | null;
+          };
+      }
+    | {
           kind: 'lastVisit';
           params: {
               worldId?: string;
@@ -6182,6 +6225,7 @@ export type GameLogQueryOutput =
     | { kind: 'rowsByLocation'; value: GameLogRowOutput[] }
     | { kind: 'lookupRows'; value: GameLogRowOutput[] }
     | { kind: 'searchRows'; value: GameLogRowOutput[] }
+    | { kind: 'searchPage'; value: GameLogSearchPageOutput }
     | { kind: 'lastVisit'; value: GameLogLastVisitOutput }
     | { kind: 'visitCount'; value: GameLogVisitCountOutput }
     | { kind: 'timeSpentInWorld'; value: GameLogWorldTimeSpentOutput }
@@ -6218,6 +6262,12 @@ export type GameLogQueryOutput =
           value: GameLogPreviousInstanceWorldOutput[];
       };
 
+export type GameLogRowCursor = {
+    createdAt: number;
+    sourceRank: number;
+    rowId: number;
+};
+
 export type GameLogRowOutput = {
     rowId: number;
     created_at: number;
@@ -6236,6 +6286,11 @@ export type GameLogRowOutput = {
     resourceUrl?: string | null;
     data?: string | null;
     message?: string | null;
+};
+
+export type GameLogSearchPageOutput = {
+    rows: GameLogRowOutput[];
+    nextCursor: GameLogRowCursor | null;
 };
 
 export type GameLogSessionDto = {
@@ -8634,6 +8689,15 @@ export type ResolvedFriendLogName = {
     displayName: string;
 };
 
+export type ResolvedUserRow = {
+    userId: string;
+    displayName: string;
+    matchedName: string;
+    isFriend: boolean;
+    encounterCount: number;
+    lastSeen: string;
+};
+
 export type Role = 'user' | 'assistant' | 'tool_call' | 'tool_result';
 
 export type RuntimeGameLogEventPayload = {
@@ -8825,6 +8889,28 @@ export type SavedLoginParamsSnapshot = {
     username: string;
 };
 
+export type ScreenshotBackfillProgress = {
+    id: number;
+    processed: number;
+    total: number;
+};
+
+export type ScreenshotBackfillReport = {
+    id: number;
+    directory: string;
+    eligible: number;
+    unsupported: number;
+    damaged: number;
+    hasPlayers: number;
+    missingTime: number;
+    unknownAuthor: number;
+    noHistory: number;
+    written: number;
+    failed: number;
+    skipped: number;
+    remaining: number;
+};
+
 export type ScreenshotExportProgress = {
     running: boolean;
     finalizing: boolean;
@@ -8917,7 +9003,8 @@ export type ScreenshotMetadata = {
     version?: number;
     author: AuthorDetail;
     world: WorldDetail;
-    players: PlayerDetail[];
+    players?: PlayerDetail[];
+    inferredFromHistory?: boolean | null;
     timestamp?: string | null;
     note?: string | null;
     pos?: [number | null, number | null, number | null] | null;

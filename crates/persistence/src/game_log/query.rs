@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use sea_query::{Expr, ExprTrait, Order, Query, SqliteQueryBuilder};
 
@@ -288,6 +288,37 @@ pub fn get_user_id_from_display_name(
         .and_then(|value| value.as_str())
         .unwrap_or_default()
         .to_string())
+}
+
+pub fn screenshot_history_accounts(
+    db: &DatabaseService,
+) -> Result<BTreeMap<String, String>, Error> {
+    if !game_log_location_table_exists(db)? {
+        return Ok(BTreeMap::new());
+    }
+    let mut accounts = BTreeMap::new();
+    for owner in db.execute(
+        "SELECT id, user_id FROM owners WHERE user_id <> '' ORDER BY id",
+        &Default::default(),
+    )? {
+        let user_id = row_string(&owner, 1);
+        let args = ParamsBuilder::new()
+            .set("ownerId", row_i64(&owner, 0))
+            .set("userId", user_id.as_str())
+            .build();
+        let display_name = db
+            .execute(
+                "SELECT display_name FROM gamelog_join_leave
+                 WHERE owner_id = @ownerId AND user_id = @userId AND display_name <> ''
+                 ORDER BY created_at DESC, id DESC LIMIT 1",
+                &args,
+            )?
+            .first()
+            .map(|row| row_string(row, 0))
+            .unwrap_or_default();
+        accounts.insert(user_id, display_name);
+    }
+    Ok(accounts)
 }
 
 pub fn get_location_before_or_at(
@@ -773,6 +804,33 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.path);
         }
+    }
+
+    #[test]
+    fn screenshot_history_accounts_only_use_each_owners_own_display_name() -> Result<(), Error> {
+        let dir = TestDir::new("screenshot-history-accounts");
+        let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;
+        ensure_game_log_tables(&db)?;
+        db.execute_non_query(
+            "INSERT INTO owners (id, user_id) VALUES (1, 'usr_a'), (2, 'usr_b')",
+            &Default::default(),
+        )?;
+        db.execute_non_query(
+            "INSERT INTO gamelog_join_leave (owner_id, created_at, type, display_name, location, user_id, time)
+             VALUES (1, 1778720400, 'OnPlayerJoined', 'Alice', 'wrld_test:1', 'usr_a', 0),
+                    (1, 1778720460, 'OnPlayerJoined', 'Bob', 'wrld_test:1', 'usr_b', 0),
+                    (2, 1778720520, 'OnPlayerJoined', 'Other name', 'wrld_test:2', 'usr_a', 0)",
+            &Default::default(),
+        )?;
+
+        assert_eq!(
+            screenshot_history_accounts(&db)?,
+            BTreeMap::from([
+                ("usr_a".into(), "Alice".into()),
+                ("usr_b".into(), String::new())
+            ])
+        );
+        Ok(())
     }
 
     #[test]

@@ -46,6 +46,7 @@ type UseFeedRowsOptions = {
     favoritesOnly: boolean;
     scopedUserIds: readonly string[];
     preferencesReady: boolean;
+    loadAllSearchResults: boolean;
 };
 
 export function useFeedRows({
@@ -55,7 +56,8 @@ export function useFeedRows({
     deferredSearchQuery,
     favoritesOnly,
     scopedUserIds,
-    preferencesReady
+    preferencesReady,
+    loadAllSearchResults
 }: UseFeedRowsOptions) {
     const currentUserId = useRuntimeStore((state) => state.auth.currentUserId);
     const isFavoritesLoaded = useSessionStore(
@@ -404,7 +406,7 @@ export function useFeedRows({
         setLoadStatus('running');
         if (searchMode) {
             feedRepository
-                .queryFeed({
+                .queryFeedSearch({
                     userId: currentUserId,
                     search: deferredSearchQuery,
                     filters: activeFilters,
@@ -414,14 +416,22 @@ export function useFeedRows({
                     scopedUserIds,
                     dateFrom: toIsoRangeStart(dateFrom),
                     dateTo: toIsoRangeEnd(dateTo),
-                    favoritesOnly
+                    favoritesOnly,
+                    maxRows: loadAllSearchResults ? undefined : FEED_PAGE_SIZE
                 })
-                .then((searchRows) => {
+                .then((result) => {
                     if (requestIdRef.current !== requestId) {
                         return;
                     }
-                    rowsRef.current = searchRows;
-                    setRows(searchRows);
+                    cursorRef.current = result.persistedCursor ?? null;
+                    setHasMore(
+                        !loadAllSearchResults &&
+                            !feedPersistenceDisabled &&
+                            result.persistedHasMore === true &&
+                            cursorRef.current !== null
+                    );
+                    rowsRef.current = result.rows;
+                    setRows(result.rows);
                     setLoadStatus('ready');
                 })
                 .catch((error: unknown) => {
@@ -513,6 +523,7 @@ export function useFeedRows({
         isFavoritesLoaded,
         latestReloadToken,
         friendLogRevision,
+        loadAllSearchResults,
         preferencesReady,
         searchMode,
         scopedUserIds,
@@ -587,7 +598,6 @@ export function useFeedRows({
     const loadOlder = useCallback(() => {
         const cursor = cursorRef.current;
         if (
-            searchMode ||
             loadingOlder ||
             loadStatus !== 'ready' ||
             !hasMore ||
@@ -602,10 +612,14 @@ export function useFeedRows({
         feedRepository
             .queryFeedPage({
                 userId: currentUserId,
+                search: deferredSearchQuery,
                 filters: activeFilters,
                 excludedFavoriteUserIds: hiddenExcludedUserIds,
                 locationHiddenUserIds: hiddenUserIds,
                 favoriteUserIds,
+                scopedUserIds,
+                dateFrom: toIsoRangeStart(dateFrom),
+                dateTo: toIsoRangeEnd(dateTo),
                 favoritesOnly,
                 maxEntries: FEED_PAGE_SIZE,
                 cursor
@@ -619,10 +633,16 @@ export function useFeedRows({
                 setHasMore(
                     nextCursor !== null && pageRows.length >= FEED_PAGE_SIZE
                 );
-                commitRowsToWindow(
-                    appendUniqueFeedRows(rowsRef.current, pageRows),
-                    'oldest'
+                const nextRows = appendUniqueFeedRows(
+                    rowsRef.current,
+                    pageRows
                 );
+                if (searchMode) {
+                    rowsRef.current = nextRows;
+                    setRows(nextRows);
+                    return;
+                }
+                commitRowsToWindow(nextRows, 'oldest');
             })
             .catch((error: unknown) => {
                 if (requestIdRef.current === requestId) {
@@ -639,6 +659,9 @@ export function useFeedRows({
         activeFilters,
         commitRowsToWindow,
         currentUserId,
+        dateFrom,
+        dateTo,
+        deferredSearchQuery,
         favoriteUserIds,
         favoritesOnly,
         feedPersistenceDisabled,
@@ -647,6 +670,7 @@ export function useFeedRows({
         hiddenUserIds,
         loadingOlder,
         loadStatus,
+        scopedUserIds,
         searchMode
     ]);
 
