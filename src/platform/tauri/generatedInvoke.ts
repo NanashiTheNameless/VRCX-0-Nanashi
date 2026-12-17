@@ -1,3 +1,5 @@
+import type { InvokeOptions } from '@tauri-apps/api/core';
+
 import { recordErrorLog } from '../../services/errorLogService';
 import { notifySQLiteError } from '../../shared/sqliteErrorEvents';
 import { normalizePlatformError } from './errors';
@@ -13,9 +15,10 @@ export interface CommandPromise<TResult> extends Promise<TResult> {
 
 export function invoke<TReturn = unknown>(
     command: string,
-    args?: Record<string, unknown>
+    args?: Record<string, unknown>,
+    options?: InvokeOptions
 ): CommandPromise<TReturn> {
-    return invokeTauri<TReturn>(command, args).catch((error) => {
+    return invokeTauri<TReturn>(command, args, options).catch((error) => {
         const normalizedError = normalizePlatformError(
             error,
             `Tauri command failed: ${command}`

@@ -33,6 +33,7 @@ A live and recorded stream of what your friends do. Entries are recorded while t
   or selected favorite groups, optionally excluding some) and entry types. The preset columns
   are Favorites, Location, Profile and Presence; **Restore preset** brings them back. Columns
   can be compact or dense, and you can drag a column's right edge to change its width.
+  Hover over a relative time to see the exact date and time, or over an exact time to see how long ago the entry appeared.
 
 **Searching**: type a friend's name to filter to that friend, or search the whole feed for the
 text. **Favorites only** limits the feed to favorite friends.

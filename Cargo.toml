@@ -16,6 +16,7 @@ members = [
     "crates/media",
     "crates/osc",
     "crates/vrchat-output-log",
+    "crates/vrchat-output-log-js",
     "crates/vrchat-location",
     "crates/runtime-event",
     "crates/contracts",
@@ -123,7 +124,7 @@ slint = { version = "~1.19", default-features = false, features = [
     "std"
 ] }
 slint-build = "~1.19"
-specta = { version = "=2.0.0-rc.26", features = [
+specta = { version = "=2.0.0-rc.28", features = [
     "derive",
     "serde_json",
     "chrono"
