@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="1024" height="1024">
+<defs>
+<mask id="glyph">
+<rect width="220" height="220" fill="white"/>
+<path d="M72,48L136,120M136,48L72,120" fill="none" stroke="black" stroke-width="26" stroke-linecap="round"/>
+<circle cx="190" cy="26" r="42" fill="black"/>
+</mask>
+</defs>
+<g fill="#000000" mask="url(#glyph)">
+<rect x="8" y="12" width="192" height="156" rx="34"/>
+<path d="M132,150L196,150L204,206Z" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+</g>
+<circle cx="190" cy="26" r="28" fill="#000000"/>
+</svg>
