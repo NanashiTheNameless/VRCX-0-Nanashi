@@ -32,6 +32,7 @@ import { userFacingErrorMessage } from '@/lib/errorDisplay';
 import { cn } from '@/lib/utils';
 import type { UserGroupsOverviewGroup } from '@/platform/tauri/bindings';
 import groupProfileRepository from '@/repositories/groupProfileRepository';
+import { toSearchKey } from '@/services/confusables';
 import { convertFileUrlToImageUrl } from '@/services/entityMediaService';
 import { useRuntimeStore } from '@/state/runtimeStore';
 import { Badge } from '@/ui/shadcn/badge';
@@ -54,12 +55,12 @@ export function filterModerationGroups(
     groups: readonly UserGroupsOverviewGroup[],
     search: string
 ) {
-    const query = search.trim().toLowerCase();
+    const query = toSearchKey(search.trim());
     if (!query) {
         return groups;
     }
     return groups.filter((group) =>
-        (group.name || group.groupId).toLowerCase().includes(query)
+        toSearchKey(group.name || group.groupId).includes(query)
     );
 }
 

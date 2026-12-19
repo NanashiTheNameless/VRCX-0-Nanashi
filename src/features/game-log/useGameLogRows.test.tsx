@@ -199,9 +199,9 @@ describe('useGameLogRows', () => {
             ])
         );
         expect(mocks.queryLatestSessions).toHaveBeenLastCalledWith(
-            expect.objectContaining({ limit: 3 })
+            expect.objectContaining({ limit: 3, liveHead: true })
         );
-        expect(result.current.sessions[1]).toBe(grown);
+        expect(result.current.sessions[1]).toEqual(grown);
         expect(result.current.sessions[2]).toBe(loaded[1]);
         expect(result.current.loadStatus).toBe('ready');
     });

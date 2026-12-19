@@ -2,8 +2,9 @@
 
 Every page in the left navigation, what it shows and what you can do there. Most lists have
 a search box, filters, a date range where it makes sense, and keep loading older entries as
-you scroll. Clicking a person, world, avatar or group opens its dialog; see
-[DIALOGS.md](DIALOGS.md).
+you scroll. Name searches in pages and the sidebar also match names written in fancy fonts or
+look-alike letters, so typing `alice` finds it in a decorative font too. Clicking a person,
+world, avatar or group opens its dialog; see [DIALOGS.md](DIALOGS.md).
 
 ## Feed
 

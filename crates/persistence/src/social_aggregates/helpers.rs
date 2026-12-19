@@ -206,7 +206,7 @@ pub(crate) fn append_copresence_window_filter(
     let enter_ms = format!("({leave_ms} - COALESCE(g.time, 0))");
     if let Some(from) = window_bound(time_window, WindowBound::From) {
         sql.push_str(&format!(
-            " AND {leave_ms} > {}",
+            " AND g.created_at > @from AND {leave_ms} > {}",
             window_bound_ms_sql("from")
         ));
         *params = std::mem::take(params).set("from", from);

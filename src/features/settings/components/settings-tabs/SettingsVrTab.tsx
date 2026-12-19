@@ -191,11 +191,13 @@ function SettingsVrTabContent({
     const [draftHmdNotificationOpacity, setDraftHmdNotificationOpacity] =
         useState<number | null>(null);
     const isLinux = hostPlatform === 'linux';
+    const isWindows = hostPlatform === 'windows';
+    const hasVrOverlay = isWindows || isLinux;
     const vrNotificationsEnabled =
         prefs.xsNotifications ||
-        (!isLinux &&
+        (isWindows &&
             (prefs.ovrtHudNotifications || prefs.ovrtWristNotifications)) ||
-        prefs.hmdNotificationsEnabled;
+        (hasVrOverlay && prefs.hmdNotificationsEnabled);
     const hmdNotificationsEnabled = prefs.hmdNotificationsEnabled;
     const wristOverlayEnabled = prefs.wristOverlayEnabled;
     const notificationTimeoutSeconds =
@@ -286,7 +288,7 @@ function SettingsVrTabContent({
                     />
                 </Field>
 
-                {isLinux ? null : (
+                {isWindows ? (
                     <>
                         <Field
                             settingId="vr.notifications.ovrtoolkit-hud"
@@ -322,7 +324,7 @@ function SettingsVrTabContent({
                             />
                         </Field>
                     </>
-                )}
+                ) : null}
 
                 <Field
                     settingId="vr.notifications.filters"
@@ -435,521 +437,613 @@ function SettingsVrTabContent({
                 </Field>
             </SettingsCard>
 
-            <SettingsCard
-                cardId="vr.hmd"
-                title={t('view.settings.vr.hmd_notifications.header')}
-            >
-                <Field
-                    settingId="vr.hmd.enabled"
-                    onReset={() =>
-                        onHmdNotificationsEnabledChange(
-                            SETTINGS_DEFAULT_VALUES.hmdNotificationsEnabled
-                        )
-                    }
-                    label={t(
-                        'view.settings.vr.hmd_notifications.hmd_notifications'
-                    )}
-                >
-                    <Switch
-                        checked={hmdNotificationsEnabled}
-                        onCheckedChange={onHmdNotificationsEnabledChange}
-                    />
-                </Field>
-
-                <Field
-                    settingId="vr.hmd.start-mode"
-                    onReset={() =>
-                        onHmdNotificationStartModeChange(
-                            SETTINGS_DEFAULT_VALUES.hmdNotificationStartMode
-                        )
-                    }
-                    label={t('view.settings.vr.hmd_notifications.start_when')}
-                    controlId="settings-hmd-notification-start-mode"
-                >
-                    <Select<HmdNotificationStartMode>
-                        value={prefs.hmdNotificationStartMode}
-                        items={hmdStartModeOptions.map(([value, labelKey]) => ({
-                            value,
-                            label: t(labelKey)
-                        }))}
-                        onValueChange={(value) => {
-                            if (value) {
-                                onHmdNotificationStartModeChange(value);
-                            }
-                        }}
+            {hasVrOverlay ? (
+                <>
+                    <SettingsCard
+                        cardId="vr.hmd"
+                        title={t('view.settings.vr.hmd_notifications.header')}
                     >
-                        <SelectTrigger
-                            id="settings-hmd-notification-start-mode"
-                            className="w-56"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                {hmdStartModeOptions.map(
-                                    ([value, labelKey]) => (
-                                        <SelectItem key={value} value={value}>
-                                            {t(labelKey)}
-                                        </SelectItem>
-                                    )
-                                )}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                </Field>
-
-                <Field
-                    settingId="vr.hmd.position"
-                    onReset={() =>
-                        onHmdNotificationPositionChange(
-                            SETTINGS_DEFAULT_VALUES.hmdNotificationPosition
-                        )
-                    }
-                    label={t('view.settings.vr.hmd_notifications.position')}
-                    controlId="settings-hmd-notification-position"
-                >
-                    <Select<HmdNotificationPosition>
-                        value={prefs.hmdNotificationPosition}
-                        items={hmdPositionOptions.map(([value, labelKey]) => ({
-                            value,
-                            label: t(labelKey)
-                        }))}
-                        onValueChange={(value) => {
-                            if (value) {
-                                onHmdNotificationPositionChange(value);
-                            }
-                        }}
-                    >
-                        <SelectTrigger
-                            id="settings-hmd-notification-position"
-                            className="w-56"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                {hmdPositionOptions.map(([value, labelKey]) => (
-                                    <SelectItem key={value} value={value}>
-                                        {t(labelKey)}
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                </Field>
-
-                <SettingsHmdOffsetFields disabled={!hmdNotificationsEnabled} />
-
-                <Field
-                    settingId="vr.hmd.style"
-                    onReset={() =>
-                        onHmdNotificationStyleChange(
-                            SETTINGS_DEFAULT_VALUES.hmdNotificationStyle
-                        )
-                    }
-                    label={t('view.settings.vr.hmd_notifications.style')}
-                    controlId="settings-hmd-notification-style"
-                >
-                    <Select<HmdNotificationStyle>
-                        value={prefs.hmdNotificationStyle}
-                        items={hmdStyleOptions.map(([value, labelKey]) => ({
-                            value,
-                            label: t(labelKey)
-                        }))}
-                        onValueChange={(value) => {
-                            if (value) {
-                                onHmdNotificationStyleChange(value);
-                            }
-                        }}
-                    >
-                        <SelectTrigger
-                            id="settings-hmd-notification-style"
-                            className="w-56"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                {hmdStyleOptions.map(([value, labelKey]) => (
-                                    <SelectItem key={value} value={value}>
-                                        {t(labelKey)}
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                </Field>
-
-                <Field
-                    settingId="vr.hmd.friend-icons"
-                    onReset={() =>
-                        onHmdNotificationAvatarsChange(
-                            SETTINGS_DEFAULT_VALUES.hmdNotificationAvatars
-                        )
-                    }
-                    label={t('view.settings.vr.hmd_notifications.friend_icons')}
-                >
-                    <Switch
-                        checked={prefs.hmdNotificationAvatars}
-                        onCheckedChange={onHmdNotificationAvatarsChange}
-                    />
-                </Field>
-
-                <SettingsHmdTextSizeField disabled={!hmdNotificationsEnabled} />
-
-                <Field
-                    settingId="vr.hmd.tracker-disconnect"
-                    onReset={() =>
-                        onHmdNotificationTrackerDisconnectChange(
-                            SETTINGS_DEFAULT_VALUES.hmdNotificationTrackerDisconnect
-                        )
-                    }
-                    label={t(
-                        'view.settings.vr.hmd_notifications.tracker_disconnect'
-                    )}
-                >
-                    <Switch
-                        checked={prefs.hmdNotificationTrackerDisconnect}
-                        onCheckedChange={
-                            onHmdNotificationTrackerDisconnectChange
-                        }
-                    />
-                </Field>
-
-                <Field
-                    settingId="vr.hmd.timeout"
-                    onReset={() =>
-                        onHmdNotificationTimeoutSecondsChange(
-                            String(
-                                SETTINGS_DEFAULT_VALUES.hmdNotificationTimeout /
-                                    1000
-                            )
-                        )
-                    }
-                    label={t('view.settings.vr.hmd_notifications.timeout')}
-                    controlId="settings-hmd-notification-timeout"
-                >
-                    <div className="flex items-center justify-end gap-2">
-                        <NumberField
-                            id="settings-hmd-notification-timeout"
-                            min={1}
-                            max={30}
-                            step={1}
-                            value={hmdNotificationTimeoutSeconds}
-                            className="w-32"
-                            onValueChange={setDraftHmdNotificationTimeout}
-                            onValueCommitted={(value) => {
-                                setDraftHmdNotificationTimeout(null);
-                                onHmdNotificationTimeoutSecondsChange(
-                                    value === null ? '' : String(value)
-                                );
-                            }}
-                        >
-                            <NumberFieldGroup>
-                                <NumberFieldDecrement />
-                                <NumberFieldInput />
-                                <NumberFieldIncrement />
-                            </NumberFieldGroup>
-                        </NumberField>
-                        <span className="text-muted-foreground w-8 text-sm">
-                            s
-                        </span>
-                    </div>
-                </Field>
-
-                <Field
-                    settingId="vr.hmd.opacity"
-                    onReset={() =>
-                        onHmdNotificationOpacityChange(
-                            SETTINGS_DEFAULT_VALUES.hmdNotificationOpacity
-                        )
-                    }
-                    label={t('view.settings.vr.hmd_notifications.opacity')}
-                >
-                    <div className="flex w-56 max-w-full items-center justify-end gap-3">
-                        <Slider
-                            value={[hmdNotificationOpacity]}
-                            min={0}
-                            max={100}
-                            step={1}
-                            onValueChange={(value) =>
-                                setDraftHmdNotificationOpacity(
-                                    Array.isArray(value) ? value[0] : value
+                        <Field
+                            settingId="vr.hmd.enabled"
+                            onReset={() =>
+                                onHmdNotificationsEnabledChange(
+                                    SETTINGS_DEFAULT_VALUES.hmdNotificationsEnabled
                                 )
                             }
-                            onValueCommitted={(value) => {
-                                setDraftHmdNotificationOpacity(null);
-                                onHmdNotificationOpacityChange(
-                                    Array.isArray(value) ? value[0] : value
-                                );
-                            }}
-                        />
-                        <span className="text-muted-foreground w-10 text-right text-sm">
-                            {hmdNotificationOpacity}%
-                        </span>
-                    </div>
-                </Field>
-
-                <Field
-                    settingId="vr.hmd.filters"
-                    label={t('view.settings.vr.hmd_notifications.filters')}
-                >
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onOpenHmdNotificationFiltersDialog}
-                    >
-                        {t('common.actions.configure')}
-                    </Button>
-                </Field>
-            </SettingsCard>
-
-            <SettingsCard
-                cardId="vr.wrist"
-                title={t('view.settings.vr.wrist_overlay.header')}
-            >
-                <Field
-                    settingId="vr.wrist.enabled"
-                    onReset={() =>
-                        onWristOverlayEnabledChange(
-                            SETTINGS_DEFAULT_VALUES.wristOverlayEnabled
-                        )
-                    }
-                    label={t(
-                        'view.settings.vr.wrist_overlay.wrist_feed_overlay'
-                    )}
-                    description={t(
-                        'view.settings.vr.wrist_overlay.pages_description'
-                    )}
-                >
-                    <Switch
-                        checked={wristOverlayEnabled}
-                        onCheckedChange={onWristOverlayEnabledChange}
-                    />
-                </Field>
-
-                <Field
-                    settingId="vr.wrist.start-mode"
-                    onReset={() =>
-                        onWristOverlayStartModeChange(
-                            SETTINGS_DEFAULT_VALUES.wristOverlayStartMode
-                        )
-                    }
-                    label={t('view.settings.vr.wrist_overlay.start_when')}
-                    controlId="settings-wrist-overlay-start-mode"
-                >
-                    <Select<WristOverlayStartMode>
-                        value={prefs.wristOverlayStartMode}
-                        items={wristStartModeOptions.map(
-                            ([value, labelKey]) => ({
-                                value,
-                                label: t(labelKey)
-                            })
-                        )}
-                        onValueChange={(value) => {
-                            if (value) {
-                                onWristOverlayStartModeChange(value);
-                            }
-                        }}
-                    >
-                        <SelectTrigger
-                            id="settings-wrist-overlay-start-mode"
-                            className="w-56"
+                            label={t(
+                                'view.settings.vr.hmd_notifications.hmd_notifications'
+                            )}
                         >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                {wristStartModeOptions.map(
-                                    ([value, labelKey]) => (
-                                        <SelectItem key={value} value={value}>
-                                            {t(labelKey)}
-                                        </SelectItem>
-                                    )
+                            <Switch
+                                checked={hmdNotificationsEnabled}
+                                onCheckedChange={
+                                    onHmdNotificationsEnabledChange
+                                }
+                            />
+                        </Field>
+
+                        <Field
+                            settingId="vr.hmd.start-mode"
+                            onReset={() =>
+                                onHmdNotificationStartModeChange(
+                                    SETTINGS_DEFAULT_VALUES.hmdNotificationStartMode
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.hmd_notifications.start_when'
+                            )}
+                            controlId="settings-hmd-notification-start-mode"
+                        >
+                            <Select<HmdNotificationStartMode>
+                                value={prefs.hmdNotificationStartMode}
+                                items={hmdStartModeOptions.map(
+                                    ([value, labelKey]) => ({
+                                        value,
+                                        label: t(labelKey)
+                                    })
                                 )}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                </Field>
+                                onValueChange={(value) => {
+                                    if (value) {
+                                        onHmdNotificationStartModeChange(value);
+                                    }
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="settings-hmd-notification-start-mode"
+                                    className="w-56"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {hmdStartModeOptions.map(
+                                            ([value, labelKey]) => (
+                                                <SelectItem
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {t(labelKey)}
+                                                </SelectItem>
+                                            )
+                                        )}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
 
-                <Field
-                    settingId="vr.wrist.button"
-                    onReset={() =>
-                        onWristOverlayButtonChange(
-                            SETTINGS_DEFAULT_VALUES.wristOverlayButton
-                        )
-                    }
-                    label={t('view.settings.vr.wrist_overlay.overlay_button')}
-                    controlId="settings-wrist-overlay-button"
-                >
-                    <Select<WristOverlayButton>
-                        value={prefs.wristOverlayButton}
-                        items={wristButtonOptions.map(([value, labelKey]) => ({
-                            value,
-                            label: t(labelKey)
-                        }))}
-                        onValueChange={(value) => {
-                            if (value) {
-                                onWristOverlayButtonChange(value);
+                        <Field
+                            settingId="vr.hmd.position"
+                            onReset={() =>
+                                onHmdNotificationPositionChange(
+                                    SETTINGS_DEFAULT_VALUES.hmdNotificationPosition
+                                )
                             }
-                        }}
-                    >
-                        <SelectTrigger
-                            id="settings-wrist-overlay-button"
-                            className="w-56"
+                            label={t(
+                                'view.settings.vr.hmd_notifications.position'
+                            )}
+                            controlId="settings-hmd-notification-position"
                         >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                {wristButtonOptions.map(([value, labelKey]) => (
-                                    <SelectItem key={value} value={value}>
-                                        {t(labelKey)}
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                </Field>
+                            <Select<HmdNotificationPosition>
+                                value={prefs.hmdNotificationPosition}
+                                items={hmdPositionOptions.map(
+                                    ([value, labelKey]) => ({
+                                        value,
+                                        label: t(labelKey)
+                                    })
+                                )}
+                                onValueChange={(value) => {
+                                    if (value) {
+                                        onHmdNotificationPositionChange(value);
+                                    }
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="settings-hmd-notification-position"
+                                    className="w-56"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {hmdPositionOptions.map(
+                                            ([value, labelKey]) => (
+                                                <SelectItem
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {t(labelKey)}
+                                                </SelectItem>
+                                            )
+                                        )}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
 
-                <Field
-                    settingId="vr.wrist.hand"
-                    onReset={() =>
-                        onWristOverlayHandChange(
-                            SETTINGS_DEFAULT_VALUES.wristOverlayHand
-                        )
-                    }
-                    label={t('view.settings.vr.wrist_overlay.display_on')}
-                    controlId="settings-wrist-overlay-hand"
-                >
-                    <Select<WristOverlayHand>
-                        value={prefs.wristOverlayHand}
-                        items={wristHandOptions.map(([value, labelKey]) => ({
-                            value,
-                            label: t(labelKey)
-                        }))}
-                        onValueChange={(value) => {
-                            if (value) {
-                                onWristOverlayHandChange(value);
+                        <SettingsHmdOffsetFields
+                            disabled={!hmdNotificationsEnabled}
+                        />
+
+                        <Field
+                            settingId="vr.hmd.style"
+                            onReset={() =>
+                                onHmdNotificationStyleChange(
+                                    SETTINGS_DEFAULT_VALUES.hmdNotificationStyle
+                                )
                             }
-                        }}
-                    >
-                        <SelectTrigger
-                            id="settings-wrist-overlay-hand"
-                            className="w-56"
+                            label={t(
+                                'view.settings.vr.hmd_notifications.style'
+                            )}
+                            controlId="settings-hmd-notification-style"
                         >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                {wristHandOptions.map(([value, labelKey]) => (
-                                    <SelectItem key={value} value={value}>
-                                        {t(labelKey)}
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                </Field>
+                            <Select<HmdNotificationStyle>
+                                value={prefs.hmdNotificationStyle}
+                                items={hmdStyleOptions.map(
+                                    ([value, labelKey]) => ({
+                                        value,
+                                        label: t(labelKey)
+                                    })
+                                )}
+                                onValueChange={(value) => {
+                                    if (value) {
+                                        onHmdNotificationStyleChange(value);
+                                    }
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="settings-hmd-notification-style"
+                                    className="w-56"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {hmdStyleOptions.map(
+                                            ([value, labelKey]) => (
+                                                <SelectItem
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {t(labelKey)}
+                                                </SelectItem>
+                                            )
+                                        )}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
 
-                <SettingsWristPlacementFields disabled={!wristOverlayEnabled} />
+                        <Field
+                            settingId="vr.hmd.friend-icons"
+                            onReset={() =>
+                                onHmdNotificationAvatarsChange(
+                                    SETTINGS_DEFAULT_VALUES.hmdNotificationAvatars
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.hmd_notifications.friend_icons'
+                            )}
+                        >
+                            <Switch
+                                checked={prefs.hmdNotificationAvatars}
+                                onCheckedChange={onHmdNotificationAvatarsChange}
+                            />
+                        </Field>
 
-                <Field
-                    settingId="vr.wrist.dark-background"
-                    onReset={() =>
-                        onWristOverlayDarkBackgroundChange(
-                            SETTINGS_DEFAULT_VALUES.wristOverlayDarkBackground
-                        )
-                    }
-                    label={t('view.settings.vr.wrist_overlay.dark_background')}
-                >
-                    <Switch
-                        checked={prefs.wristOverlayDarkBackground}
-                        onCheckedChange={onWristOverlayDarkBackgroundChange}
-                    />
-                </Field>
+                        <SettingsHmdTextSizeField
+                            disabled={!hmdNotificationsEnabled}
+                        />
 
-                <Field
-                    settingId="vr.wrist.hide-private-worlds"
-                    onReset={() =>
-                        onWristOverlayHidePrivateWorldsChange(
-                            SETTINGS_DEFAULT_VALUES.wristOverlayHidePrivateWorlds
-                        )
-                    }
-                    label={t(
-                        'view.settings.vr.wrist_overlay.hide_private_worlds'
-                    )}
-                >
-                    <Switch
-                        checked={prefs.wristOverlayHidePrivateWorlds}
-                        onCheckedChange={onWristOverlayHidePrivateWorldsChange}
-                    />
-                </Field>
+                        <Field
+                            settingId="vr.hmd.tracker-disconnect"
+                            onReset={() =>
+                                onHmdNotificationTrackerDisconnectChange(
+                                    SETTINGS_DEFAULT_VALUES.hmdNotificationTrackerDisconnect
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.hmd_notifications.tracker_disconnect'
+                            )}
+                        >
+                            <Switch
+                                checked={prefs.hmdNotificationTrackerDisconnect}
+                                onCheckedChange={
+                                    onHmdNotificationTrackerDisconnectChange
+                                }
+                            />
+                        </Field>
 
-                <Field
-                    settingId="vr.wrist.device-status"
-                    onReset={() =>
-                        onWristOverlayShowDevicesChange(
-                            SETTINGS_DEFAULT_VALUES.wristOverlayShowDevices
-                        )
-                    }
-                    label={t('view.settings.vr.wrist_overlay.vr_device_status')}
-                >
-                    <Switch
-                        checked={prefs.wristOverlayShowDevices}
-                        onCheckedChange={onWristOverlayShowDevicesChange}
-                    />
-                </Field>
+                        <Field
+                            settingId="vr.hmd.timeout"
+                            onReset={() =>
+                                onHmdNotificationTimeoutSecondsChange(
+                                    String(
+                                        SETTINGS_DEFAULT_VALUES.hmdNotificationTimeout /
+                                            1000
+                                    )
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.hmd_notifications.timeout'
+                            )}
+                            controlId="settings-hmd-notification-timeout"
+                        >
+                            <div className="flex items-center justify-end gap-2">
+                                <NumberField
+                                    id="settings-hmd-notification-timeout"
+                                    min={1}
+                                    max={30}
+                                    step={1}
+                                    value={hmdNotificationTimeoutSeconds}
+                                    className="w-32"
+                                    onValueChange={
+                                        setDraftHmdNotificationTimeout
+                                    }
+                                    onValueCommitted={(value) => {
+                                        setDraftHmdNotificationTimeout(null);
+                                        onHmdNotificationTimeoutSecondsChange(
+                                            value === null ? '' : String(value)
+                                        );
+                                    }}
+                                >
+                                    <NumberFieldGroup>
+                                        <NumberFieldDecrement />
+                                        <NumberFieldInput />
+                                        <NumberFieldIncrement />
+                                    </NumberFieldGroup>
+                                </NumberField>
+                                <span className="text-muted-foreground w-8 text-sm">
+                                    s
+                                </span>
+                            </div>
+                        </Field>
 
-                <Field
-                    settingId="vr.wrist.battery-percent"
-                    onReset={() =>
-                        onWristOverlayShowBatteryPercentChange(
-                            SETTINGS_DEFAULT_VALUES.wristOverlayShowBatteryPercent
-                        )
-                    }
-                    label={t(
-                        'view.settings.vr.wrist_overlay.battery_percentage'
-                    )}
-                >
-                    <Switch
-                        checked={prefs.wristOverlayShowBatteryPercent}
-                        onCheckedChange={onWristOverlayShowBatteryPercentChange}
-                    />
-                </Field>
+                        <Field
+                            settingId="vr.hmd.opacity"
+                            onReset={() =>
+                                onHmdNotificationOpacityChange(
+                                    SETTINGS_DEFAULT_VALUES.hmdNotificationOpacity
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.hmd_notifications.opacity'
+                            )}
+                        >
+                            <div className="flex w-56 max-w-full items-center justify-end gap-3">
+                                <Slider
+                                    value={[hmdNotificationOpacity]}
+                                    min={0}
+                                    max={100}
+                                    step={1}
+                                    onValueChange={(value) =>
+                                        setDraftHmdNotificationOpacity(
+                                            Array.isArray(value)
+                                                ? value[0]
+                                                : value
+                                        )
+                                    }
+                                    onValueCommitted={(value) => {
+                                        setDraftHmdNotificationOpacity(null);
+                                        onHmdNotificationOpacityChange(
+                                            Array.isArray(value)
+                                                ? value[0]
+                                                : value
+                                        );
+                                    }}
+                                />
+                                <span className="text-muted-foreground w-10 text-right text-sm">
+                                    {hmdNotificationOpacity}%
+                                </span>
+                            </div>
+                        </Field>
 
-                <Field
-                    settingId="vr.wrist.show-seconds"
-                    onReset={() =>
-                        onWristOverlayShowSecondsChange(
-                            SETTINGS_DEFAULT_VALUES.wristOverlayShowSeconds
-                        )
-                    }
-                    label={t('view.settings.vr.wrist_overlay.show_seconds')}
-                >
-                    <Switch
-                        checked={prefs.wristOverlayShowSeconds}
-                        onCheckedChange={onWristOverlayShowSecondsChange}
-                    />
-                </Field>
+                        <Field
+                            settingId="vr.hmd.filters"
+                            label={t(
+                                'view.settings.vr.hmd_notifications.filters'
+                            )}
+                        >
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={onOpenHmdNotificationFiltersDialog}
+                            >
+                                {t('common.actions.configure')}
+                            </Button>
+                        </Field>
+                    </SettingsCard>
 
-                <SettingsWristPagesFields disabled={!wristOverlayEnabled} />
-
-                <Field
-                    settingId="vr.wrist.notifications"
-                    label={t(
-                        'view.settings.vr.wrist_overlay.wrist_feed_notifications'
-                    )}
-                >
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onOpenWristFeedNotificationsDialog}
+                    <SettingsCard
+                        cardId="vr.wrist"
+                        title={t('view.settings.vr.wrist_overlay.header')}
                     >
-                        {t('common.actions.configure')}
-                    </Button>
-                </Field>
-            </SettingsCard>
+                        <Field
+                            settingId="vr.wrist.enabled"
+                            onReset={() =>
+                                onWristOverlayEnabledChange(
+                                    SETTINGS_DEFAULT_VALUES.wristOverlayEnabled
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.wrist_overlay.wrist_feed_overlay'
+                            )}
+                            description={t(
+                                'view.settings.vr.wrist_overlay.pages_description'
+                            )}
+                        >
+                            <Switch
+                                checked={wristOverlayEnabled}
+                                onCheckedChange={onWristOverlayEnabledChange}
+                            />
+                        </Field>
+
+                        <Field
+                            settingId="vr.wrist.start-mode"
+                            onReset={() =>
+                                onWristOverlayStartModeChange(
+                                    SETTINGS_DEFAULT_VALUES.wristOverlayStartMode
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.wrist_overlay.start_when'
+                            )}
+                            controlId="settings-wrist-overlay-start-mode"
+                        >
+                            <Select<WristOverlayStartMode>
+                                value={prefs.wristOverlayStartMode}
+                                items={wristStartModeOptions.map(
+                                    ([value, labelKey]) => ({
+                                        value,
+                                        label: t(labelKey)
+                                    })
+                                )}
+                                onValueChange={(value) => {
+                                    if (value) {
+                                        onWristOverlayStartModeChange(value);
+                                    }
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="settings-wrist-overlay-start-mode"
+                                    className="w-56"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {wristStartModeOptions.map(
+                                            ([value, labelKey]) => (
+                                                <SelectItem
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {t(labelKey)}
+                                                </SelectItem>
+                                            )
+                                        )}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
+
+                        <Field
+                            settingId="vr.wrist.button"
+                            onReset={() =>
+                                onWristOverlayButtonChange(
+                                    SETTINGS_DEFAULT_VALUES.wristOverlayButton
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.wrist_overlay.overlay_button'
+                            )}
+                            controlId="settings-wrist-overlay-button"
+                        >
+                            <Select<WristOverlayButton>
+                                value={prefs.wristOverlayButton}
+                                items={wristButtonOptions.map(
+                                    ([value, labelKey]) => ({
+                                        value,
+                                        label: t(labelKey)
+                                    })
+                                )}
+                                onValueChange={(value) => {
+                                    if (value) {
+                                        onWristOverlayButtonChange(value);
+                                    }
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="settings-wrist-overlay-button"
+                                    className="w-56"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {wristButtonOptions.map(
+                                            ([value, labelKey]) => (
+                                                <SelectItem
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {t(labelKey)}
+                                                </SelectItem>
+                                            )
+                                        )}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
+
+                        <Field
+                            settingId="vr.wrist.hand"
+                            onReset={() =>
+                                onWristOverlayHandChange(
+                                    SETTINGS_DEFAULT_VALUES.wristOverlayHand
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.wrist_overlay.display_on'
+                            )}
+                            controlId="settings-wrist-overlay-hand"
+                        >
+                            <Select<WristOverlayHand>
+                                value={prefs.wristOverlayHand}
+                                items={wristHandOptions.map(
+                                    ([value, labelKey]) => ({
+                                        value,
+                                        label: t(labelKey)
+                                    })
+                                )}
+                                onValueChange={(value) => {
+                                    if (value) {
+                                        onWristOverlayHandChange(value);
+                                    }
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="settings-wrist-overlay-hand"
+                                    className="w-56"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {wristHandOptions.map(
+                                            ([value, labelKey]) => (
+                                                <SelectItem
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {t(labelKey)}
+                                                </SelectItem>
+                                            )
+                                        )}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
+
+                        <SettingsWristPlacementFields
+                            disabled={!wristOverlayEnabled}
+                        />
+
+                        <Field
+                            settingId="vr.wrist.dark-background"
+                            onReset={() =>
+                                onWristOverlayDarkBackgroundChange(
+                                    SETTINGS_DEFAULT_VALUES.wristOverlayDarkBackground
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.wrist_overlay.dark_background'
+                            )}
+                        >
+                            <Switch
+                                checked={prefs.wristOverlayDarkBackground}
+                                onCheckedChange={
+                                    onWristOverlayDarkBackgroundChange
+                                }
+                            />
+                        </Field>
+
+                        <Field
+                            settingId="vr.wrist.hide-private-worlds"
+                            onReset={() =>
+                                onWristOverlayHidePrivateWorldsChange(
+                                    SETTINGS_DEFAULT_VALUES.wristOverlayHidePrivateWorlds
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.wrist_overlay.hide_private_worlds'
+                            )}
+                        >
+                            <Switch
+                                checked={prefs.wristOverlayHidePrivateWorlds}
+                                onCheckedChange={
+                                    onWristOverlayHidePrivateWorldsChange
+                                }
+                            />
+                        </Field>
+
+                        <Field
+                            settingId="vr.wrist.device-status"
+                            onReset={() =>
+                                onWristOverlayShowDevicesChange(
+                                    SETTINGS_DEFAULT_VALUES.wristOverlayShowDevices
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.wrist_overlay.vr_device_status'
+                            )}
+                        >
+                            <Switch
+                                checked={prefs.wristOverlayShowDevices}
+                                onCheckedChange={
+                                    onWristOverlayShowDevicesChange
+                                }
+                            />
+                        </Field>
+
+                        <Field
+                            settingId="vr.wrist.battery-percent"
+                            onReset={() =>
+                                onWristOverlayShowBatteryPercentChange(
+                                    SETTINGS_DEFAULT_VALUES.wristOverlayShowBatteryPercent
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.wrist_overlay.battery_percentage'
+                            )}
+                        >
+                            <Switch
+                                checked={prefs.wristOverlayShowBatteryPercent}
+                                onCheckedChange={
+                                    onWristOverlayShowBatteryPercentChange
+                                }
+                            />
+                        </Field>
+
+                        <Field
+                            settingId="vr.wrist.show-seconds"
+                            onReset={() =>
+                                onWristOverlayShowSecondsChange(
+                                    SETTINGS_DEFAULT_VALUES.wristOverlayShowSeconds
+                                )
+                            }
+                            label={t(
+                                'view.settings.vr.wrist_overlay.show_seconds'
+                            )}
+                        >
+                            <Switch
+                                checked={prefs.wristOverlayShowSeconds}
+                                onCheckedChange={
+                                    onWristOverlayShowSecondsChange
+                                }
+                            />
+                        </Field>
+
+                        <SettingsWristPagesFields
+                            disabled={!wristOverlayEnabled}
+                        />
+
+                        <Field
+                            settingId="vr.wrist.notifications"
+                            label={t(
+                                'view.settings.vr.wrist_overlay.wrist_feed_notifications'
+                            )}
+                        >
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={onOpenWristFeedNotificationsDialog}
+                            >
+                                {t('common.actions.configure')}
+                            </Button>
+                        </Field>
+                    </SettingsCard>
+                </>
+            ) : null}
 
             <SettingsCard
                 cardId="vr.test"

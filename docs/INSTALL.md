@@ -127,6 +127,16 @@ If WebView2 reports that its data folder is still in use or a resource is busy,
 the app retries opening its window up to 10 times, half a second apart. This can
 help when restarting just after closing the app.
 
+## macOS
+
+VRChat itself does not run on macOS, but the app works with VRChat for Windows run through
+Obelisk (a Wine wrapper). It finds Obelisk's VRChat installation and logs, so the Game Log,
+launching and closing VRChat, focusing its window, and the app launcher work as they do on
+Windows. VRChat runs in desktop mode only, so VR overlay settings are hidden. Chatbox can read
+the track playing in supported media players (macOS asks once for permission to control them)
+and show GPU use, VRAM and temperature. The menu bar icon is monochrome and follows the
+system's light or dark menu bar.
+
 ## Linux
 
 The system tray uses the desktop's StatusNotifierItem support over D-Bus; an

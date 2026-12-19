@@ -132,7 +132,8 @@ credentials, so treat yours as a secret.
 
 Send notifications to **XSOverlay** and **OVR Toolkit** (HUD and wrist) while SteamVR runs,
 with friend icons, a notification duration and opacity, and their own filters. On Linux the
-choices are the app's HMD notifications and WayVR.
+choices are the app's HMD notifications and WayVR. On macOS, where VRChat has no VR mode, only
+XSOverlay is offered; the HMD notifications, wrist overlay and OVR Toolkit settings are hidden.
 
 ## HMD notifications
 

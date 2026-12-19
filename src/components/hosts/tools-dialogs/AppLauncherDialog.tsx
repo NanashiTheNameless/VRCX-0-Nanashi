@@ -694,6 +694,7 @@ export function AppLauncherDialog({
                         entry={editing}
                         saving={saving}
                         isWindows={hostPlatform === 'windows'}
+                        isMacHost={hostPlatform === 'macos'}
                         run={
                             editing
                                 ? activeRunForEntry(snapshot, editing.id)
@@ -857,6 +858,7 @@ function EntryDetailsPanel({
     entry,
     saving,
     isWindows,
+    isMacHost,
     run,
     onDraftChange,
     onCommit,
@@ -866,6 +868,7 @@ function EntryDetailsPanel({
     entry: AppLauncherEntry | null;
     saving: boolean;
     isWindows: boolean;
+    isMacHost: boolean;
     run: AppLauncherRun | null;
     onDraftChange: (entry: AppLauncherEntry) => void;
     onCommit: (entry: AppLauncherEntry) => void;
@@ -902,7 +905,9 @@ function EntryDetailsPanel({
             ? 'dialog.app_launcher.stop_locked_steam'
             : entry.runAsAdministrator
               ? 'dialog.app_launcher.stop_locked_admin'
-              : null;
+              : isMacHost && /\.app\/?$/i.test(entry.target)
+                ? 'dialog.app_launcher.stop_locked_macos_app'
+                : null;
     const nameMissing = !entry.name.trim();
 
     return (

@@ -78,8 +78,9 @@ The backend is a Cargo workspace of 37 crates under `crates/`, plus `src-tauri`.
 parsing VRChat location tags. The core location helpers delegate to it.
 
 `vrchat-output-log` is a standalone MIT OR Apache-2.0 crate for recognizing VRChat output
-log events. The Game Log parser, import account checks, quit detection and desktop location
-scanner use it. App-specific event text, world protocols and safety handling stay in
+log events. It is also published on npm, built to WebAssembly from `vrchat-output-log-js`,
+which the app does not use. The Game Log parser, import account checks, quit detection and
+desktop location scanner use it. App-specific event text, world protocols and safety handling stay in
 `application-game`; timestamps still use the fork's epoch-second storage.
 
 Two conventions keep the layers honest:
@@ -146,7 +147,7 @@ CI runs on every push:
 - the architecture tests above
 - a bindings drift check
 - a static Linux build of the Recorder
-- standalone package checks of `vrchat-output-log` and `vrchat-location`
+- standalone package checks of `vrchat-output-log` and `vrchat-location`, and a WebAssembly build check of `vrchat-output-log-js`
 
 ## Where to start reading
 

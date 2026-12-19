@@ -223,14 +223,16 @@ How many links, languages and roles a group can have comes from VRChat's current
 
 ## New instance
 
-Choose the **access type** (Public, Friends+, Friends, Invite+, Invite, or Group with Group
-Members, Group+ or Group Public), the **region** (US West, US East, Europe, Japan), a minimum
-avatar performance, queue and age gate, and an instance name. Then **Create Instance** or
-**Create and Invite**. The normal form leads with access, name and description, then the
-category, languages and vibes, then the region and other options.
+Choose the **access type** from a row of buttons (Public, Friends+, Friends, Invite+, Invite,
+or Group with Group Members, Group+ or Group Public), the **region** (US West, US East, Europe,
+Japan), a minimum avatar performance, queue and age gate, and an instance name. Then **Create
+Instance** or **Create and Invite**. The normal form leads with access and name, then a
+collapsed **Instance Details** section, then the region and other options. While collapsed,
+Instance Details shows a one-line summary of the chosen category, languages, vibes and
+description, or "Not set".
 
-You can add a description (up to 256 characters), up to three languages, a category, and up
-to three vibes. Categories are chips, and the first one is selected by default; hovering one
+Inside Instance Details you can add a description (up to 256 characters), up to three
+languages, a category, and up to three vibes. Categories are chips, and the first one is selected by default; hovering one
 shows its translation when VRChat provides one. Categories and vibes come from VRChat's current options; the first selected
 vibe is the main one. Instance names allow up to 128 characters, and long saved names wrap
 in the preset picker. These choices are remembered for the next instance. **Reset to Defaults**

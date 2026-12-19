@@ -722,3 +722,51 @@ fn copresence_summary_keeps_only_the_requested_world() {
         .collect::<Vec<_>>();
     assert_eq!(rows, [("usr_alice", 10), ("usr_carol", 5)]);
 }
+
+#[test]
+fn copresence_window_keeps_rows_that_started_before_it() {
+    let (_dir, db) = test_db("copresence-window-formats");
+    create_game_log_tables(&db);
+    for (created_at, user_id) in [
+        (1780358700_i64, "usr_alice"),
+        (1780369200, "usr_bob"),
+        (1780358340, "usr_carol"),
+    ] {
+        db.execute_non_query(
+            "INSERT INTO gamelog_join_leave (created_at, type, display_name, location, user_id, time)
+             VALUES (@created_at, 'OnPlayerLeft', @user_id, 'wrld_a:1', @user_id, 600000)",
+            &crate::common::ParamsBuilder::new()
+                .set("created_at", created_at)
+                .set("user_id", user_id)
+                .build(),
+        )
+        .unwrap();
+    }
+
+    let output = get_copresence_summary(
+        &db,
+        CopresenceSummaryInput {
+            time_window: TimeWindow {
+                from: Some("2026-06-02T00:00:00Z".into()),
+                to: Some("2026-06-03T00:00:00Z".into()),
+            },
+            group_by: CopresenceGroupBy::Friend,
+            min_minutes: None,
+            limit: None,
+            owner_user_id: None,
+            audience: CopresenceAudience::Everyone,
+            order_by: CopresenceOrderBy::TotalMinutes,
+            utc_offset_minutes: None,
+            world_id: None,
+            target_user_id: None,
+        },
+    )
+    .unwrap();
+
+    let rows = output
+        .rows
+        .iter()
+        .map(|row| (row.user_id.as_str(), row.total_minutes))
+        .collect::<Vec<_>>();
+    assert_eq!(rows, [("usr_bob", 10), ("usr_alice", 5)]);
+}

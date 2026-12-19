@@ -364,6 +364,33 @@ describe('gameLogRows', () => {
         expect(merged[3]).toBe(current[2]);
     });
 
+    it('keeps unchanged events of a grown live session', () => {
+        const joined = {
+            type: 'OnPlayerJoined',
+            created_at: 1788393901,
+            userId: 'usr_a',
+            displayName: 'Alpha'
+        };
+        const current = [liveSession(5, { events: [joined] })];
+        const grown = liveSession(5, {
+            events: [
+                { ...joined },
+                {
+                    type: 'OnPlayerLeft',
+                    created_at: 1788393961,
+                    userId: 'usr_a',
+                    displayName: 'Alpha'
+                }
+            ]
+        });
+
+        const merged = mergeGameLogSessionHead(current, [grown], 20);
+
+        expect(merged[0]).not.toBe(current[0]);
+        expect(merged[0].events).toHaveLength(2);
+        expect(merged[0].events[0]).toBe(joined);
+    });
+
     it('keeps the current list when the live head is unchanged', () => {
         const current = [3, 2, 1].map((id) => liveSession(id));
         const head = [3, 2, 1].map((id) => liveSession(id));

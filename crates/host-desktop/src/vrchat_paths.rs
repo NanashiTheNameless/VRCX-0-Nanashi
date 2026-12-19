@@ -1,10 +1,7 @@
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 use std::collections::HashSet;
 use std::fs;
-#[cfg(any(target_os = "linux", test))]
-use std::path::Path;
-use std::path::PathBuf;
-#[cfg_attr(target_os = "macos", allow(unused_imports))]
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 #[cfg(any(target_os = "linux", test))]
@@ -43,11 +40,11 @@ pub(crate) fn quoted_tokens(line: &str) -> Vec<String> {
     tokens
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 const VRCHAT_APP_ID: &str = "438100";
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 const OUTPUT_LOG_PREFIX: &str = "output_log_";
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 const OUTPUT_LOG_SUFFIX: &str = ".txt";
 
 #[cfg(target_os = "linux")]
@@ -56,13 +53,149 @@ pub struct LinuxSteamLibraries {
     pub libraries: Vec<PathBuf>,
 }
 
-#[cfg(target_os = "linux")]
-#[derive(Clone, Debug)]
-pub struct LinuxVrchatPaths {
-    pub proton_prefix: PathBuf,
-    pub install_path: PathBuf,
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WineVrchatPaths {
+    pub prefix: PathBuf,
+    pub wine_user: String,
+    pub install_path: Option<PathBuf>,
     pub app_data: PathBuf,
     pub latest_log: Option<PathBuf>,
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
+impl WineVrchatPaths {
+    fn in_prefix(
+        prefix: PathBuf,
+        wine_user: String,
+        install_path: Option<PathBuf>,
+    ) -> (Option<SystemTime>, Self) {
+        let app_data = prefix
+            .join("drive_c")
+            .join("users")
+            .join(&wine_user)
+            .join("AppData")
+            .join("LocalLow")
+            .join("VRChat")
+            .join("VRChat");
+        let newest_log = newest_output_log(&app_data);
+        (
+            newest_log.as_ref().map(|(modified, _)| *modified),
+            Self {
+                prefix,
+                wine_user,
+                install_path,
+                app_data,
+                latest_log: newest_log.map(|(_, path)| path),
+            },
+        )
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    fn wine_user_dir(&self) -> PathBuf {
+        self.prefix
+            .join("drive_c")
+            .join("users")
+            .join(&self.wine_user)
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
+fn newest_wine_vrchat_paths(
+    candidates: impl IntoIterator<Item = (Option<SystemTime>, WineVrchatPaths)>,
+) -> Option<WineVrchatPaths> {
+    let mut newest: Option<(SystemTime, WineVrchatPaths)> = None;
+    let mut fallback = None;
+    for (modified, paths) in candidates {
+        match modified {
+            Some(modified) => {
+                if newest
+                    .as_ref()
+                    .is_none_or(|(newest_modified, _)| modified > *newest_modified)
+                {
+                    newest = Some((modified, paths));
+                }
+            }
+            None => {
+                if fallback.is_none() {
+                    fallback = Some(paths);
+                }
+            }
+        }
+    }
+    newest.map(|(_, paths)| paths).or(fallback)
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub fn discover_wine_vrchat_paths() -> Result<WineVrchatPaths, String> {
+    #[cfg(target_os = "linux")]
+    {
+        let candidates = discover_linux_steam_libraries()?
+            .libraries
+            .into_iter()
+            .filter_map(|library| {
+                let prefix = library
+                    .join("steamapps")
+                    .join("compatdata")
+                    .join(VRCHAT_APP_ID)
+                    .join("pfx");
+                prefix.is_dir().then(|| {
+                    WineVrchatPaths::in_prefix(
+                        prefix,
+                        "steamuser".to_string(),
+                        Some(library.join("steamapps").join("common").join("VRChat")),
+                    )
+                })
+            });
+        newest_wine_vrchat_paths(candidates).ok_or_else(|| "VRChat Proton prefix not found".into())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let home = dirs::home_dir().ok_or_else(|| "macOS home directory not found".to_string())?;
+        discover_macos_vrchat_paths_in(&home)
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub fn discover_wine_vrchat_log_paths() -> Result<WineVrchatPaths, String> {
+    let paths = discover_wine_vrchat_paths()?;
+    #[cfg(target_os = "linux")]
+    let has_log_dir = paths.latest_log.is_some();
+    #[cfg(target_os = "macos")]
+    let has_log_dir = paths.latest_log.is_some() || paths.app_data.is_dir();
+    if has_log_dir {
+        Ok(paths)
+    } else {
+        Err("VRChat output log path not found".into())
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub const VRCHAT_LAUNCHER_FILE_NAME: &str = "steam.sh";
+#[cfg(target_os = "macos")]
+pub const VRCHAT_LAUNCHER_FILE_NAME: &str = "VRChat.exe";
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub const VRCHAT_LAUNCHER_FILE_NAME: &str = "launch.exe";
+
+pub fn is_vrchat_launcher_file_name(name: &str) -> bool {
+    if cfg!(target_os = "linux") {
+        name == VRCHAT_LAUNCHER_FILE_NAME
+    } else {
+        name.eq_ignore_ascii_case(VRCHAT_LAUNCHER_FILE_NAME)
+    }
+}
+
+pub fn vrchat_launcher_in(dir: &Path) -> Option<PathBuf> {
+    let launcher = dir.join(VRCHAT_LAUNCHER_FILE_NAME);
+    let meta = fs::metadata(&launcher).ok()?;
+    #[cfg(target_os = "macos")]
+    let runnable = {
+        use std::os::unix::fs::PermissionsExt;
+        meta.is_file() && meta.permissions().mode() & 0o111 != 0
+    };
+    #[cfg(not(target_os = "macos"))]
+    let runnable = meta.is_file();
+    runnable.then_some(launcher)
 }
 
 pub fn vrchat_config_path() -> PathBuf {
@@ -70,28 +203,28 @@ pub fn vrchat_config_path() -> PathBuf {
 }
 
 pub fn vrchat_app_data() -> PathBuf {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
-        discover_linux_vrchat_paths()
+        discover_wine_vrchat_paths()
             .map(|paths| paths.app_data)
             .unwrap_or_default()
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
         windows_vrchat_app_data().unwrap_or_else(|| PathBuf::from(VRCHAT_LOCAL_LOW_DIR))
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(any(not(any(target_os = "linux", target_os = "macos")), test))]
 const VRCHAT_LOCAL_LOW_DIR: &str = "..\\LocalLow\\VRChat\\VRChat";
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(any(not(any(target_os = "linux", target_os = "macos")), test))]
 pub fn windows_vrchat_app_data() -> Option<PathBuf> {
     windows_vrchat_app_data_under(std::env::var("LOCALAPPDATA").ok())
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(any(not(any(target_os = "linux", target_os = "macos")), test))]
 fn windows_vrchat_app_data_under(local_app_data: Option<String>) -> Option<PathBuf> {
     local_app_data
         .filter(|path| !path.is_empty())
@@ -103,6 +236,9 @@ pub fn vrchat_photos_location() -> String {
         if let Ok(v) = serde_json::from_str::<serde_json::Value>(&content) {
             if let Some(folder) = v.get("picture_output_folder").and_then(|v| v.as_str()) {
                 if !folder.is_empty() {
+                    #[cfg(any(target_os = "linux", target_os = "macos"))]
+                    return host_path_from_vrchat_path(folder);
+                    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
                     return folder.to_string();
                 }
             }
@@ -139,6 +275,9 @@ pub fn vrchat_cache_location() -> String {
 
 pub fn vrchat_cache_location_for_directory(cache_directory: Option<&str>) -> PathBuf {
     if let Some(folder) = cache_directory.filter(|folder| !folder.is_empty()) {
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        let base = PathBuf::from(host_path_from_vrchat_path(folder));
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         let base = PathBuf::from(folder);
         if base.is_dir() {
             return base.join("Cache-WindowsPlayer");
@@ -152,6 +291,11 @@ pub fn vrchat_screenshots_location() -> String {
     #[cfg(target_os = "linux")]
     {
         linux_vrchat_screenshots_location()
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        macos_vrchat_screenshots_location()
     }
 
     #[cfg(target_os = "windows")]
@@ -186,49 +330,67 @@ pub fn vrchat_screenshots_location() -> String {
         best_path
     }
 
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
     {
         String::new()
     }
 }
 
+#[cfg(target_os = "macos")]
+fn macos_vrchat_screenshots_location() -> String {
+    dirs::home_dir()
+        .and_then(|home| {
+            newest_steam_screenshots_dir(
+                &home
+                    .join("Library")
+                    .join("Application Support")
+                    .join("Steam")
+                    .join("userdata"),
+            )
+        })
+        .map(|(_, path)| path.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 #[cfg(target_os = "linux")]
 fn linux_vrchat_screenshots_location() -> String {
-    let mut best_path = String::new();
-    let mut best_time = SystemTime::UNIX_EPOCH;
-
+    let mut best: Option<(SystemTime, PathBuf)> = None;
     for steam_root in discover_linux_steam_roots().unwrap_or_default() {
-        let userdata = steam_root.join("userdata");
-        if !userdata.is_dir() {
-            continue;
-        }
-
-        let Ok(entries) = fs::read_dir(&userdata) else {
-            continue;
-        };
-
-        for entry in entries.flatten() {
-            let screenshots_dir = entry
-                .path()
-                .join("760")
-                .join("remote")
-                .join("438100")
-                .join("screenshots");
-            if !screenshots_dir.is_dir() {
-                continue;
-            }
-
-            let modified = fs::metadata(&screenshots_dir)
-                .and_then(|meta| meta.modified())
-                .unwrap_or(SystemTime::UNIX_EPOCH);
-            if modified > best_time {
-                best_time = modified;
-                best_path = screenshots_dir.to_string_lossy().into_owned();
+        if let Some(candidate) = newest_steam_screenshots_dir(&steam_root.join("userdata")) {
+            if best.as_ref().is_none_or(|(time, _)| candidate.0 > *time) {
+                best = Some(candidate);
             }
         }
     }
+    best.map(|(_, path)| path.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
 
-    best_path
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn newest_steam_screenshots_dir(userdata: &Path) -> Option<(SystemTime, PathBuf)> {
+    let mut best: Option<(SystemTime, PathBuf)> = None;
+    for entry in fs::read_dir(userdata).ok()?.flatten() {
+        let screenshots_dir = entry
+            .path()
+            .join("760")
+            .join("remote")
+            .join(VRCHAT_APP_ID)
+            .join("screenshots");
+        if !screenshots_dir.is_dir() {
+            continue;
+        }
+        let modified = fs::metadata(&screenshots_dir)
+            .and_then(|meta| meta.modified())
+            .unwrap_or(SystemTime::UNIX_EPOCH);
+        if modified
+            > best
+                .as_ref()
+                .map_or(SystemTime::UNIX_EPOCH, |(time, _)| *time)
+        {
+            best = Some((modified, screenshots_dir));
+        }
+    }
+    best
 }
 
 #[cfg(target_os = "windows")]
@@ -246,38 +408,25 @@ pub fn steam_path() -> String {
 }
 
 pub fn vrchat_crashes_location() -> PathBuf {
-    #[cfg(target_os = "linux")]
-    {
-        if let Ok(paths) = discover_linux_vrchat_paths() {
-            return paths
-                .proton_prefix
-                .join("drive_c")
-                .join("users")
-                .join("steamuser")
-                .join("AppData")
-                .join("Local")
-                .join("Temp")
-                .join("VRChat")
-                .join("VRChat")
-                .join("Crashes");
-        }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    if let Ok(paths) = discover_wine_vrchat_paths() {
+        return paths
+            .wine_user_dir()
+            .join("AppData")
+            .join("Local")
+            .join("Temp")
+            .join("VRChat")
+            .join("VRChat")
+            .join("Crashes");
     }
 
     std::env::temp_dir().join("VRChat\\VRChat\\Crashes")
 }
 
 fn default_vrchat_photos_location() -> PathBuf {
-    #[cfg(target_os = "linux")]
-    {
-        if let Ok(paths) = discover_linux_vrchat_paths() {
-            return paths
-                .proton_prefix
-                .join("drive_c")
-                .join("users")
-                .join("steamuser")
-                .join("Pictures")
-                .join("VRChat");
-        }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    if let Ok(paths) = discover_wine_vrchat_paths() {
+        return paths.wine_user_dir().join("Pictures").join("VRChat");
     }
 
     dirs::picture_dir().unwrap_or_default().join("VRChat")
@@ -349,96 +498,220 @@ pub fn discover_linux_steam_libraries() -> Result<LinuxSteamLibraries, String> {
     Ok(LinuxSteamLibraries { libraries })
 }
 
-#[cfg(target_os = "linux")]
-pub fn discover_linux_vrchat_paths() -> Result<LinuxVrchatPaths, String> {
-    let steam_libraries = discover_linux_steam_libraries()?;
-    let mut saw_prefix = false;
-    let mut newest: Option<(SystemTime, LinuxVrchatPaths)> = None;
-    let mut fallback: Option<LinuxVrchatPaths> = None;
-
-    for library in steam_libraries.libraries {
-        let prefix = library
-            .join("steamapps")
-            .join("compatdata")
-            .join(VRCHAT_APP_ID)
-            .join("pfx");
-        if !prefix.is_dir() {
-            continue;
-        }
-        saw_prefix = true;
-
-        let app_data = prefix
-            .join("drive_c")
-            .join("users")
-            .join("steamuser")
-            .join("AppData")
-            .join("LocalLow")
-            .join("VRChat")
-            .join("VRChat");
-        let install_path = library.join("steamapps").join("common").join("VRChat");
-
-        let Some((modified, latest_log)) = newest_output_log(&app_data) else {
-            if fallback.is_none() {
-                fallback = Some(LinuxVrchatPaths {
-                    proton_prefix: prefix.clone(),
-                    install_path: install_path.clone(),
-                    app_data: app_data.clone(),
-                    latest_log: None,
-                });
-            }
-            continue;
-        };
-
-        if newest
-            .as_ref()
-            .is_none_or(|(newest_modified, _)| modified > *newest_modified)
-        {
-            newest = Some((
-                modified,
-                LinuxVrchatPaths {
-                    proton_prefix: prefix.clone(),
-                    install_path,
-                    app_data: app_data.clone(),
-                    latest_log: Some(latest_log),
-                },
-            ));
-        }
-    }
-
-    if let Some((_, paths)) = newest {
-        return Ok(paths);
-    }
-
-    if let Some(paths) = fallback {
-        return Ok(paths);
-    }
-
-    if saw_prefix {
-        return Err("VRChat output log path not found".into());
-    }
-
-    Err("VRChat Proton prefix not found".into())
-}
-
-/// Under Proton the log holds Wine paths such as `C:\users\steamuser\Pictures\...`,
+/// Under Proton/Obelisk Wine the log holds Wine paths such as `C:\users\crossover\Pictures\...`,
 /// which only exist inside the VRChat prefix.
-#[cfg(target_os = "linux")]
-pub fn linux_path_from_vrchat_path(path: &str) -> String {
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub fn host_path_from_vrchat_path(path: &str) -> String {
+    #[cfg(target_os = "linux")]
+    const HOST: &str = "Linux";
+    #[cfg(target_os = "macos")]
+    const HOST: &str = "macOS";
+
     if !is_wine_drive_path(path) {
         return path.to_string();
     }
-    match discover_linux_vrchat_paths() {
-        Ok(paths) => wine_path_in_prefix(&paths.proton_prefix, path)
-            .map(|resolved| resolved.to_string_lossy().into_owned())
-            .unwrap_or_else(|| path.to_string()),
+    match discover_wine_vrchat_paths() {
+        Ok(paths) => {
+            #[cfg(target_os = "linux")]
+            let resolved = wine_path_in_prefix(&paths.prefix, path);
+            #[cfg(target_os = "macos")]
+            let resolved = macos_wine_path_in_prefix(&paths, path);
+            resolved
+                .map(|resolved| resolved.to_string_lossy().into_owned())
+                .unwrap_or_else(|| path.to_string())
+        }
         Err(error) => {
-            tracing::warn!(%error, path, "could not map VRChat Wine path onto Linux");
+            tracing::warn!(%error, path, "could not map VRChat Wine path onto {HOST}");
             path.to_string()
         }
     }
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "macos", test))]
+fn macos_wine_path_in_prefix(paths: &WineVrchatPaths, path: &str) -> Option<PathBuf> {
+    if !is_wine_drive_path(path) {
+        return None;
+    }
+    let drive = path.as_bytes()[0].to_ascii_lowercase() as char;
+    if drive == 'z' {
+        let components: Vec<&str> = path[2..]
+            .split(['\\', '/'])
+            .filter(|component| !component.is_empty())
+            .collect();
+        if components.starts_with(&["opt", "game"]) {
+            if let Some(install_path) = &paths.install_path {
+                let mut resolved = install_path.clone();
+                resolved.extend(&components[2..]);
+                return Some(resolved);
+            }
+        }
+        if components.starts_with(&["home", "user"]) {
+            if let Some(guest_home) = paths.prefix.parent() {
+                let mut resolved = guest_home.to_path_buf();
+                resolved.extend(&components[2..]);
+                return Some(resolved);
+            }
+        }
+    }
+    wine_path_in_prefix(&paths.prefix, path)
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn obelisk_support_root(home: &Path) -> PathBuf {
+    home.join("Library")
+        .join("Application Support")
+        .join("com.zagrios.obelisk")
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn discover_macos_vrchat_paths_in(home: &Path) -> Result<WineVrchatPaths, String> {
+    let obelisk_root = obelisk_support_root(home);
+    let install_path = discover_obelisk_vrchat_install_dir(&obelisk_root);
+
+    let mut candidates = Vec::new();
+    let mut seen = HashSet::new();
+
+    let prefix_map = obelisk_root.join("VR").join("linux-prefix-map.txt");
+    if let Ok(mapped) = fs::read_to_string(&prefix_map) {
+        let mapped = mapped.trim();
+        if !mapped.is_empty() {
+            let path = PathBuf::from(mapped);
+            if path.to_string_lossy().contains(VRCHAT_APP_ID) {
+                push_unique_path(&mut candidates, &mut seen, path);
+            }
+        }
+    }
+
+    let prefixes_dir = obelisk_root.join("Prefixes");
+    for rel in [
+        "steam-438100-windows-linux/prefix",
+        "steam-438100-windows/prefix",
+        "steam-438100-windows",
+    ] {
+        push_unique_path(&mut candidates, &mut seen, prefixes_dir.join(rel));
+    }
+
+    let candidates = candidates
+        .into_iter()
+        .filter(|prefix| prefix.join("drive_c").is_dir())
+        .map(|prefix| {
+            let wine_user = detect_wine_user(&prefix);
+            WineVrchatPaths::in_prefix(prefix, wine_user, install_path.clone())
+        });
+    newest_wine_vrchat_paths(candidates).ok_or_else(|| "Obelisk VRChat prefix not found".into())
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn detect_wine_user(prefix: &Path) -> String {
+    let users_dir = prefix.join("drive_c").join("users");
+    let has_vrchat_dir = |user: &str| {
+        users_dir
+            .join(user)
+            .join("AppData")
+            .join("LocalLow")
+            .join("VRChat")
+            .join("VRChat")
+            .is_dir()
+    };
+
+    for preferred in ["crossover", "steamuser"] {
+        if has_vrchat_dir(preferred) {
+            return preferred.to_string();
+        }
+    }
+
+    if let Ok(entries) = fs::read_dir(&users_dir) {
+        for entry in entries.flatten() {
+            if !entry.path().is_dir() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.eq_ignore_ascii_case("Public") {
+                continue;
+            }
+            if has_vrchat_dir(&name) {
+                return name;
+            }
+        }
+    }
+
+    if users_dir.join("crossover").is_dir() {
+        "crossover".to_string()
+    } else {
+        "steamuser".to_string()
+    }
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn discover_obelisk_vrchat_install_dir(obelisk_root: &Path) -> Option<PathBuf> {
+    if let Ok(entries) = fs::read_dir(obelisk_root) {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if !name.starts_with("steam-installations-")
+                || !name.ends_with(".json")
+                || name.ends_with(".incomplete.json")
+            {
+                continue;
+            }
+            let Ok(content) = fs::read_to_string(entry.path()) else {
+                continue;
+            };
+            let Ok(items) = serde_json::from_str::<Vec<serde_json::Value>>(&content) else {
+                continue;
+            };
+            for item in items {
+                if item.get("appId").and_then(|v| v.as_u64()) == Some(438100) {
+                    if let Some(dir) = item.get("directory").and_then(|v| v.as_str()) {
+                        let path = PathBuf::from(dir);
+                        if path.is_dir() {
+                            return Some(path);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let default_dir = obelisk_root
+        .join("Games")
+        .join("Steam")
+        .join("steam-438100-windows");
+    default_dir.is_dir().then_some(default_dir)
+}
+
+#[cfg(target_os = "macos")]
+pub fn discover_macos_obelisk_app() -> Option<PathBuf> {
+    let system_app = PathBuf::from("/Applications/Obelisk.app");
+    if system_app.is_dir() {
+        return Some(system_app);
+    }
+    let user_app = dirs::home_dir()?.join("Applications").join("Obelisk.app");
+    user_app.is_dir().then_some(user_app)
+}
+
+#[cfg(target_os = "macos")]
+pub fn discover_macos_obelisk_vrchat_launcher() -> Option<PathBuf> {
+    vrchat_launcher_in(&obelisk_support_root(&dirs::home_dir()?).join("vrchat-sdk"))
+}
+
+#[cfg(target_os = "macos")]
+pub fn discover_macos_screenshot_cache() -> Result<(), String> {
+    discover_wine_vrchat_paths()
+        .map(drop)
+        .map_err(|reason| format!("VRChat photos path discovery failed: {reason}"))
+}
+
+#[cfg(target_os = "macos")]
+pub fn discover_macos_game_launch() -> Result<(), String> {
+    if discover_macos_obelisk_vrchat_launcher().is_some() || discover_macos_obelisk_app().is_some()
+    {
+        return Ok(());
+    }
+    Err("Obelisk VRChat launcher not found".into())
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 fn is_wine_drive_path(path: &str) -> bool {
     let bytes = path.as_bytes();
     bytes.len() >= 2
@@ -451,7 +724,7 @@ fn is_wine_drive_path(path: &str) -> bool {
 
 /// `C:` is the prefix's `drive_c`, `Z:` is Wine's default mapping of `/`, and any other
 /// drive goes through the prefix's `dosdevices` links.
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 fn wine_path_in_prefix(prefix: &Path, path: &str) -> Option<PathBuf> {
     if !is_wine_drive_path(path) {
         return None;
@@ -469,16 +742,6 @@ fn wine_path_in_prefix(prefix: &Path, path: &str) -> Option<PathBuf> {
             .filter(|component| !component.is_empty()),
     );
     Some(resolved)
-}
-
-#[cfg(target_os = "linux")]
-pub fn discover_linux_vrchat_log_paths() -> Result<LinuxVrchatPaths, String> {
-    let paths = discover_linux_vrchat_paths()?;
-    if paths.latest_log.is_some() {
-        Ok(paths)
-    } else {
-        Err("VRChat output log path not found".into())
-    }
 }
 
 #[cfg(target_os = "linux")]
@@ -500,8 +763,9 @@ pub fn discover_linux_instance_launch() -> Result<(), String> {
         return Err("nsenter not found".into());
     }
 
-    let launch_exe = discover_linux_vrchat_paths()?
+    let launch_exe = discover_wine_vrchat_paths()?
         .install_path
+        .ok_or_else(|| "VRChat install path not found".to_string())?
         .join("launch.exe");
     if launch_exe.is_file() {
         Ok(())
@@ -515,7 +779,7 @@ pub fn discover_linux_instance_launch() -> Result<(), String> {
 
 #[cfg(target_os = "linux")]
 pub fn discover_linux_screenshot_cache() -> Result<(), String> {
-    discover_linux_vrchat_paths()
+    discover_wine_vrchat_paths()
         .map_err(|reason| format!("VRChat photos path discovery failed: {reason}"))?;
 
     let roots = discover_linux_steam_roots()
@@ -595,7 +859,7 @@ fn read_steam_libraries_from_vdf(path: &Path) -> ParsedSteamLibraries {
     parsed
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 fn newest_output_log(log_dir: &Path) -> Option<(SystemTime, PathBuf)> {
     let entries = fs::read_dir(log_dir).ok()?;
     let mut newest: Option<(SystemTime, PathBuf)> = None;
@@ -628,7 +892,7 @@ fn newest_output_log(log_dir: &Path) -> Option<(SystemTime, PathBuf)> {
     newest
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 fn push_unique_path(paths: &mut Vec<PathBuf>, seen: &mut HashSet<PathBuf>, path: PathBuf) {
     if seen.insert(path.clone()) {
         paths.push(path);
@@ -808,5 +1072,86 @@ mod tests {
         let (_, selected) = newest_output_log(&dir.path).unwrap();
 
         assert_eq!(selected, newer);
+    }
+
+    #[test]
+    fn discovers_macos_obelisk_vrchat_prefix_and_install_dir() {
+        let dir = TestDir::new("obelisk-paths");
+        let obelisk = obelisk_support_root(&dir.path);
+        let prefix = obelisk
+            .join("Prefixes")
+            .join("steam-438100-windows-linux")
+            .join("prefix");
+        let app_data = prefix
+            .join("drive_c")
+            .join("users")
+            .join("crossover")
+            .join("AppData")
+            .join("LocalLow")
+            .join("VRChat")
+            .join("VRChat");
+        let install = obelisk
+            .join("Games")
+            .join("Steam")
+            .join("steam-438100-windows");
+        std::fs::create_dir_all(&app_data).unwrap();
+        std::fs::create_dir_all(&install).unwrap();
+        let log_file = app_data.join("output_log_2026-12-18_14-55-20.txt");
+        std::fs::write(&log_file, b"log").unwrap();
+
+        let paths = discover_macos_vrchat_paths_in(&dir.path).unwrap();
+
+        assert_eq!(paths.prefix, prefix);
+        assert_eq!(paths.wine_user, "crossover");
+        assert_eq!(paths.app_data, app_data);
+        assert_eq!(paths.install_path, Some(install));
+        assert_eq!(paths.latest_log, Some(log_file));
+    }
+
+    #[test]
+    fn maps_macos_obelisk_wine_paths_including_guest_binds() {
+        let prefix = PathBuf::from("/Users/me/Library/Application Support/com.zagrios.obelisk/Prefixes/steam-438100-windows-linux/prefix");
+        let install = PathBuf::from("/Users/me/Library/Application Support/com.zagrios.obelisk/Games/Steam/steam-438100-windows");
+        let paths = WineVrchatPaths {
+            app_data: prefix.join("drive_c/users/crossover/AppData/LocalLow/VRChat/VRChat"),
+            prefix: prefix.clone(),
+            wine_user: "crossover".into(),
+            install_path: Some(install.clone()),
+            latest_log: None,
+        };
+
+        assert_eq!(
+            macos_wine_path_in_prefix(
+                &paths,
+                r"C:\users\crossover\Pictures\VRChat\2026-12\VRChat_1.png",
+            ),
+            Some(prefix.join("drive_c/users/crossover/Pictures/VRChat/2026-12/VRChat_1.png"))
+        );
+        assert_eq!(
+            macos_wine_path_in_prefix(&paths, r"Z:\opt\game\VRChat.exe"),
+            Some(install.join("VRChat.exe"))
+        );
+        assert_eq!(
+            macos_wine_path_in_prefix(&paths, r"Z:\home\user\prefix\user.reg"),
+            Some(prefix.join("user.reg"))
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_launcher_requires_an_executable_vrchat_exe() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = TestDir::new("macos-vrchat-launcher");
+        let shim = dir.path.join("VRChat.exe");
+        std::fs::write(&shim, b"#!/bin/sh\n").unwrap();
+        std::fs::create_dir_all(dir.path.join("Obelisk.app")).unwrap();
+
+        std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(vrchat_launcher_in(&dir.path), None);
+        assert_eq!(vrchat_launcher_in(&dir.path.join("Obelisk.app")), None);
+
+        std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(vrchat_launcher_in(&dir.path), Some(shim));
     }
 }

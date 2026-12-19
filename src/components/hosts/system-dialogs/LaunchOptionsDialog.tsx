@@ -10,6 +10,7 @@ import {
 } from '@/services/shellIntegrationService';
 import { toast } from '@/services/toastService';
 import { links } from '@/shared/constants/link';
+import { useRuntimeStore } from '@/state/runtimeStore';
 import { Button } from '@/ui/shadcn/button';
 import {
     Dialog,
@@ -41,6 +42,9 @@ export function LaunchOptionsDialog({
     onOpenChange(open: boolean): void;
 }) {
     const { t } = useTranslation();
+    const isMacHost = useRuntimeStore(
+        (state) => state.hostCapabilities.platform === 'macos'
+    );
     const [launchArguments, setLaunchArguments] = useState('');
     const [vrcLaunchPathOverride, setVrcLaunchPathOverride] = useState('');
     const [loading, setLoading] = useState(false);
@@ -96,14 +100,18 @@ export function LaunchOptionsDialog({
         const normalizedArguments = String(launchArguments)
             .replace(/\s+/g, ' ')
             .trim();
+        const normalizedLaunchPath = vrcLaunchPathOverride.toLowerCase();
+        const expectedLauncherExe = isMacHost ? 'VRChat.exe' : 'launch.exe';
         if (
             vrcLaunchPathOverride &&
-            vrcLaunchPathOverride.endsWith('.exe') &&
-            !vrcLaunchPathOverride.endsWith('launch.exe')
+            normalizedLaunchPath.endsWith('.exe') &&
+            !normalizedLaunchPath.endsWith(expectedLauncherExe.toLowerCase())
         ) {
             toast.add({
                 type: 'error',
-                title: t('message.launch.invalid_path')
+                title: t('message.launch.invalid_path', {
+                    file: expectedLauncherExe
+                })
             });
             return;
         }
@@ -201,7 +209,11 @@ export function LaunchOptionsDialog({
                             <InputGroupInput
                                 id="launch-options-path-override"
                                 value={vrcLaunchPathOverride}
-                                placeholder="C:\\Program Files (x86)\\Steam\\steamapps\\common\\VRChat\\launch.exe"
+                                placeholder={
+                                    isMacHost
+                                        ? '/Users/user/Library/Application Support/com.zagrios.obelisk/vrchat-sdk/VRChat.exe'
+                                        : 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\VRChat\\launch.exe'
+                                }
                                 spellCheck={false}
                                 onChange={(event) =>
                                     setVrcLaunchPathOverride(event.target.value)

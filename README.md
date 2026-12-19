@@ -80,7 +80,8 @@ with your VRChat user ID.
 
 GNU General Public License v3.0 (GPLv3), same as upstream. See [LICENSE](LICENSE).
 
-The `vrchat-output-log` and `vrchat-location` crates are licensed separately under
+The `vrchat-output-log` and `vrchat-location` crates, and the `vrchat-output-log`
+npm package built from `crates/vrchat-output-log-js`, are licensed separately under
 MIT or Apache-2.0. See their license files under `crates/`.
 
 This project is not affiliated with or endorsed by [Map1en/VRCX-0](https://github.com/Map1en/VRCX-0).
