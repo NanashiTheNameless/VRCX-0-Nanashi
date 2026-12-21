@@ -109,6 +109,51 @@ describe('userFactsStore', () => {
         ).toMatchObject({ updatedAt: 1767225600, bio: 'kept' });
     });
 
+    it('keeps the stored object and state when only updatedAt changes', () => {
+        const store = useUserFactsStore.getState();
+        const user = rustUser({ $trustLevel: 'Known User', tags: ['a'] });
+        store.replaceUserFacts([user]);
+        const before = useUserFactsStore.getState();
+
+        store.replaceUserFacts([
+            rustUser({
+                $trustLevel: 'Known User',
+                tags: ['a'],
+                updatedAt: 1767312000
+            })
+        ]);
+
+        expect(useUserFactsStore.getState()).toBe(before);
+        expect(before.usersByKey['api::usr_test']).toBe(user);
+    });
+
+    it('replaces only the users whose content changed', () => {
+        const store = useUserFactsStore.getState();
+        const unchanged = rustUser({ id: 'usr_same' });
+        store.replaceUserFacts([
+            unchanged,
+            rustUser({ isFriend: true, id: 'usr_changed' })
+        ]);
+
+        const changed = rustUser({
+            isFriend: true,
+            id: 'usr_changed',
+            displayName: 'Renamed',
+            updatedAt: 1767312000
+        });
+        store.replaceUserFacts([
+            rustUser({
+                id: 'usr_same',
+                updatedAt: 1767312000
+            }),
+            changed
+        ]);
+
+        const state = useUserFactsStore.getState();
+        expect(state.usersByKey['api::usr_same']).toBe(unchanged);
+        expect(state.usersByKey['api::usr_changed']).toBe(changed);
+    });
+
     it('ignores empty arrays and skips entries without an id', () => {
         const store = useUserFactsStore.getState();
 

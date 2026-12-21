@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { userFactKey, type UserFact } from '@/domain/users/userFacts';
 import { epochSecondsFromValue } from '@/shared/utils/displayTimeZone';
+import { structuralEqual } from '@/shared/utils/structuralEqual';
 import { evictOverflow } from '@/state/storeEviction';
 
 type UserFactInput = Omit<Partial<UserFact>, 'endpoint' | 'id' | 'updatedAt'> &
@@ -119,6 +120,12 @@ function mergeNonFriendFact(
     return { ...kept, ...next };
 }
 
+function sameUserFactContent(left: UserFact, right: UserFact): boolean {
+    const { updatedAt: _leftUpdatedAt, ...leftContent } = left;
+    const { updatedAt: _rightUpdatedAt, ...rightContent } = right;
+    return structuralEqual(leftContent, rightContent);
+}
+
 export const useUserFactsStore = create<UserFactsStoreState>((set) => ({
     ...initialState,
     replaceUserFacts(users) {
@@ -140,15 +147,25 @@ export const useUserFactsStore = create<UserFactsStoreState>((set) => ({
                 if (!userFact) {
                     continue;
                 }
+                const previous = usersByKey[key];
+                const merged = mergeNonFriendFact(previous, userFact);
+                const next =
+                    previous && sameUserFactContent(previous, merged)
+                        ? previous
+                        : merged;
+                if (
+                    next === previous &&
+                    (next.isFriend || order.at(-1) === key)
+                ) {
+                    continue;
+                }
                 if (!changed) {
                     usersByKey = { ...usersByKey };
                     userIdsByEndpoint = { ...userIdsByEndpoint };
                     order = [...order];
                     changed = true;
                 }
-                const previous = usersByKey[key];
                 const isNew = !previous;
-                const next = mergeNonFriendFact(previous, userFact);
                 usersByKey[key] = next;
                 const endpoint = endpointFromKey(key);
                 if (isNew) {
