@@ -57,8 +57,9 @@ The sidebar lists your friends and groups in tabs.
   show grouped friends in other sections (on by default), place the same-instance section above favorites,
   switch to a **Compact Friend List** with smaller rows, and sort by up to three rules in turn
   (by default: private friends at the bottom, then status, then name).
-  In the sidebar and on the Friends page, Active and Offline ignore Last Active when sorting.
-  Offline also ignores Status so profile refreshes keep friends in place.
+  Last Active orders offline friends by when the app saw them go offline, or by their last
+  activity on VRChat if the app did not see them leave. Status is ignored between offline
+  friends.
 - **Customize tabs** reorders the tabs and adds your own tabs built from VRChat or local
   favorite groups. Tabs can show an icon, text or both. Friends and Groups are built in.
 - **Pinned worlds**: pin a world from its world dialog and it gets a tab of its own, showing the

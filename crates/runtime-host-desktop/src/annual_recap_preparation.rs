@@ -225,17 +225,21 @@ mod tests {
         }
     }
 
-    async fn until_index_polled(readiness: &Readiness) {
-        while readiness.scan_requests.load(Ordering::SeqCst) == 0 {
-            tokio::time::sleep(Duration::from_millis(1)).await;
-        }
-    }
-
     fn preparation() -> Arc<AnnualRecapPreparation> {
         Arc::new(AnnualRecapPreparation::with_timing(
             Duration::from_millis(5),
             Duration::from_millis(60),
         ))
+    }
+
+    async fn wait_for_index_check(readiness: &Readiness) {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while readiness.scan_requests.load(Ordering::SeqCst) == 0 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        })
+        .await
+        .expect("screenshot index was never checked");
     }
 
     async fn build(
@@ -262,8 +266,7 @@ mod tests {
             let readiness = readiness.clone();
             tokio::spawn(async move { build(&preparation, "usr_a", &readiness, false).await })
         };
-        until_index_polled(&readiness).await;
-        tokio::time::sleep(Duration::from_millis(20)).await;
+        wait_for_index_check(&readiness).await;
         assert!(!waiting.is_finished());
 
         readiness.screenshots.store(true, Ordering::SeqCst);
@@ -299,7 +302,7 @@ mod tests {
             let readiness = readiness.clone();
             tokio::spawn(async move { build(&preparation, "usr_a", &readiness, false).await })
         };
-        until_index_polled(&readiness).await;
+        wait_for_index_check(&readiness).await;
         assert_eq!(readiness.rescans.load(Ordering::SeqCst), 0);
         readiness.unreachable.store(false, Ordering::SeqCst);
 

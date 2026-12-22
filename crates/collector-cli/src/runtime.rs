@@ -341,7 +341,7 @@ impl Recorder {
                 let Some(presence) = snapshot.presence_by_id.get(user_id) else {
                     continue;
                 };
-                if matches!(presence.view, PresenceView::Offline) {
+                if matches!(presence.view, PresenceView::Offline { .. }) {
                     continue;
                 }
                 let place = presence.view.place();

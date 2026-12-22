@@ -309,7 +309,7 @@ fn wrist_frames_show_live_friend_indicators_with_notes_and_sorting() {
     assert_eq!(cells[0].note, "Local note");
     assert_eq!(cells[0].status, "online / Quest / World hopping");
 
-    services.friends.get_mut("usr_friend").unwrap().1 = PresenceView::Offline;
+    services.friends.get_mut("usr_friend").unwrap().1 = PresenceView::Offline { since_ms: None };
     let frame =
         super::frame::build_wrist_frame_input(&services, config, vec![], false, WristPage::Players);
     assert!(frame.players[0].is_friend);

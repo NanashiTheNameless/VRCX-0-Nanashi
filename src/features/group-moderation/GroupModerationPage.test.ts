@@ -11,6 +11,7 @@ function group(groupId: string, name: string): UserGroupsOverviewGroup {
         shortCode: null,
         iconUrl: null,
         memberCount: null,
+        privacy: null,
         permissions: []
     };
 }

@@ -238,6 +238,10 @@ vibe is the main one. Instance names allow up to 128 characters, and long saved 
 in the preset picker. These choices are remembered for the next instance. **Reset to Defaults**
 restores the normal form's defaults without deleting saved instance-name presets.
 
+For Group instances, the group list offers only groups where your permissions let you create
+an instance, and group access types you cannot create are disabled. Group Public is also
+disabled for private groups. If your permissions cannot be loaded, every group is listed.
+
 ## Launch
 
 The launch dialog opens an instance: in VR, in desktop mode, or in your running game, or send

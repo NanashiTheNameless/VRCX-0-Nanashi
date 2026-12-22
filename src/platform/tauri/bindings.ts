@@ -10483,7 +10483,7 @@ export type PresenceView =
           deadlineMs: number;
       }
     | { kind: 'active'; platform: string }
-    | { kind: 'offline' };
+    | { kind: 'offline'; sinceMs: number | null };
 
 export type PrintAutoCleanupEvent = {
     deleted: number;
@@ -12014,6 +12014,7 @@ export type UserGroupsOverviewGroup = {
     shortCode: string | null;
     iconUrl: string | null;
     memberCount: number | null;
+    privacy: string | null;
     permissions: string[];
 };
 
