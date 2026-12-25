@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
-use super::spans::{read_source_rows, unclosed_stays_sql};
+use super::spans::{is_first_leave_of_stay_sql, read_source_rows, unclosed_stays_sql};
 use crate::activity::activity_ms_from_value;
 use crate::common::{row_i64, row_string, row_value, ParamsBuilder};
 use crate::database::DatabaseService;
@@ -181,15 +181,17 @@ pub fn read_journey_days(
     let rows = db.execute(
         &format!(
             "SELECT created_at - time / 1000, created_at
-             FROM gamelog_join_leave
+             FROM gamelog_join_leave jl
              WHERE owner_id IN (0, @owner_id)
                AND user_id = @user_id
                AND type = 'OnPlayerLeft'
                AND time > 0
+               AND {}
              UNION ALL
              SELECT started_at, last_at
              FROM ({})
              WHERE last_at > started_at",
+            is_first_leave_of_stay_sql("jl"),
             unclosed_stays_sql("")
         ),
         &ParamsBuilder::new()
@@ -321,6 +323,23 @@ mod tests {
         assert_eq!(
             read_journey_days(&db, &owner, 9 * 60).unwrap(),
             vec!["2026-10-06"]
+        );
+    }
+
+    #[test]
+    fn repeated_leaves_of_one_stay_make_one_visit_on_its_own_days() {
+        let db = test_db("repeated");
+        let owner = OwnerId::new("usr_me");
+        leave(&db, 1791201600, "Me", "usr_me", 60 * MINUTE);
+        leave(&db, 1791342000, "Me", "usr_me", 40 * 60 * MINUTE);
+
+        let visits = read_journey_visits(&db, &owner, ms(1791158400), ms(1791417600)).unwrap();
+
+        assert_eq!(visits.len(), 1);
+        assert_eq!(visits[0].end_at, 1791201600);
+        assert_eq!(
+            read_journey_days(&db, &owner, 0).unwrap(),
+            vec!["2026-10-05".to_string()]
         );
     }
 

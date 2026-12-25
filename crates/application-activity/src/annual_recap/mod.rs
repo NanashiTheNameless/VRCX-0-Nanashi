@@ -38,7 +38,7 @@ use model::{
 // Fork: recaps can be built for any year up to the current one. Raise this
 // when a change to the recap should rebuild every saved recap (upstream does
 // so per year in its RECAP_YEARS list).
-pub const RECAP_PAYLOAD_VERSION: i64 = 2;
+pub const RECAP_PAYLOAD_VERSION: i64 = 3;
 // The current year's saved recap is rebuilt once it is older than this, so it
 // keeps up with the year instead of stopping at the day it was first built.
 const CURRENT_YEAR_REFRESH_MS: i64 = DAY_MS;

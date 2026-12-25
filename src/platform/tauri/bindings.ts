@@ -6508,6 +6508,12 @@ export type AssistantErrorEvent = {
     message: string;
 };
 
+export type AssistantHistoryTrimmedEvent = {
+    ownerUserId: OwnerId;
+    sessionId: string;
+    turnId: string;
+};
+
 export type AssistantRuntimeSelection = {
     endpointId: string | null;
     model: string | null;
@@ -10822,6 +10828,7 @@ export type QuickSearchQueryOutput = {
     status: QuickSearchQueryStatus;
     detail: string;
     friends: QuickSearchResult[];
+    notedUsers: QuickSearchResult[];
     ownAvatars: QuickSearchResult[];
     favoriteAvatars: QuickSearchResult[];
     ownWorlds: QuickSearchResult[];

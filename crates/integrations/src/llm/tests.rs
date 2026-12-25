@@ -856,6 +856,21 @@ fn responses_stream_falls_back_to_completed_output_and_reports_failures() {
     assert!(matches!(state.error, Some(LlmError::Api { ref message, .. }) if message == "boom"));
 }
 
+#[test]
+fn a_context_overflow_reported_in_the_stream_reads_as_a_refused_request() {
+    for line in [
+        r#"data: {"type":"response.failed","response":{"error":{"message":"too long","code":"context_length_exceeded"}}}"#,
+        r#"data: {"type":"error","message":"too long","code":"context_length_exceeded"}"#,
+    ] {
+        let mut state = responses::ResponsesStreamState::default();
+        state.apply_line(line, &mut |_: &str| {});
+        assert!(matches!(
+            state.error,
+            Some(LlmError::Api { status: 400, ref message }) if message == "too long"
+        ));
+    }
+}
+
 #[tokio::test]
 async fn responses_stream_chat_posts_to_responses_endpoint() {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();

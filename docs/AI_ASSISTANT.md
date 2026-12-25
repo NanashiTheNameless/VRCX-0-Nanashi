@@ -46,6 +46,10 @@ API keys are stored on your PC. Requests go only to the connection you chose. AP
   questions appear under an answer.
 - Conversations are saved per VRChat account. Start a new chat, pin, rename or delete chats
   from the list.
+- In a very long chat, older lookups are shortened or left out of what is sent to the AI, and
+  a note above the message box says so and offers a new chat. If the AI service refuses a
+  message, the app tries once more with a shorter history. Models on your own PC or network
+  always get the shorter history.
 - **Copy as Markdown**: hover a message and use the copy button. The clipboard button at the top
   of the chat copies the whole conversation as one Markdown document, each message under "You"
   or "AI Assistant".

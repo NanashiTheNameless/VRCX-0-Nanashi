@@ -194,6 +194,123 @@ fn memo_list_user_notes_reads_the_owners_notes_table() {
     assert_eq!(notes[0].note, "met at a concert");
 }
 
+fn note(user_id: &str, display_name: &str, text: &str, created_at: i64) -> UserNoteOutput {
+    UserNoteOutput {
+        user_id: user_id.into(),
+        display_name: display_name.into(),
+        note: text.into(),
+        created_at,
+    }
+}
+
+#[test]
+fn syncing_user_notes_updates_older_rows_and_keeps_newer_local_saves() {
+    let (_dir, db) = test_db("notes-sync");
+    let owner = OwnerId::new("usr_self");
+    let old = 1780272000;
+    let new = 1780358400;
+    memo_save_user_note(&db, &owner, &note("usr_stale", "Stale", "before", old)).unwrap();
+    memo_save_user_note(&db, &owner, &note("usr_fresh", "Fresh", "just saved", new)).unwrap();
+    let gone = note("usr_gone", "Gone", "cleared elsewhere", old);
+    memo_save_user_note(&db, &owner, &gone).unwrap();
+    let resaved = note("usr_resaved", "Resaved", "first", old);
+    memo_save_user_note(&db, &owner, &note("usr_resaved", "Resaved", "second", new)).unwrap();
+
+    memo_sync_user_notes(
+        &db,
+        &owner,
+        &[
+            note("usr_stale", "Renamed", "after", new),
+            note("usr_fresh", "Fresh", "outdated page", old),
+            note("usr_added", "Added", "from the website", new),
+        ],
+        &[gone, resaved],
+    )
+    .unwrap();
+
+    let mut rows = memo_list_user_notes(&db, owner)
+        .unwrap()
+        .into_iter()
+        .map(|row| (row.user_id, row.display_name, row.note))
+        .collect::<Vec<_>>();
+    rows.sort();
+    let expected = [
+        ("usr_added", "Added", "from the website"),
+        ("usr_fresh", "Fresh", "just saved"),
+        ("usr_resaved", "Resaved", "second"),
+        ("usr_stale", "Renamed", "after"),
+    ]
+    .map(|(id, name, text)| (id.to_string(), name.to_string(), text.to_string()));
+    assert_eq!(rows, expected);
+}
+
+#[test]
+fn saving_a_user_note_keeps_the_known_name_and_an_empty_note_removes_it() {
+    let (_dir, db) = test_db("notes-save");
+    let owner = OwnerId::new("usr_self");
+    memo_save_user_note(&db, &owner, &note("usr_a", "Alice", "one", 0)).unwrap();
+    memo_save_user_note(&db, &owner, &note("usr_a", "", "two", 0)).unwrap();
+    let rows = memo_list_user_notes(&db, owner.clone()).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].display_name, "Alice");
+    assert_eq!(rows[0].note, "two");
+
+    memo_save_user_note(&db, &owner, &note("usr_a", "", "", 0)).unwrap();
+    assert!(memo_list_user_notes(&db, owner).unwrap().is_empty());
+}
+
+#[test]
+fn noted_user_names_come_from_notes_then_the_game_log_then_the_friend_log() {
+    let (_dir, db) = test_db("noted-names");
+    let owner = OwnerId::new("usr_self");
+    let prefix = normalize_user_table_prefix("usr_self").unwrap();
+    for user_id in ["usr_note", "usr_met", "usr_former", "usr_unknown"] {
+        memo_save_user(&db, user_id.into(), "memo".into()).unwrap();
+    }
+    memo_save_user_note(&db, &owner, &note("usr_note", "From Note", "note", 0)).unwrap();
+    ensure_game_log_tables(&db).unwrap();
+    ensure_realtime_tables(&db, &prefix).unwrap();
+    let own = crate::ownership::owner_id_get_or_insert(&db, &owner).unwrap();
+    let other = crate::ownership::owner_id_get_or_insert(&db, &OwnerId::new("usr_other")).unwrap();
+    for (owner_id, created_at, user_id, name) in [
+        (own, 1780272000, "usr_met", "Old Name"),
+        (own, 1780358400, "usr_met", "New Name"),
+        (own, 1780358400, "usr_note", "From Game"),
+        (other, 1780444800, "usr_unknown", "Other Account"),
+    ] {
+        db.execute_non_query(
+            "INSERT INTO gamelog_join_leave (owner_id, created_at, type, display_name, location, user_id, time)
+             VALUES (@owner_id, @created_at, 'OnPlayerJoined', @name, 'wrld_1:1', @user_id, 0)",
+            &ParamsBuilder::new()
+                .set("owner_id", owner_id)
+                .set("created_at", created_at)
+                .set("name", name)
+                .set("user_id", user_id)
+                .build(),
+        )
+        .unwrap();
+    }
+    db.execute_non_query(
+        &format!(
+            "INSERT INTO {prefix}_friend_log_history (created_at, type, user_id, display_name)
+             VALUES (1777593600, 'Friend', 'usr_former', 'Former Friend'),
+                    (1777680000, 'Unfriend', 'usr_former', 'Unknown')"
+        ),
+        &Default::default(),
+    )
+    .unwrap();
+
+    let names = memo_noted_user_names(&db, &owner).unwrap();
+
+    let expected = [
+        ("usr_note", "From Note"),
+        ("usr_met", "New Name"),
+        ("usr_former", "Former Friend"),
+    ]
+    .map(|(id, name)| (id.to_string(), name.to_string()));
+    assert_eq!(names, HashMap::from(expected));
+}
+
 #[test]
 fn memo_count_users_and_list_users_agree_on_an_empty_table() {
     let (_dir, db) = test_db("count-empty");

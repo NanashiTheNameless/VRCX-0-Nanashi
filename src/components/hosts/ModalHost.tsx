@@ -232,7 +232,7 @@ export function ModalHost() {
                             onChange={(event) =>
                                 updatePromptValue(event.target.value)
                             }
-                            placeholder={t('dialog.tools.label.prompt_value')}
+                            aria-label={promptDialog.title}
                             className="min-h-32"
                         />
                     ) : (
@@ -242,7 +242,7 @@ export function ModalHost() {
                             onChange={(event) =>
                                 updatePromptValue(event.target.value)
                             }
-                            placeholder={t('dialog.tools.label.prompt_value')}
+                            aria-label={promptDialog.title}
                         />
                     )}
                     <DialogFooter>

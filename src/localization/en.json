@@ -124,6 +124,7 @@
     "assistant": {
         "title": "AI Assistant",
         "new_chat": "New chat",
+        "history_trimmed": "This chat is very long, so data the assistant looked up earlier is no longer kept in full. Start a new chat when you change topics.",
         "session_group": {
             "pinned": "Pinned",
             "today": "Today",
@@ -1386,6 +1387,7 @@
         "search_open_direct": "Open this link or ID",
         "search_clipboard_detected": "Link or ID detected in clipboard. Press Enter to open.",
         "search_joined_groups": "Joined Groups",
+        "search_noted_users": "Players with Notes",
         "refresh_tooltip": "Refresh friends list",
         "refresh_available_in_seconds": "Friends list recently refreshed. Please try again in {count} sec.",
         "groups": "Groups",
@@ -6648,8 +6650,16 @@
             },
             "account_standing": {
                 "status": "Status",
-                "issue_clear_days": "Days until cleared",
-                "sanctions": "Sanctions",
+                "active_issues_one": "Active {count} Issue",
+                "active_issues_other": "Active {count} Issues",
+                "active_issues_note": "These issues still count against your standing until they are removed.",
+                "restriction_one": "{count}-Day Restriction - Account",
+                "restriction_other": "{count}-Day Restriction - Account",
+                "permanent_restriction": "Permanent Restriction - Account",
+                "expired": "Expired",
+                "expires_at": "Expires {date}",
+                "removed_in_days_one": "Removed from standing in {count} day",
+                "removed_in_days_other": "Removed from standing in {count} days",
                 "load_failed": "Couldn't load account standing",
                 "raw_data": "Raw data"
             },
@@ -8651,7 +8661,6 @@
         },
         "tools": {
             "label": {
-                "prompt_value": "Prompt value",
                 "follow_event": "Follow event",
                 "unfollow_event": "Unfollow event"
             },

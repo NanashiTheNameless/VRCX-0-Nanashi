@@ -89,7 +89,8 @@ the pointer leaves and comes back when you move the pointer to that edge.
 
 - **Quick Search** (Ctrl+K) jumps to any page, opens a tool, or searches your friends (by name,
   local note and VRChat note), your own and favorite avatars and worlds, your groups and joined
-  groups. Recently opened items show first. Local matches appear while remote sources load;
+  groups. **Players with Notes** finds people who are not friends by your local note, your
+  VRChat note or their last known name. Recently opened items show first. Local matches appear while remote sources load;
   a spinner in the search input shows when more results are still arriving.
 - **Direct Access** (Ctrl+D) opens a pasted link or ID straight away: a `usr_`, `wrld_`,
   `avtr_`, `grp_` ID or a `vrchat.com` link. If your clipboard holds one, press Enter to open it.
@@ -166,7 +167,7 @@ QR code on a phone signed in to the same VRChat account.
 Open **Settings > Interface > Appearance**, or the **Themes** dialog, to change the look.
 
 - **Theme**: light, dark, or following the system. The title bar has a quick toggle.
-- **Accent color**: pick a preset or any color.
+- **Accent color**: pick a preset or any color. Charts keep their own colors.
 - **Source**: the **Default** themes, a **Background image**, or a **Community theme**.
 - **Background image**: the source chooser lists your own images first, then profile
   decorations, then daily images. Choose daily Earth images from NASA EPIC, your own image, several images or

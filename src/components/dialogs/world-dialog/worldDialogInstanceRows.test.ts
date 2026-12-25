@@ -176,6 +176,56 @@ describe('worldDialogInstanceRows', () => {
         ).toEqual(['current', 'two', 'one', 'empty', 'quiet']);
     });
 
+    it.each([
+        {
+            state: 'its details have not loaded',
+            opened: '999',
+            details: {}
+        },
+        {
+            state: 'it is missing from the public list',
+            opened: '999~hidden(usr_owner)',
+            details: { instance: { n_users: 3 } }
+        },
+        {
+            state: 'it is listed with fewer players',
+            opened: 'quiet',
+            details: {}
+        }
+    ])('lists the opened instance first when $state', ({ opened, details }) => {
+        const location = `wrld_test:${opened}`;
+        const result = buildWorldDialogDisplayInstanceRows({
+            creatorGroupsById: {},
+            currentInstanceDetails: { location, ...details },
+            currentLocation: 'wrld_test:current',
+            friendsById: {
+                usr_friend: {
+                    id: 'usr_friend',
+                    $presence: onlinePresence('wrld_test:friend')
+                }
+            },
+            instanceRows: [
+                { id: 'busy', location: 'wrld_test:busy', n_users: 20 },
+                { id: 'quiet', location: 'wrld_test:quiet', n_users: 1 },
+                { id: 'friend', location: 'wrld_test:friend', n_users: 5 },
+                { id: 'current', location: 'wrld_test:current', n_users: 5 }
+            ],
+            viewer: anonymousViewer,
+            isInstanceLocation: true,
+            normalizedWorldId: location,
+            world: { id: 'wrld_test', capacity: 40 }
+        });
+
+        expect(
+            result.displayInstanceRows.map((instance) => instance.id)
+        ).toEqual([
+            opened,
+            ...['current', 'friend', 'busy', 'quiet'].filter(
+                (id) => id !== opened
+            )
+        ]);
+    });
+
     it('does not mark the opened instance as current without a local location', () => {
         const result = buildWorldDialogDisplayInstanceRows({
             creatorGroupsById: {},
@@ -281,6 +331,51 @@ describe('worldDialogInstanceRows', () => {
             isCurrentInstance: false
         });
     });
+
+    it.each([
+        { userCount: 1, expected: ['usr_owner', 'usr_left', 'usr_observed'] },
+        { userCount: 0, expected: ['usr_observed'] }
+    ])(
+        'lists the players VRChat reports only while its live count is above zero ($userCount)',
+        ({ userCount, expected }) => {
+            const location = 'wrld_test:live~hidden(usr_owner)~region(jp)';
+            const result = buildWorldDialogDisplayInstanceRows({
+                creatorGroupsById: {},
+                currentInstanceDetails: {
+                    location,
+                    instance: {
+                        n_users: 2,
+                        userCount,
+                        users: [
+                            { id: 'usr_owner', displayName: 'Owner' },
+                            { id: 'usr_left', displayName: 'Left' }
+                        ]
+                    },
+                    playerSnapshot: {
+                        players: [
+                            { userId: 'usr_observed', displayName: 'Observed' }
+                        ]
+                    }
+                },
+                friendsById: {
+                    usr_left: {
+                        id: 'usr_left',
+                        displayName: 'Left',
+                        $presence: onlinePresence('private')
+                    }
+                },
+                instanceRows: [],
+                viewer: anonymousViewer,
+                isInstanceLocation: true,
+                normalizedWorldId: location,
+                world: { id: 'wrld_test', capacity: 16 }
+            });
+
+            expect(
+                result.displayInstanceRows[0].users.map((user) => user.id)
+            ).toEqual(expected);
+        }
+    );
 
     it('dedupes a player snapshot row against a friend row for the same user', () => {
         const result = buildWorldDialogDisplayInstanceRows({

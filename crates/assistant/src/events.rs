@@ -83,6 +83,14 @@ pub struct AssistantTurnEntitiesEvent {
 
 #[derive(Serialize, Type)]
 #[serde(rename_all = "camelCase")]
+pub struct AssistantHistoryTrimmedEvent {
+    pub owner_user_id: OwnerId,
+    pub session_id: String,
+    pub turn_id: String,
+}
+
+#[derive(Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct AssistantDoneEvent {
     pub owner_user_id: OwnerId,
     pub session_id: String,
@@ -121,6 +129,10 @@ impl RuntimeEventPayload for AssistantClientRequestEvent {
 
 impl RuntimeEventPayload for AssistantTurnEntitiesEvent {
     const EVENT_NAME: &'static str = "assistantTurnEntities";
+}
+
+impl RuntimeEventPayload for AssistantHistoryTrimmedEvent {
+    const EVENT_NAME: &'static str = "assistantHistoryTrimmed";
 }
 
 impl RuntimeEventPayload for AssistantDoneEvent {
@@ -242,6 +254,14 @@ impl AssistantEmitter {
             kind: kind.to_string(),
             tool: tool.to_string(),
             arguments,
+        });
+    }
+
+    pub fn history_trimmed(&self) {
+        self.bus.emit(AssistantHistoryTrimmedEvent {
+            owner_user_id: self.owner_user_id.clone(),
+            session_id: self.session_id.clone(),
+            turn_id: self.turn_id.clone(),
         });
     }
 

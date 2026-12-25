@@ -254,10 +254,19 @@ impl ResponsesStreamState {
                     .and_then(Value::as_str)
                     .unwrap_or("response failed")
                     .to_string();
-                self.error = Some(LlmError::Api {
-                    status: 200,
-                    message,
-                });
+                let code = event
+                    .pointer("/response/error/code")
+                    .or_else(|| event.pointer("/error/code"))
+                    .or_else(|| event.get("code"))
+                    .and_then(Value::as_str);
+                // Reads as a refused request, so the assistant retries with a
+                // shorter history.
+                let status = if code == Some("context_length_exceeded") {
+                    400
+                } else {
+                    200
+                };
+                self.error = Some(LlmError::Api { status, message });
             }
             _ => {}
         }

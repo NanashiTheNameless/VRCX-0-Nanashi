@@ -79,7 +79,8 @@ import {
     openSession,
     refreshSessions,
     sendMessage,
-    setEntityPanelOpen
+    setEntityPanelOpen,
+    startNewSession
 } from './assistantActions';
 import { chatMarkdown } from './assistantMarkdown';
 import { useDraftPrompts } from './components/AssistantFollowUps';
@@ -160,6 +161,11 @@ export function AssistantDialog() {
     );
     const busy = useAssistantChatStore((state) =>
         activeSessionId ? Boolean(state.busySessions[activeSessionId]) : false
+    );
+    const historyTrimmed = useAssistantChatStore((state) =>
+        activeSessionId
+            ? Boolean(state.trimmedSessions[activeSessionId])
+            : false
     );
     const activeTitle = useAssistantChatStore(
         (state) =>
@@ -512,6 +518,21 @@ export function AssistantDialog() {
                                         onClick={openAssistantSettings}
                                     >
                                         {t('assistant.open_settings')}
+                                    </Button>
+                                </div>
+                            ) : null}
+                            {historyTrimmed ? (
+                                <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-2 px-6 pb-2 text-xs">
+                                    <span>
+                                        {t('assistant.history_trimmed')}
+                                    </span>
+                                    <Button
+                                        type="button"
+                                        size="xs"
+                                        variant="outline"
+                                        onClick={() => startNewSession()}
+                                    >
+                                        {t('assistant.new_chat')}
                                     </Button>
                                 </div>
                             ) : null}

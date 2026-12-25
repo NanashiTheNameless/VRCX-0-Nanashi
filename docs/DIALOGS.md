@@ -70,7 +70,8 @@ back preserves their controls and scroll position. Hidden tabs catch up when you
 - **Invite**, **Request Invite**, **Send Boop**, **Invite to Group**.
 - Friend requests: send, cancel, accept or decline. **Unfriend**.
 - **Edit Note and Local Note**. The VRChat note is stored by VRChat; the local note only in
-  the app.
+  the app. The app keeps a local copy of your VRChat notes for searching and refreshes it
+  when you sign in and every hour, so notes you add, change or clear elsewhere are picked up.
 - **Show Instance History** with this user.
 - **Favorites**: add friends or non-friends to local user groups. VRChat friend favorites
   remain limited to friends. A favorite star shows the groups the person belongs to.
@@ -88,8 +89,9 @@ back preserves their controls and scroll position. Hidden tabs catch up when you
   **VRChat Account** has two tabs. **Content Filters** switches VRChat's filters that hide
   avatars and worlds tagged with excessive gore, extreme horror, intense violence, sexually
   suggestive content, or adult language and themes; changes save to your VRChat account and
-  apply in game. **Account Standing** shows your standing as VRChat reports it, with the raw
-  data.
+  apply in game. **Account Standing** shows your standing as VRChat reports it. Each active
+  issue lists its restriction, the reason, when it expires and how many days are left until
+  it is removed from your standing. The raw data is available below.
   The header of your own profile also has switches for avatar cloning, booping, showing
   mutual friends and Discord connections, and, on an age-verified account, **Show Age
   Verification** (shows or hides your 18+ badge to others).
@@ -125,7 +127,7 @@ The developer's own user dialog always uses a black, white and red color scheme.
   **Hide closed or full** toggles above the list narrow it, the filter menu (shown when any
   instance has a category, vibes or languages) filters by those, and **Clear filters** resets
   it. The refresh button reloads the world and its instances. The list puts
-  the instance you are in first, then instances with more of your friends, then ones you can
+  the instance you opened first, then the one you are in, then instances with more of your friends, then ones you can
   join (not full, and not age-gated unless you are age verified), then ones whose players
   mostly speak a language on your profile, then the busiest. Languages show by name, with
   short codes in table columns. The pin button next to it pins the world to the side panel

@@ -6,6 +6,7 @@ import type {
     AssistantDeltaEvent,
     AssistantDoneEvent,
     AssistantErrorEvent,
+    AssistantHistoryTrimmedEvent,
     AssistantToolCallEvent,
     AssistantToolResultEvent,
     AssistantTurnEntitiesEvent,
@@ -26,6 +27,7 @@ interface AssistantChatState {
     surfacedEntitiesBySession: Record<string, Entity[]>;
     entityPanelOpenBySession: Record<string, boolean>;
     busySessions: Record<string, boolean>;
+    trimmedSessions: Record<string, boolean>;
     assistantDraft: AssistantDraft | null;
     setOpen: (open: boolean) => void;
     startAssistantDraft: (draft: AssistantDraft) => void;
@@ -61,6 +63,7 @@ interface AssistantChatState {
         detail?: string
     ) => void;
     applyTurnEntities: (event: AssistantTurnEntitiesEvent) => void;
+    applyHistoryTrimmed: (event: AssistantHistoryTrimmedEvent) => void;
     applyDone: (event: AssistantDoneEvent) => void;
     applyError: (event: AssistantErrorEvent) => void;
 }
@@ -75,6 +78,7 @@ type AssistantChatData = Pick<
     | 'surfacedEntitiesBySession'
     | 'entityPanelOpenBySession'
     | 'busySessions'
+    | 'trimmedSessions'
     | 'assistantDraft'
 >;
 
@@ -87,6 +91,7 @@ const initialState: AssistantChatData = {
     surfacedEntitiesBySession: {},
     entityPanelOpenBySession: {},
     busySessions: {},
+    trimmedSessions: {},
     assistantDraft: null
 };
 
@@ -354,7 +359,11 @@ export const useAssistantChatStore = create<AssistantChatState>((set) => ({
                 state.entityPanelOpenBySession,
                 sessionId
             ),
-            busySessions: removeSessionEntry(state.busySessions, sessionId)
+            busySessions: removeSessionEntry(state.busySessions, sessionId),
+            trimmedSessions: removeSessionEntry(
+                state.trimmedSessions,
+                sessionId
+            )
         })),
     resetAssistantChatState: () =>
         set((state) => ({
@@ -580,6 +589,14 @@ export const useAssistantChatStore = create<AssistantChatState>((set) => ({
                           [event.sessionId]: true
                       }
                     : state.entityPanelOpenBySession
+        })),
+
+    applyHistoryTrimmed: (event) =>
+        set((state) => ({
+            trimmedSessions: {
+                ...state.trimmedSessions,
+                [event.sessionId]: true
+            }
         })),
 
     applyDone: (event) =>
