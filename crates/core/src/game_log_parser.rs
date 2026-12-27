@@ -50,6 +50,21 @@ pub fn clean_location(value: &str) -> String {
     value.replace('/', "")
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResourceLoadType {
+    String,
+    Image,
+}
+
+impl ResourceLoadType {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::String => "StringLoad",
+            Self::Image => "ImageLoad",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GameLogEventKind {
     Location {
@@ -76,7 +91,7 @@ pub enum GameLogEventKind {
         avatar_name: String,
     },
     ResourceLoad {
-        resource_type: String,
+        resource_type: ResourceLoadType,
         resource_url: String,
     },
     VideoPlay {
@@ -167,13 +182,10 @@ impl GameLogEventKind {
             Self::PortalSpawn => "portal-spawn",
             Self::Notification { .. } => "notification",
             Self::AvatarChange { .. } => "avatar-change",
-            Self::ResourceLoad { resource_type, .. } => {
-                if resource_type == "ImageLoad" {
-                    "resource-load-image"
-                } else {
-                    "resource-load-string"
-                }
-            }
+            Self::ResourceLoad { resource_type, .. } => match resource_type {
+                ResourceLoadType::Image => "resource-load-image",
+                ResourceLoadType::String => "resource-load-string",
+            },
             Self::VideoPlay { .. } => "video-play",
             Self::VideoSync { .. } => "video-sync",
             Self::NowPlaying { .. } => "nowplaying",
@@ -263,11 +275,11 @@ impl GameLogEventKind {
                 avatar_name: arg(1),
             }),
             "resource-load-string" => Some(Self::ResourceLoad {
-                resource_type: "StringLoad".into(),
+                resource_type: ResourceLoadType::String,
                 resource_url: arg(0),
             }),
             "resource-load-image" => Some(Self::ResourceLoad {
-                resource_type: "ImageLoad".into(),
+                resource_type: ResourceLoadType::Image,
                 resource_url: arg(0),
             }),
             "video-play" => Some(Self::VideoPlay {
@@ -303,7 +315,7 @@ impl GameLogEventKind {
 
 #[cfg(test)]
 mod tests {
-    use super::{GameLogEvent, GameLogEventKind};
+    use super::{GameLogEvent, GameLogEventKind, ResourceLoadType};
 
     fn row(fields: &[&str]) -> Vec<String> {
         fields.iter().map(|field| (*field).to_string()).collect()
@@ -356,7 +368,7 @@ mod tests {
         assert_eq!(
             resource.kind,
             GameLogEventKind::ResourceLoad {
-                resource_type: "ImageLoad".into(),
+                resource_type: ResourceLoadType::Image,
                 resource_url: "https://example.test/image.png".into(),
             }
         );

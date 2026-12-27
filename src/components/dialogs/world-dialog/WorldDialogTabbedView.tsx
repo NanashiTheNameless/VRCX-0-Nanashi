@@ -50,6 +50,7 @@ import {
     worldDialogInstanceViewer
 } from './worldDialogInstanceRows';
 import { WorldDialogTabPanels } from './WorldDialogTabPanels';
+import type { WorldActionStatus } from './worldDialogTypes';
 import {
     authorWorldTags,
     firstKnownValue,
@@ -70,7 +71,7 @@ type WorldDialogDisplayInstanceRows = ReturnType<
 >['displayInstanceRows'];
 
 export interface WorldDialogHeaderModel {
-    actionStatus: string;
+    actionStatus: WorldActionStatus;
     canManageWorld: boolean;
     canUpdateHome: boolean;
     detail: string;
@@ -113,7 +114,7 @@ export interface WorldDialogHeaderCommands {
 }
 
 export interface WorldDialogTabModel {
-    actionStatus: string;
+    actionStatus: WorldActionStatus;
     activeTab: string;
     authorTags: string[];
     currentUserId: string | null;
@@ -156,7 +157,7 @@ type WorldDialogTabbedViewProps = {
         memo: string;
         detail: string;
         imageUrl: string;
-        actionStatus: string;
+        actionStatus: WorldActionStatus;
         normalizedWorldId: string;
         openNonce?: number;
         previousInstances?: WorldPreviousInstances;
@@ -402,7 +403,7 @@ export function WorldDialogTabbedView({
             value: 'visit-history',
             label: t('dialog.previous_instances.header')
         },
-        ...(screenshotCacheStatus?.available
+        ...(screenshotCacheStatus?.state === 'available'
             ? [
                   {
                       value: 'screenshots',

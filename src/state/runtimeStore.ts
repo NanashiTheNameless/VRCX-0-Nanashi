@@ -95,6 +95,15 @@ export type NowPlayingState = {
     updatedAt: number | null;
 };
 
+export type DatabaseUpgradePhase =
+    | 'idle'
+    | 'running'
+    | 'restarting'
+    | 'completed'
+    | 'error'
+    | 'newer-schema'
+    | 'confirm-legacy-migration';
+
 export type VrcStatusState = VrcStatusSnapshot;
 export type { CapabilityStatus };
 
@@ -211,7 +220,7 @@ type RuntimeStore = {
     systemHosts: Record<string, boolean>;
     databaseUpgrade: {
         open: boolean;
-        phase: string;
+        phase: DatabaseUpgradePhase;
         fromVersion: number;
         toVersion: number;
         stage: DatabaseUpgradeStage | '';
@@ -462,9 +471,7 @@ export function createGroupInstancesState(): GroupInstancesState {
 
 function createCapabilityStatus(reason: string): CapabilityStatus {
     return {
-        supported: false,
-        enabled: false,
-        available: false,
+        state: 'unsupported',
         reason
     };
 }

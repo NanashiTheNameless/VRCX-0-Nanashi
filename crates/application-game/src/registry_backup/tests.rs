@@ -169,8 +169,7 @@ fn maintenance_run_skips_everything_when_auto_backup_disabled() {
     )
     .unwrap();
 
-    assert!(!result.auto_backup_created);
-    assert!(!result.restore_prompt_needed);
+    assert_eq!(result.outcome, RegistryBackupMaintenanceOutcome::Idle);
     assert_eq!(result.detail, "Registry auto backup is disabled.");
     assert_eq!(host.get_registry_calls.load(Ordering::SeqCst), 0);
 }
@@ -189,8 +188,10 @@ fn maintenance_run_creates_auto_backup_when_registry_present_and_no_recent_backu
     )
     .unwrap();
 
-    assert!(result.auto_backup_created);
-    assert!(!result.restore_prompt_needed);
+    assert_eq!(
+        result.outcome,
+        RegistryBackupMaintenanceOutcome::BackupCreated
+    );
     assert_eq!(result.detail, "Registry auto backup created (startup).");
     let backups = registry_backup_list(&db).unwrap();
     assert_eq!(backups.len(), 1);
@@ -220,8 +221,7 @@ fn maintenance_run_skips_creation_when_recent_auto_backup_exists() {
     )
     .unwrap();
 
-    assert!(!result.auto_backup_created);
-    assert!(!result.restore_prompt_needed);
+    assert_eq!(result.outcome, RegistryBackupMaintenanceOutcome::Idle);
     assert_eq!(
         result.detail,
         "Registry backup maintenance skipped; recent backup exists (background-mode)."
@@ -248,7 +248,10 @@ fn maintenance_run_prunes_expired_auto_backups_before_checking_recent_backup() {
     )
     .unwrap();
 
-    assert!(result.auto_backup_created);
+    assert_eq!(
+        result.outcome,
+        RegistryBackupMaintenanceOutcome::BackupCreated
+    );
     let backups = registry_backup_list(&db).unwrap();
     assert_eq!(backups.len(), 1);
     assert_ne!(backups[0].date.to_string(), expired_date);
@@ -271,11 +274,11 @@ fn maintenance_run_falls_back_to_restore_prompt_when_registry_folder_missing() {
     )
     .unwrap();
 
-    assert!(!result.auto_backup_created);
-    assert!(result.restore_prompt_needed);
     assert_eq!(
-        result.restore_prompt_backup_date,
-        parse_epoch_seconds(last_backup_date)
+        result.outcome,
+        RegistryBackupMaintenanceOutcome::RestorePromptNeeded {
+            backup_date: parse_epoch_seconds(last_backup_date).unwrap()
+        }
     );
     assert_eq!(host.get_registry_calls.load(Ordering::SeqCst), 0);
 }
@@ -294,8 +297,7 @@ fn maintenance_run_reports_skip_when_registry_data_is_empty() {
     )
     .unwrap();
 
-    assert!(!result.auto_backup_created);
-    assert!(!result.restore_prompt_needed);
+    assert_eq!(result.outcome, RegistryBackupMaintenanceOutcome::Idle);
     assert_eq!(
         result.detail,
         "Registry auto backup skipped; no registry data was found."
@@ -409,8 +411,10 @@ fn maybe_restore_prompt_is_silent_in_background_mode() {
 
     let result = maybe_restore_prompt(&db, RegistryBackupMaintenanceMode::Silent).unwrap();
 
-    assert!(!result.restore_prompt_needed);
-    assert!(result.restore_prompt_check_deferred);
+    assert_eq!(
+        result.outcome,
+        RegistryBackupMaintenanceOutcome::RestorePromptDeferred
+    );
     assert_eq!(
         result.detail,
         "Registry folder is missing; silent maintenance does not prompt."
@@ -427,7 +431,7 @@ fn maybe_restore_prompt_is_disabled_by_config() {
 
     let result = maybe_restore_prompt(&db, RegistryBackupMaintenanceMode::Foreground).unwrap();
 
-    assert!(!result.restore_prompt_needed);
+    assert_eq!(result.outcome, RegistryBackupMaintenanceOutcome::Idle);
     assert_eq!(
         result.detail,
         "Registry folder is missing; restore prompt is disabled."
@@ -441,7 +445,7 @@ fn maybe_restore_prompt_skips_when_no_backup_date_recorded() {
 
     let result = maybe_restore_prompt(&db, RegistryBackupMaintenanceMode::Foreground).unwrap();
 
-    assert!(!result.restore_prompt_needed);
+    assert_eq!(result.outcome, RegistryBackupMaintenanceOutcome::Idle);
     assert_eq!(
         result.detail,
         "Registry folder is missing; no restore prompt is due."
@@ -459,7 +463,7 @@ fn maybe_restore_prompt_skips_when_already_acknowledged() {
 
     let result = maybe_restore_prompt(&db, RegistryBackupMaintenanceMode::Foreground).unwrap();
 
-    assert!(!result.restore_prompt_needed);
+    assert_eq!(result.outcome, RegistryBackupMaintenanceOutcome::Idle);
     assert_eq!(
         result.detail,
         "Registry folder is missing; no restore prompt is due."
@@ -477,10 +481,11 @@ fn maybe_restore_prompt_fires_when_new_backup_is_unacknowledged() {
 
     let result = maybe_restore_prompt(&db, RegistryBackupMaintenanceMode::Foreground).unwrap();
 
-    assert!(result.restore_prompt_needed);
     assert_eq!(
-        result.restore_prompt_backup_date,
-        parse_epoch_seconds(backup_date)
+        result.outcome,
+        RegistryBackupMaintenanceOutcome::RestorePromptNeeded {
+            backup_date: parse_epoch_seconds(backup_date).unwrap()
+        }
     );
     assert_eq!(result.detail, "Registry restore prompt is needed.");
 }

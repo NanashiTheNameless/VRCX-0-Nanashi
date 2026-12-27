@@ -248,7 +248,10 @@ export async function runtimeSettingBlock(
 ): Promise<{ reason: string; forcedOff?: boolean } | null> {
     if (settingId === 'advanced.storage.gamelog') {
         const runtime = useRuntimeStore.getState();
-        if (!runtime.hostCapabilities.runtimeGameLogIngest.supported) {
+        if (
+            runtime.hostCapabilities.runtimeGameLogIngest.state ===
+            'unsupported'
+        ) {
             return {
                 reason: 'Game Log recording is unavailable on this platform.'
             };

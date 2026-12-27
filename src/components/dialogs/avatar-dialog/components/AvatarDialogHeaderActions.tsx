@@ -159,7 +159,6 @@ export function AvatarDialogHeaderActions({
                         </EntityActionItem>
                         <EntityActionItem
                             icon={PencilIcon}
-                            disabled={actionStatus === 'tags'}
                             onClick={onChangeContentTags}
                         >
                             {t('dialog.avatar.actions.change_content_tags')}

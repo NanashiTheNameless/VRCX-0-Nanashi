@@ -38,7 +38,8 @@ async function performRegistryBackupMaintenance(reason: string) {
         return;
     }
 
-    if (!result?.restorePromptNeeded) {
+    const outcome = result?.outcome;
+    if (outcome?.kind !== 'restorePromptNeeded') {
         return;
     }
 
@@ -55,16 +56,14 @@ async function performRegistryBackupMaintenance(reason: string) {
     });
     useRuntimeStore.getState().setSystemHostOpen('registryBackupOpen', true);
     await focusWindow().catch(() => {});
-    if (result.restorePromptBackupDate) {
-        const acknowledgedDate =
-            await commands.appRegistryBackupRestorePromptAcknowledge(
-                result.restorePromptBackupDate
-            );
-        configRepository.applyServerEntry(
-            'VRChatRegistryLastRestoreCheck',
-            String(acknowledgedDate)
+    const acknowledgedDate =
+        await commands.appRegistryBackupRestorePromptAcknowledge(
+            outcome.backupDate
         );
-    }
+    configRepository.applyServerEntry(
+        'VRChatRegistryLastRestoreCheck',
+        String(acknowledgedDate)
+    );
 }
 
 export async function runForegroundUpdateRegistryBackupMaintenance() {

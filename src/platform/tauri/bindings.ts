@@ -7039,10 +7039,10 @@ export type CalendarListParams = {
     date?: string | null;
 };
 
+export type CapabilityState = 'available' | 'unavailable' | 'unsupported';
+
 export type CapabilityStatus = {
-    supported: boolean;
-    enabled: boolean;
-    available: boolean;
+    state: CapabilityState;
     reason?: string | null;
 };
 
@@ -9668,9 +9668,10 @@ export type LaunchProfileCheck =
 
 export type LeaveTarget = 'offline' | 'active';
 
+export type LegacyVrcxMigrationState = 'notFound' | 'available' | 'blocked';
+
 export type LegacyVrcxMigrationStatus = {
-    detected: boolean;
-    available: boolean;
+    state: LegacyVrcxMigrationState;
     version?: number | null;
     dbPath?: string | null;
     configPath?: string | null;
@@ -10967,10 +10968,14 @@ export type RealtimeWsStatusPayload = {
     statusCode?: number | null;
 };
 
+export type RegistryBackupMaintenanceOutcome =
+    | { kind: 'idle' }
+    | { kind: 'backupCreated' }
+    | { kind: 'restorePromptDeferred' }
+    | { kind: 'restorePromptNeeded'; backupDate: number };
+
 export type RegistryBackupMaintenanceResult = {
-    autoBackupCreated: boolean;
-    restorePromptNeeded: boolean;
-    restorePromptBackupDate: number | null;
+    outcome: RegistryBackupMaintenanceOutcome;
     detail: string;
 };
 
@@ -11471,17 +11476,22 @@ export type ScreenshotBackfillReport = {
 };
 
 export type ScreenshotExportProgress = {
-    running: boolean;
-    finalizing: boolean;
+    status: ScreenshotExportStatus;
     totalFiles: number;
     writtenFiles: number;
     skippedFiles: number;
     totalBytes: number;
     writtenBytes: number;
-    cancelled: boolean;
     error: string | null;
     outputPath: string | null;
 };
+
+export type ScreenshotExportStatus =
+    | 'writing'
+    | 'finalizing'
+    | 'completed'
+    | 'cancelled'
+    | 'failed';
 
 export type ScreenshotExternalDirectory = {
     path: string;

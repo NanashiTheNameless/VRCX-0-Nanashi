@@ -96,7 +96,7 @@ impl WristPressCounts {
 #[serde(rename_all = "camelCase")]
 pub enum OverlayPlacement {
     TrackedDeviceRelative {
-        device_hint: String,
+        device_hint: TrackedDeviceHint,
         #[serde(default)]
         adjust: WristPlacementAdjust,
     },
@@ -111,6 +111,22 @@ pub enum OverlayPlacement {
         #[serde(default)]
         anchor: Option<WristAnchor>,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "kebab-case")]
+pub enum TrackedDeviceHint {
+    LeftHand,
+    RightHand,
+}
+
+impl TrackedDeviceHint {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::LeftHand => "left-hand",
+            Self::RightHand => "right-hand",
+        }
+    }
 }
 
 /// Which edge of the wrist panel stays put as the panel grows.
@@ -201,21 +217,16 @@ impl OverlayPlacement {
                 device_hint,
                 adjust,
             } => {
-                let base = match device_hint.as_str() {
-                    "left-hand" => [
+                let base = match device_hint {
+                    TrackedDeviceHint::LeftHand => [
                         [0.0, 0.0, -1.0, -0.07],
                         [0.0, -1.0, 0.0, -0.05],
                         [-1.0, 0.0, 0.0, 0.06],
                     ],
-                    "right-hand" => [
+                    TrackedDeviceHint::RightHand => [
                         [0.0, 0.0, 1.0, 0.07],
                         [0.0, -1.0, 0.0, -0.05],
                         [1.0, 0.0, 0.0, 0.06],
-                    ],
-                    _ => [
-                        [1.0, 0.0, 0.0, 0.0],
-                        [0.0, 1.0, 0.0, 0.035],
-                        [0.0, 0.0, 1.0, 0.055],
                     ],
                 };
                 compose(base, adjust.local_transform(height_meters))
@@ -283,9 +294,9 @@ pub enum VrDeviceStatus {
 mod tests {
     use super::*;
 
-    fn wrist(hand: &str, adjust: WristPlacementAdjust) -> OverlayPlacement {
+    fn wrist(device_hint: TrackedDeviceHint, adjust: WristPlacementAdjust) -> OverlayPlacement {
         OverlayPlacement::TrackedDeviceRelative {
-            device_hint: hand.to_string(),
+            device_hint,
             adjust,
         }
     }
@@ -304,7 +315,7 @@ mod tests {
 
     #[test]
     fn the_default_wrist_pose_is_unchanged_for_the_original_panel() {
-        let m = wrist("left-hand", WristPlacementAdjust::default()).transform(0.20);
+        let m = wrist(TrackedDeviceHint::LeftHand, WristPlacementAdjust::default()).transform(0.20);
         assert_eq!(
             m,
             [
@@ -317,7 +328,7 @@ mod tests {
 
     #[test]
     fn each_anchor_keeps_its_edge_fixed_as_the_panel_grows() {
-        for hand in ["left-hand", "right-hand"] {
+        for hand in [TrackedDeviceHint::LeftHand, TrackedDeviceHint::RightHand] {
             for (anchor, edge) in [
                 (WristAnchor::Bottom, -0.5),
                 (WristAnchor::Center, 0.0),
@@ -341,9 +352,9 @@ mod tests {
 
     #[test]
     fn offsets_move_the_panel_along_its_own_axes() {
-        let base = wrist("left-hand", WristPlacementAdjust::default());
+        let base = wrist(TrackedDeviceHint::LeftHand, WristPlacementAdjust::default());
         let moved = wrist(
-            "left-hand",
+            TrackedDeviceHint::LeftHand,
             WristPlacementAdjust {
                 side_meters: 0.01,
                 up_meters: 0.02,
@@ -362,14 +373,15 @@ mod tests {
     #[test]
     fn tilt_rotates_the_panel_about_its_horizontal_axis() {
         let m = wrist(
-            "left-hand",
+            TrackedDeviceHint::LeftHand,
             WristPlacementAdjust {
                 tilt_degrees: 90.0,
                 ..Default::default()
             },
         )
         .transform(0.2);
-        let base = wrist("left-hand", WristPlacementAdjust::default()).transform(0.2);
+        let base =
+            wrist(TrackedDeviceHint::LeftHand, WristPlacementAdjust::default()).transform(0.2);
         for row in 0..3 {
             assert!((m[row][0] - base[row][0]).abs() < 1e-6);
             assert!((m[row][1] - base[row][2]).abs() < 1e-6);

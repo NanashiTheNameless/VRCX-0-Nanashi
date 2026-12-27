@@ -118,7 +118,7 @@ describe('backgroundMaintenanceService update checks', () => {
     it('runStartupMaintenance only runs registry backup maintenance', async () => {
         mocks.isHostCapabilityAvailable.mockReturnValue(true);
         mocks.appRegistryBackupMaintenanceRun.mockResolvedValue({
-            restorePromptNeeded: false
+            outcome: { kind: 'idle' }
         });
 
         await runStartupMaintenance();
@@ -131,7 +131,7 @@ describe('backgroundMaintenanceService update checks', () => {
     it('runForegroundUpdateRegistryBackupMaintenance runs registry backup maintenance independently of the update check', async () => {
         mocks.isHostCapabilityAvailable.mockReturnValue(true);
         mocks.appRegistryBackupMaintenanceRun.mockResolvedValue({
-            restorePromptNeeded: false
+            outcome: { kind: 'idle' }
         });
 
         await runForegroundUpdateRegistryBackupMaintenance();
@@ -143,9 +143,7 @@ describe('backgroundMaintenanceService update checks', () => {
 
     it('coalesces overlapping maintenance runs into a single backend call', async () => {
         mocks.isHostCapabilityAvailable.mockReturnValue(true);
-        let resolveRun: (value: {
-            restorePromptNeeded: boolean;
-        }) => void = () => {
+        let resolveRun: (value: { outcome: { kind: string } }) => void = () => {
             throw new Error('Maintenance run was not started.');
         };
         mocks.appRegistryBackupMaintenanceRun.mockImplementationOnce(
@@ -158,7 +156,7 @@ describe('backgroundMaintenanceService update checks', () => {
         const startupRun = runStartupMaintenance();
         const foregroundUpdateRun =
             runForegroundUpdateRegistryBackupMaintenance();
-        resolveRun({ restorePromptNeeded: false });
+        resolveRun({ outcome: { kind: 'idle' } });
         await Promise.all([startupRun, foregroundUpdateRun]);
 
         expect(mocks.appRegistryBackupMaintenanceRun).toHaveBeenCalledTimes(1);
@@ -167,7 +165,7 @@ describe('backgroundMaintenanceService update checks', () => {
         );
 
         mocks.appRegistryBackupMaintenanceRun.mockResolvedValueOnce({
-            restorePromptNeeded: false
+            outcome: { kind: 'idle' }
         });
         await runForegroundUpdateRegistryBackupMaintenance();
 

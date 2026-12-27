@@ -65,6 +65,14 @@ pub trait RealtimeStore: Send + Sync {
         kind: FavoriteEntityKind,
     ) -> Result<Vec<LocalFavoriteGroup>>;
     fn lookup_game_log_world_name(&self, world_id: &str) -> Result<String>;
+    fn update_feed_world_name(
+        &self,
+        owner: &OwnerId,
+        user_id: &str,
+        created_at: i64,
+        location: &str,
+        world_name: &str,
+    ) -> Result<()>;
     fn game_log_join_count(
         &self,
         owner: &OwnerId,

@@ -228,6 +228,26 @@ impl crate::RealtimeStore for TestRealtimeStore {
             .unwrap_or_default())
     }
 
+    fn update_feed_world_name(
+        &self,
+        owner: &OwnerId,
+        user_id: &str,
+        created_at: i64,
+        location: &str,
+        world_name: &str,
+    ) -> Result<()> {
+        let mut state = self.lock()?;
+        for entry in state.feeds.entry(owner.as_str().to_string()).or_default() {
+            if entry.user_id() == user_id
+                && entry.created_at() == created_at
+                && entry.location() == location
+            {
+                entry.set_world_name(world_name.to_string());
+            }
+        }
+        Ok(())
+    }
+
     fn favorite_list(
         &self,
         _owner: Option<&OwnerId>,
@@ -746,7 +766,7 @@ fn apply_friend_upsert(
             FriendLogHistoryOutput {
                 row_id: 0,
                 created_at: entry.created_at,
-                r#type: history.entry_type.to_string(),
+                r#type: history.entry_type.as_str().to_string(),
                 user_id: plan.user_id.clone(),
                 display_name: plan.display_name.clone(),
                 previous_display_name: history.previous_display_name.clone(),

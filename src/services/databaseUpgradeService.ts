@@ -498,7 +498,7 @@ export async function initializeDatabaseUpgradeFlow(): Promise<boolean> {
     const legacyMigrationStatus =
         await commands.appGetLegacyVrcxMigrationStatus();
 
-    if (legacyMigrationStatus.available) {
+    if (legacyMigrationStatus.state === 'available') {
         setUpgradeState({
             open: true,
             phase: 'confirm-legacy-migration',
@@ -515,7 +515,10 @@ export async function initializeDatabaseUpgradeFlow(): Promise<boolean> {
         return false;
     }
 
-    if (legacyMigrationStatus.detected && legacyMigrationStatus.reason) {
+    if (
+        legacyMigrationStatus.state === 'blocked' &&
+        legacyMigrationStatus.reason
+    ) {
         void useModalStore.getState().alert({
             title: i18n.t('message.database.migration_found_title'),
             description: legacyMigrationStatus.reason,

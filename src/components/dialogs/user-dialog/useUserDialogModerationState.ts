@@ -39,7 +39,8 @@ export function useUserDialogModerationState({
     reloadToken
 }: UserDialogModerationStateOptions) {
     const vrchatPathDiscoveryAvailable = useRuntimeStore(
-        (state) => state.hostCapabilities.vrchatPathDiscovery.available
+        (state) =>
+            state.hostCapabilities.vrchatPathDiscovery.state === 'available'
     );
     const [moderationState, setModerationState] = useState<ModerationState>(
         () => ({

@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use vrcx_0_application_core::LocalGameContextSnapshot;
-use vrcx_0_core::location::{is_concrete_instance, parse_location};
+use vrcx_0_core::location::{is_concrete_instance, parse_location, AccessType};
 
 use super::criteria::FollowRule;
 use crate::realtime::party::config::Party;
@@ -296,13 +296,17 @@ pub(crate) fn can_invite_from_location(
     {
         return false;
     }
-    if parsed.access_type == "public"
-        || parsed.access_type == "group"
-        || parsed.user_id.as_deref() == Some(facts.current_user_id.trim())
+    if matches!(
+        parsed.access(),
+        Some(AccessType::Public | AccessType::Group)
+    ) || parsed.user_id.as_deref() == Some(facts.current_user_id.trim())
     {
         return true;
     }
-    if parsed.access_type == "invite" || parsed.access_type == "friends" {
+    if matches!(
+        parsed.access(),
+        Some(AccessType::Invite | AccessType::Friends)
+    ) {
         return false;
     }
     facts.last_location.trim() == location

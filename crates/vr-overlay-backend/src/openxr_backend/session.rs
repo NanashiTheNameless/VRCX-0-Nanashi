@@ -11,8 +11,8 @@ use vrcx_0_vr_overlay::{OverlaySize, OverlaySurfaceId, RgbaFrame};
 use super::super::{
     policy::WristVisibilityPolicy,
     types::{
-        BackendStartError, OverlayPlacement, OverlaySurfaceConfig, VrDeviceRole, VrDeviceSnapshot,
-        VrDeviceStatus, WristPressCounts,
+        BackendStartError, OverlayPlacement, OverlaySurfaceConfig, TrackedDeviceHint, VrDeviceRole,
+        VrDeviceSnapshot, VrDeviceStatus, WristPressCounts,
     },
 };
 use super::backend::load_entry;
@@ -450,7 +450,7 @@ impl SessionContext {
     }
 
     fn register_surface(&mut self, config: OverlaySurfaceConfig) -> Result<(), String> {
-        let attachment = parse_attachment(&config.placement)?;
+        let attachment = placement_attachment(&config.placement);
         if let Some(existing) = self.surfaces.get_mut(&config.surface_id) {
             if existing.config.size == config.size {
                 existing.attachment = attachment;
@@ -710,14 +710,13 @@ fn create_overlay_session(
     Ok((session, frame_waiter, frame_stream))
 }
 
-fn parse_attachment(placement: &OverlayPlacement) -> Result<Attachment, String> {
+fn placement_attachment(placement: &OverlayPlacement) -> Attachment {
     match placement {
-        OverlayPlacement::TrackedDeviceRelative { device_hint, .. } => match device_hint.as_str() {
-            "left-hand" => Ok(Attachment::Hand(Hand::Left)),
-            "right-hand" => Ok(Attachment::Hand(Hand::Right)),
-            _ => Err(format!("unknown tracked device hint '{device_hint}'")),
+        OverlayPlacement::TrackedDeviceRelative { device_hint, .. } => match device_hint {
+            TrackedDeviceHint::LeftHand => Attachment::Hand(Hand::Left),
+            TrackedDeviceHint::RightHand => Attachment::Hand(Hand::Right),
         },
-        OverlayPlacement::HeadLocked { .. } => Ok(Attachment::Head),
+        OverlayPlacement::HeadLocked { .. } => Attachment::Head,
     }
 }
 

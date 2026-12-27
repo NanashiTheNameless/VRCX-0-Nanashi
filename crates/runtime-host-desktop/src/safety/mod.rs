@@ -768,12 +768,7 @@ impl SafetyRuntime {
                     GameLogEventKind::PlayerJoined { .. } => "OnPlayerJoined",
                     GameLogEventKind::AvatarChange { .. } => "AvatarChange",
                     GameLogEventKind::VideoPlay { .. } => "VideoPlay",
-                    GameLogEventKind::ResourceLoad { resource_type, .. }
-                        if resource_type == "image" =>
-                    {
-                        "ImageLoad"
-                    }
-                    GameLogEventKind::ResourceLoad { .. } => "StringLoad",
+                    GameLogEventKind::ResourceLoad { resource_type, .. } => resource_type.as_str(),
                     _ => "Event",
                 }
                 .into(),
