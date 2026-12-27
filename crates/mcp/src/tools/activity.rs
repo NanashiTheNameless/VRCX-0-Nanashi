@@ -188,9 +188,7 @@ impl VrcxMcpServer {
         let bounds = time_window_bounds_ms(&time_window)?;
         let to_ms = bounds.to.unwrap_or_else(|| Utc::now().timestamp_millis());
         let sessions = self.play_sessions(&owner_user_id, bounds.from, to_ms)?;
-        let offset_minutes = input.utc_offset_minutes.unwrap_or_else(|| {
-            i64::from(vrcx_0_core::time::display_now().offset().local_minus_utc()) / 60
-        });
+        let offset_minutes = offset_minutes_or_display(input.utc_offset_minutes);
         let bucket = input.bucket.into();
         let rows = if let Some(offset) = input.utc_offset_minutes {
             activity_buckets::activity_timeline(&sessions, bucket, offset, bounds.from, bounds.to)
@@ -216,9 +214,7 @@ impl VrcxMcpServer {
         let owner_user_id = require_current_user_id(&self.runtime)?;
         let now_ms = Utc::now().timestamp_millis();
         let sessions = self.play_sessions(&owner_user_id, None, now_ms)?;
-        let offset_minutes = input.utc_offset_minutes.unwrap_or_else(|| {
-            i64::from(vrcx_0_core::time::display_now().offset().local_minus_utc()) / 60
-        });
+        let offset_minutes = offset_minutes_or_display(input.utc_offset_minutes);
         let streaks = if let Some(offset) = input.utc_offset_minutes {
             activity_buckets::activity_streaks(&sessions, now_ms, offset)
         } else {
@@ -328,9 +324,7 @@ impl VrcxMcpServer {
             .in_utc_offset(input.utc_offset_minutes)?
             .into();
         let bounds = time_window_bounds_ms(&time_window)?;
-        let offset_minutes = input.utc_offset_minutes.unwrap_or_else(|| {
-            i64::from(vrcx_0_core::time::display_now().offset().local_minus_utc()) / 60
-        });
+        let offset_minutes = offset_minutes_or_display(input.utc_offset_minutes);
         let to_ms = bounds.to.unwrap_or_else(|| Utc::now().timestamp_millis());
         let spans = self.play_spans(&owner_user_id, bounds.from, to_ms)?;
         let sessions = activity_buckets::merge_spans(&spans, PLAY_SESSION_MERGE_GAP_MS);
@@ -492,7 +486,7 @@ impl VrcxMcpServer {
                 "fadingFriends compares the recent half of the period against the earlier half (or the last 30 days versus the prior 30 when no period is given).".into(),
                 format!(
                     "Best-time buckets are in {}.",
-                    activity_buckets::utc_offset_label(input.utc_offset_minutes.unwrap_or_else(|| i64::from(vrcx_0_core::time::display_now().offset().local_minus_utc()) / 60))
+                    activity_buckets::utc_offset_label(offset_minutes_or_display(input.utc_offset_minutes))
                 ),
             ],
         })
@@ -572,6 +566,13 @@ impl VrcxMcpServer {
         self.play_spans(owner_user_id, from_ms, to_ms)
             .map(|spans| activity_buckets::merge_spans(&spans, PLAY_SESSION_MERGE_GAP_MS))
     }
+}
+
+fn offset_minutes_or_display(requested: Option<i64>) -> i64 {
+    if let Some(minutes) = requested {
+        return minutes;
+    }
+    i64::from(vrcx_0_core::time::display_now().offset().local_minus_utc()) / 60
 }
 
 fn activity_timeline_output(
