@@ -294,9 +294,10 @@ fn hour_label(key: &str) -> Option<String> {
 }
 
 fn offset_for_instant(ms: i64, fixed: Option<i64>) -> i64 {
-    fixed.unwrap_or_else(|| {
-        i64::from(crate::time::display_offset_at(ms.div_euclid(1000)).local_minus_utc()) / 60
-    })
+    if let Some(minutes) = fixed {
+        return minutes;
+    }
+    i64::from(crate::time::display_offset_at(ms.div_euclid(1000)).local_minus_utc()) / 60
 }
 
 fn local_day(ms: i64, offset_minutes: i64) -> i64 {
