@@ -82,23 +82,22 @@ mod tests {
             }
         );
     }
-}
 
-#[cfg(test)]
-#[test]
-fn regression_no_logs_still_reports_known_stopped_game() {
-    let source = GameLogLocalGameContextSource::new(
-        HostSessionRuntime::new(),
-        RuntimeSnapshotStore::default(),
-    );
-    assert_eq!(
-        source.snapshot(),
-        LocalGameContextSnapshot::Available {
-            is_game_running: false,
-            location: String::new(),
-            destination: String::new(),
-            world_name: String::new(),
-            player_user_ids: Vec::new()
-        }
-    );
+    #[test]
+    fn regression_no_logs_still_reports_known_stopped_game() {
+        let source = GameLogLocalGameContextSource::new(
+            HostSessionRuntime::new(),
+            RuntimeSnapshotStore::default(),
+        );
+        assert_eq!(
+            source.snapshot(),
+            LocalGameContextSnapshot::Available {
+                is_game_running: false,
+                location: String::new(),
+                destination: String::new(),
+                world_name: String::new(),
+                player_user_ids: Vec::new()
+            }
+        );
+    }
 }
