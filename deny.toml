@@ -10,13 +10,6 @@ targets = [
 # rust-unic and similar transitive deps have no upgrade path; only real
 # vulnerabilities should block CI, not "no longer maintained" notices.
 unmaintained = "none"
-ignore = [
-    # zbus 5.x has no patched release, and slint, ksni and the Tauri notification
-    # and single-instance plugins still require it. The flaw only lets a local
-    # program cut the app off from D-Bus. Remove this once zbus 5.x is gone from
-    # Cargo.lock; zbus 6.x must stay at 6.9.0 or newer.
-    "RUSTSEC-2026-0724"
-]
 
 [licenses]
 allow = [
