@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS lines (
     visit_id INTEGER NOT NULL REFERENCES visits(id) ON DELETE CASCADE,
     created_at INTEGER NOT NULL,
     text TEXT NOT NULL,
-    translation TEXT NOT NULL DEFAULT ''
+    translation TEXT NOT NULL DEFAULT '',
+    voice INTEGER
 );
 CREATE INDEX IF NOT EXISTS lines_visit ON lines (visit_id, id);
 CREATE TABLE IF NOT EXISTS presence (
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS presence (
     user_id TEXT NOT NULL,
     display_name TEXT NOT NULL,
     friend INTEGER NOT NULL,
+    watched INTEGER NOT NULL DEFAULT 0,
     first_line INTEGER NOT NULL,
     last_line INTEGER
 );
@@ -62,6 +64,8 @@ pub enum SubtitleRuleMatch {
     User(String),
     /// Any friend was in the instance.
     Friends,
+    /// Anyone the safety settings warn about was in the instance.
+    Watched,
     /// The instance belonged to one of these groups.
     Groups(Vec<String>),
     World(String),
@@ -94,7 +98,17 @@ pub struct SubtitleScenePerson {
     pub user_id: String,
     pub display_name: String,
     pub friend: bool,
+    pub watched: bool,
 }
+
+impl SubtitleScenePerson {
+    fn key(&self) -> PresenceKey {
+        (self.user_id.clone(), self.friend, self.watched)
+    }
+}
+
+/// User ID, friend and watched. A change of any of them starts a new row.
+type PresenceKey = (String, bool, bool);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -104,6 +118,8 @@ pub struct SubtitleLogLine {
     pub created_at: i64,
     pub text: String,
     pub translation: String,
+    /// Numbered within a visit, when voices were told apart.
+    pub voice: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -140,8 +156,8 @@ struct OpenVisit {
     owner_user_id: String,
     location: String,
     last_line: i64,
-    /// User ID and friend state to the `presence` row that is still open.
-    present: HashMap<(String, bool), i64>,
+    /// The `presence` rows that are still open.
+    present: HashMap<PresenceKey, i64>,
 }
 
 pub struct SubtitleLogStore {
@@ -169,6 +185,7 @@ fn match_condition(rule: &SubtitleRuleMatch, values: &mut Vec<Value>) -> String 
             present_condition(&format!("p.user_id = {user_id}"))
         }
         SubtitleRuleMatch::Friends => present_condition("p.friend = 1"),
+        SubtitleRuleMatch::Watched => present_condition("p.watched = 1"),
         SubtitleRuleMatch::Groups(group_ids) => {
             let group_ids: Vec<String> = group_ids
                 .iter()
@@ -230,6 +247,21 @@ fn like_pattern(search: &str) -> String {
     pattern
 }
 
+/// For files made before the column existed.
+fn add_column(conn: &Connection, table: &str, column: &str, definition: &str) -> Result<()> {
+    let exists = conn
+        .prepare("SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2")
+        .and_then(|mut statement| statement.exists([table, column]))
+        .map_err(Error::sqlite)?;
+    if !exists {
+        conn.execute_batch(&format!(
+            "ALTER TABLE {table} ADD COLUMN {column} {definition};"
+        ))
+        .map_err(Error::sqlite)?;
+    }
+    Ok(())
+}
+
 impl SubtitleLogStore {
     pub fn open(path: &Path) -> Result<Self> {
         Self::init(Connection::open(path).map_err(Error::sqlite)?)
@@ -240,6 +272,8 @@ impl SubtitleLogStore {
         conn.execute_batch("PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON;")
             .map_err(Error::sqlite)?;
         conn.execute_batch(SCHEMA).map_err(Error::sqlite)?;
+        add_column(&conn, "lines", "voice", "INTEGER")?;
+        add_column(&conn, "presence", "watched", "INTEGER NOT NULL DEFAULT 0")?;
         Ok(Self {
             conn,
             current: None,
@@ -252,6 +286,7 @@ impl SubtitleLogStore {
         &mut self,
         scene: &SubtitleScene,
         text: &str,
+        voice: Option<u32>,
         created_at: i64,
         retention: &SubtitleRetention,
     ) -> Result<Option<i64>> {
@@ -290,21 +325,18 @@ impl SubtitleLogStore {
         };
         transaction
             .execute(
-                "INSERT INTO lines (visit_id, created_at, text) VALUES (?1, ?2, ?3)",
-                params![visit.id, created_at, text],
+                "INSERT INTO lines (visit_id, created_at, text, voice) VALUES (?1, ?2, ?3, ?4)",
+                params![visit.id, created_at, text, voice],
             )
             .map_err(Error::sqlite)?;
         let line_id = transaction.last_insert_rowid();
 
-        let now_present: HashSet<(&str, bool)> = scene
-            .people
-            .iter()
-            .map(|person| (person.user_id.as_str(), person.friend))
-            .collect();
-        let gone: Vec<(String, bool)> = visit
+        let now_present: HashSet<PresenceKey> =
+            scene.people.iter().map(SubtitleScenePerson::key).collect();
+        let gone: Vec<PresenceKey> = visit
             .present
             .keys()
-            .filter(|(user_id, friend)| !now_present.contains(&(user_id.as_str(), *friend)))
+            .filter(|key| !now_present.contains(*key))
             .cloned()
             .collect();
         for key in gone {
@@ -318,19 +350,21 @@ impl SubtitleLogStore {
             }
         }
         for person in &scene.people {
-            let key = (person.user_id.clone(), person.friend);
+            let key = person.key();
             if visit.present.contains_key(&key) {
                 continue;
             }
             transaction
                 .execute(
-                    "INSERT INTO presence (visit_id, user_id, display_name, friend, first_line)
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    "INSERT INTO presence
+                         (visit_id, user_id, display_name, friend, watched, first_line)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![
                         visit.id,
                         person.user_id,
                         person.display_name,
                         person.friend,
+                        person.watched,
                         line_id
                     ],
                 )
@@ -453,7 +487,7 @@ impl SubtitleLogStore {
         let mut statement = self
             .conn
             .prepare(
-                "SELECT l.id, l.visit_id, l.created_at, l.text, l.translation
+                "SELECT l.id, l.visit_id, l.created_at, l.text, l.translation, l.voice
                  FROM lines l JOIN visits v ON v.id = l.visit_id
                  WHERE v.owner_user_id = ?1 AND (?2 IS NULL OR l.id < ?2)
                    AND (?3 = '%%'
@@ -480,6 +514,7 @@ impl SubtitleLogStore {
                         created_at: row.get(2)?,
                         text: row.get(3)?,
                         translation: row.get(4)?,
+                        voice: row.get(5)?,
                     })
                 },
             )
@@ -571,6 +606,7 @@ mod tests {
                     user_id: (*user_id).into(),
                     display_name: format!("Name of {user_id}"),
                     friend: *friend,
+                    watched: false,
                 })
                 .collect(),
         }
@@ -605,10 +641,10 @@ mod tests {
         let mut store = store();
         let keep = retention(SubtitleKeep::Seconds(HOUR), &[]);
         store
-            .add_line(&scene("wrld_a", &[]), "old", 0, &keep)
+            .add_line(&scene("wrld_a", &[]), "old", None, 0, &keep)
             .unwrap();
         store
-            .add_line(&scene("wrld_a", &[]), "new", HOUR, &keep)
+            .add_line(&scene("wrld_a", &[]), "new", None, HOUR, &keep)
             .unwrap();
         assert_eq!(store.prune(&keep, HOUR).unwrap(), 0);
         assert_eq!(store.prune(&keep, HOUR + 1).unwrap(), 1);
@@ -639,7 +675,7 @@ mod tests {
             ("wrld_short", &[("usr_watched", false)][..], "watched"),
         ] {
             store
-                .add_line(&scene(world, people), text, 0, &keep)
+                .add_line(&scene(world, people), text, None, 0, &keep)
                 .unwrap();
         }
         store.prune(&keep, 2 * HOUR).unwrap();
@@ -666,7 +702,7 @@ mod tests {
         );
         let people = [("usr_friend", true), ("usr_private", false)];
         let saved = store
-            .add_line(&scene("wrld_a", &people), "secret", 0, &keep)
+            .add_line(&scene("wrld_a", &people), "secret", None, 0, &keep)
             .unwrap();
         assert_eq!(saved, None);
         assert_eq!(
@@ -675,7 +711,7 @@ mod tests {
         );
         // The same visit is saved again once they leave.
         assert!(store
-            .add_line(&scene("wrld_a", &people[..1]), "fine", 1, &keep)
+            .add_line(&scene("wrld_a", &people[..1]), "fine", None, 1, &keep)
             .unwrap()
             .is_some());
         assert_eq!(texts(&store), ["fine"]);
@@ -689,9 +725,15 @@ mod tests {
             &[(SubtitleRuleMatch::Friends, SubtitleKeep::Seconds(HOUR))],
         );
         let strangers = scene("wrld_a", &[("usr_a", false)]);
-        assert_eq!(store.add_line(&strangers, "no", 0, &keep).unwrap(), None);
+        assert_eq!(
+            store.add_line(&strangers, "no", None, 0, &keep).unwrap(),
+            None
+        );
         let friends = scene("wrld_a", &[("usr_a", true)]);
-        assert!(store.add_line(&friends, "yes", 0, &keep).unwrap().is_some());
+        assert!(store
+            .add_line(&friends, "yes", None, 0, &keep)
+            .unwrap()
+            .is_some());
     }
 
     #[test]
@@ -700,10 +742,10 @@ mod tests {
         let all = retention(SubtitleKeep::Forever, &[]);
         let alone = scene("wrld_a", &[]);
         let together = scene("wrld_a", &[("usr_a", false)]);
-        store.add_line(&alone, "before", 0, &all).unwrap();
-        store.add_line(&together, "with", 1, &all).unwrap();
-        store.add_line(&together, "still", 2, &all).unwrap();
-        store.add_line(&alone, "after", 3, &all).unwrap();
+        store.add_line(&alone, "before", None, 0, &all).unwrap();
+        store.add_line(&together, "with", None, 1, &all).unwrap();
+        store.add_line(&together, "still", None, 2, &all).unwrap();
+        store.add_line(&alone, "after", None, 3, &all).unwrap();
         assert_eq!(rows(&store, "visits"), 1);
         // A rule added later applies to lines that are already saved.
         let private = retention(
@@ -714,7 +756,7 @@ mod tests {
         assert_eq!(texts(&store), ["after", "before"]);
         assert_eq!(rows(&store, "presence"), 0);
         assert!(store
-            .add_line(&together, "again", 5, &all)
+            .add_line(&together, "again", None, 5, &all)
             .unwrap()
             .is_some());
     }
@@ -733,13 +775,15 @@ mod tests {
             (SubtitleRuleMatch::Access("group".into()), true),
             (SubtitleRuleMatch::Access("public".into()), false),
         ] {
-            let line = store.add_line(&group, "text", 0, &keep(rule)).unwrap();
+            let line = store
+                .add_line(&group, "text", None, 0, &keep(rule))
+                .unwrap();
             assert_eq!(line.is_some(), saved);
         }
         // An instance without a group matches no group rule.
         let rule = SubtitleRuleMatch::Groups(vec![String::new()]);
         let line = store
-            .add_line(&scene("wrld_a", &[]), "text", 0, &keep(rule))
+            .add_line(&scene("wrld_a", &[]), "text", None, 0, &keep(rule))
             .unwrap();
         assert_eq!(line, None);
     }
@@ -751,11 +795,11 @@ mod tests {
         let place = scene("wrld_a", &[("usr_a", false)]);
         for index in 0..3 {
             store
-                .add_line(&place, &format!("line {index}"), index, &all)
+                .add_line(&place, &format!("line {index}"), None, index, &all)
                 .unwrap();
         }
         let id = store
-            .add_line(&scene("wrld_b", &[]), "100% hallo", 9, &all)
+            .add_line(&scene("wrld_b", &[]), "100% hallo", None, 9, &all)
             .unwrap()
             .unwrap();
         store.set_translation(id, "hello").unwrap();
@@ -785,5 +829,37 @@ mod tests {
         assert_eq!(store.count("usr_me").unwrap(), 3);
         assert_eq!(store.clear("usr_me").unwrap(), 3);
         assert_eq!(store.count("usr_me").unwrap(), 0);
+    }
+
+    #[test]
+    fn watched_people_and_voices_are_kept_with_the_line() {
+        let mut store = store();
+        let keep = retention(
+            SubtitleKeep::Never,
+            &[(SubtitleRuleMatch::Watched, SubtitleKeep::Forever)],
+        );
+        let mut place = scene("wrld_a", &[("usr_a", false)]);
+        let line = store.add_line(&place, "no", None, 0, &keep).unwrap();
+        assert_eq!(line, None);
+        place.people[0].watched = true;
+        store.add_line(&place, "yes", Some(2), 1, &keep).unwrap();
+        let page = store.page("usr_me", "", None, 9).unwrap();
+        assert_eq!(page.lines.len(), 1);
+        assert_eq!(page.lines[0].voice, Some(2));
+    }
+
+    #[test]
+    fn files_from_before_voices_still_open() {
+        let conn = Connection::open_in_memory().unwrap();
+        let old = SCHEMA
+            .replace(",\n    voice INTEGER", "")
+            .replace("    watched INTEGER NOT NULL DEFAULT 0,\n", "");
+        assert_ne!(old, SCHEMA);
+        conn.execute_batch(&old).unwrap();
+        let mut store = SubtitleLogStore::init(conn).unwrap();
+        let all = retention(SubtitleKeep::Forever, &[]);
+        let place = scene("wrld_a", &[("usr_a", false)]);
+        store.add_line(&place, "text", Some(1), 0, &all).unwrap();
+        assert_eq!(texts(&store), ["text"]);
     }
 }

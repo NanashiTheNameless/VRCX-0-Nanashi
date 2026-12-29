@@ -38,8 +38,40 @@ struct State {
     seen: HashMap<String, Instant>,
     /// Fork: (epoch, user id, source id) already warned about this instance visit.
     warned_present: std::collections::HashSet<(u64, String, String)>,
+    /// Fork: players of this instance found in a watched group.
+    watched_members: std::collections::HashSet<String>,
     dropped: u32,
     avatar_review: Option<avatar_blocks::AvatarReview>,
+}
+
+impl State {
+    /// The lists with warnings on that name this avatar or user.
+    fn listed_by<'a>(
+        &'a self,
+        kind: &'a str,
+        id: &'a str,
+    ) -> impl Iterator<Item = &'a SafetySource> + 'a {
+        self.settings
+            .sources
+            .iter()
+            .filter(move |s| {
+                s.enabled
+                    && s.warn
+                    && match kind {
+                        "avatar" => matches!(
+                            s.format,
+                            SourceFormat::AvatarIds | SourceFormat::GithubAvatars
+                        ),
+                        "user" => s.format == SourceFormat::UserIds,
+                        _ => false,
+                    }
+            })
+            .filter(move |s| {
+                self.caches
+                    .iter()
+                    .any(|c| cache_matches(c, s) && c.entries.contains(id))
+            })
+    }
 }
 
 #[derive(Clone)]
@@ -64,8 +96,14 @@ pub(crate) struct SafetyJob {
 pub(crate) struct InstanceRoster {
     pub location: String,
     pub world_name: String,
-    /// User ID and display name.
-    pub players: Vec<(String, String)>,
+    pub players: Vec<RosterPlayer>,
+}
+
+pub(crate) struct RosterPlayer {
+    pub user_id: String,
+    pub display_name: String,
+    /// On a list the user turned on, or found in a watched group.
+    pub watched: bool,
 }
 
 pub struct SafetyRuntime {
@@ -174,6 +212,7 @@ impl SafetyRuntime {
                     policy_revision: 0,
                     seen: HashMap::new(),
                     warned_present: std::collections::HashSet::new(),
+                    watched_members: std::collections::HashSet::new(),
                     dropped: 0,
                     avatar_review: None,
                 }),
@@ -307,7 +346,13 @@ impl SafetyRuntime {
         let players = state
             .players
             .iter()
-            .map(|(user_id, (display_name, _))| (user_id.clone(), display_name.clone()))
+            .map(|(user_id, (display_name, _))| RosterPlayer {
+                user_id: user_id.clone(),
+                display_name: display_name.clone(),
+                watched: state.settings.enabled
+                    && (state.watched_members.contains(user_id)
+                        || state.listed_by("user", user_id).next().is_some()),
+            })
             .collect();
         Some(InstanceRoster {
             location: state.location.clone(),
@@ -321,30 +366,7 @@ impl SafetyRuntime {
         if !state.settings.enabled {
             return Vec::new();
         }
-        state
-            .settings
-            .sources
-            .iter()
-            .filter(|s| {
-                s.enabled
-                    && s.warn
-                    && match kind {
-                        "avatar" => matches!(
-                            s.format,
-                            SourceFormat::AvatarIds | SourceFormat::GithubAvatars
-                        ),
-                        "user" => s.format == SourceFormat::UserIds,
-                        _ => false,
-                    }
-            })
-            .filter(|s| {
-                state
-                    .caches
-                    .iter()
-                    .any(|c| cache_matches(c, s) && c.entries.contains(id))
-            })
-            .map(|s| s.name.clone())
-            .collect()
+        state.listed_by(kind, id).map(|s| s.name.clone()).collect()
     }
 
     pub fn status(&self) -> SafetyStatus {
@@ -732,6 +754,7 @@ impl SafetyRuntime {
                     if state.location != *location {
                         state.location = location.clone();
                         state.players.clear();
+                        state.watched_members.clear();
                         state.avatars.clear();
                         state.epoch += 1;
                         state.seen.clear();
@@ -1228,6 +1251,16 @@ impl SafetyRuntime {
             };
             match groups {
                 Ok(groups) => {
+                    if settings
+                        .groups
+                        .iter()
+                        .any(|entry| entry.enabled && groups.contains(&entry.id))
+                    {
+                        let mut state = self.state.lock().unwrap();
+                        if state.epoch == job.epoch {
+                            state.watched_members.insert(job.user_id.clone());
+                        }
+                    }
                     for entry in settings
                         .groups
                         .iter()

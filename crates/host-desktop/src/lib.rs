@@ -35,6 +35,7 @@ pub mod telemetry_policy;
 pub mod tts;
 pub mod updater_policy;
 pub mod voice_capture;
+pub mod voice_fingerprint;
 pub mod vrchat_ipc;
 pub mod vrchat_log;
 pub mod vrchat_paths;

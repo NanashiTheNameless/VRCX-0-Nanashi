@@ -48,6 +48,8 @@ fn server_args(store: &SpeechStore, model: &SpeechModel, port: u16) -> Vec<OsStr
         SpeechRunnerKind::WhisperCpp => args.extend(
             ["--inference-path", "/v1/audio/transcriptions", "-l", "auto"].map(OsString::from),
         ),
+        // A library, never started as a program.
+        SpeechRunnerKind::SherpaOnnx => {}
     }
     args
 }
@@ -76,6 +78,7 @@ impl LocalSpeechServer {
                 model: model.id.into(),
                 language,
                 name_automatic_language: model.runner == SpeechRunnerKind::WhisperCpp,
+                ..Default::default()
             },
         };
         let ready = async {

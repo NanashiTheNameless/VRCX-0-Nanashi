@@ -36,6 +36,7 @@ import {
     UserBadgeCreateDialog
 } from '@/components/badges/UserBadgeMenu';
 import { FavoriteActionSub } from '@/components/favorites/FavoriteActionMenu';
+import { SubtitleRuleButton } from '@/components/subtitles/SubtitleRuleButton';
 
 import {
     EntityActionDropdown,
@@ -158,6 +159,13 @@ export function UserDialogHeaderActions({
     return (
         <>
             <SafetySourceBadge kind="user" id={profile.id ?? ''} />
+            {profile.id && !isCurrentUser ? (
+                <SubtitleRuleButton
+                    kind="user"
+                    id={profile.id}
+                    label={profile.displayName ?? ''}
+                />
+            ) : null}
             <EntityActionDropdown
                 busy={isBusy}
                 dangerous={moderationState.block}

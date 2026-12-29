@@ -62,8 +62,9 @@ pub fn app__live_subtitles_set(
 #[specta::specta]
 pub fn app__live_subtitles_download(
     state: State<'_, AppState>,
+    id: String,
 ) -> Result<LiveSubtitlesView, AppError> {
-    Ok(state.runtime_host().start_subtitle_download()?)
+    Ok(state.runtime_host().start_subtitle_download(&id)?)
 }
 
 #[tauri::command(async)]

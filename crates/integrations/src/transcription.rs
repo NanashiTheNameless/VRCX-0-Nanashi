@@ -1,14 +1,17 @@
 //! Fork: speech to text for live subtitles.
 //!
-//! Every engine is reached through the same OpenAI-style request
-//! (`/audio/transcriptions`): a program the app downloaded for this PC, Ollama, a server
-//! the user runs, or an online service.
+//! Programs the app downloaded, Ollama and most servers take the same OpenAI-style request
+//! (`/audio/transcriptions`). Services with a format of their own are in `providers`.
 use std::time::Duration;
 
 use reqwest::multipart::{Form, Part};
 use reqwest::Url;
 use serde::Deserialize;
 use vrcx_0_http_client::{Policy, RequestBuilderExt};
+
+mod providers;
+
+pub use providers::TranscriptionApi;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 const LIST_TIMEOUT: Duration = Duration::from_secs(5);
@@ -18,6 +21,10 @@ const MAX_ERROR_CHARS: usize = 300;
 pub enum TranscriptionError {
     #[error("enter an address that starts with http:// or https://")]
     InvalidAddress,
+    #[error("enter the address of your speech service")]
+    MissingAddress,
+    #[error("{0} needs a spoken language; pick one in the subtitle settings")]
+    LanguageNeeded(&'static str),
     #[error("an address outside your network must start with https://")]
     InsecureAddress,
     #[error("the speech service could not be reached: {0}")]
@@ -32,7 +39,9 @@ pub enum TranscriptionError {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TranscriptionTarget {
-    /// Base address, such as `https://api.openai.com/v1`.
+    pub api: TranscriptionApi,
+    /// Base address, such as `https://api.openai.com/v1`, or empty for the
+    /// service's usual one.
     pub address: String,
     pub api_key: String,
     pub model: String,
@@ -40,6 +49,16 @@ pub struct TranscriptionTarget {
     pub language: String,
     /// whisper.cpp takes a missing language as English and needs `auto`.
     pub name_automatic_language: bool,
+    /// Asks services that can for a new part whenever the speaker changes.
+    pub split_speakers: bool,
+}
+
+/// Words that belong together.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SpokenPart {
+    pub text: String,
+    /// Start and end in seconds, when it is only a piece of the sound.
+    pub range: Option<(f32, f32)>,
 }
 
 pub struct TranscriptionClient {
@@ -78,12 +97,21 @@ fn unreachable(error: impl std::fmt::Display) -> TranscriptionError {
 
 impl TranscriptionClient {
     pub fn new(target: TranscriptionTarget) -> Result<Self, TranscriptionError> {
-        let base = base_url(&target.address)?;
+        let address = match target.address.trim() {
+            "" => target
+                .api
+                .default_address()
+                .ok_or(TranscriptionError::MissingAddress)?,
+            address => address,
+        };
+        let base = base_url(address)?;
         let url = Url::parse(&format!(
-            "{}/audio/transcriptions",
-            base.as_str().trim_end_matches('/')
+            "{}{}",
+            base.as_str().trim_end_matches('/'),
+            target.api.path()
         ))
         .map_err(|_| TranscriptionError::InvalidAddress)?;
+        target.check_language()?;
         Ok(Self {
             http: http_client(&url, REQUEST_TIMEOUT)?,
             url,
@@ -91,32 +119,20 @@ impl TranscriptionClient {
         })
     }
 
-    /// Text spoken in `samples`, or `None` when there were no words.
+    /// Text spoken in `samples`, in order. Empty when there were no words.
     pub async fn transcribe(
         &self,
         samples: &[f32],
         sample_rate: u32,
-    ) -> Result<Option<String>, TranscriptionError> {
-        let audio = Part::bytes(encode_wav(samples, sample_rate))
-            .file_name("speech.wav")
-            .mime_str("audio/wav")
+    ) -> Result<Vec<SpokenPart>, TranscriptionError> {
+        let request = self
+            .target
+            .request(
+                &self.http,
+                self.url.clone(),
+                encode_wav(samples, sample_rate),
+            )
             .map_err(|error| TranscriptionError::BadResponse(error.to_string()))?;
-        let mut form = Form::new()
-            .part("file", audio)
-            .text("response_format", "json")
-            .text("temperature", "0");
-        if !self.target.model.is_empty() {
-            form = form.text("model", self.target.model.clone());
-        }
-        if !self.target.language.is_empty() {
-            form = form.text("language", self.target.language.clone());
-        } else if self.target.name_automatic_language {
-            form = form.text("language", "auto");
-        }
-        let mut request = self.http.post(self.url.clone()).multipart(form);
-        if !self.target.api_key.is_empty() {
-            request = request.bearer_auth(&self.target.api_key);
-        }
         // Following a redirect would hand the recording to another server.
         let response = request
             .send_with_policy(Policy::sensitive(false).without_redirects())
@@ -124,16 +140,33 @@ impl TranscriptionClient {
             .map_err(unreachable)?;
         let status = response.status().as_u16();
         let body = response.text().await.map_err(unreachable)?;
-        parse_answer(status, &body)
+        parse_answer(self.target.api, status, &body)
     }
 }
 
-#[derive(Deserialize)]
-struct Answer {
-    text: String,
+impl TranscriptionTarget {
+    fn open_ai_form(&self, audio: Part) -> Form {
+        let mut form = Form::new()
+            .part("file", audio)
+            .text("response_format", "json")
+            .text("temperature", "0");
+        if !self.model.is_empty() {
+            form = form.text("model", self.model.clone());
+        }
+        if !self.language.is_empty() {
+            form = form.text("language", self.language.clone());
+        } else if self.name_automatic_language {
+            form = form.text("language", "auto");
+        }
+        form
+    }
 }
 
-fn parse_answer(status: u16, body: &str) -> Result<Option<String>, TranscriptionError> {
+fn parse_answer(
+    api: TranscriptionApi,
+    status: u16,
+    body: &str,
+) -> Result<Vec<SpokenPart>, TranscriptionError> {
     match status {
         200..=299 => {}
         401 | 403 => return Err(TranscriptionError::Unauthorized),
@@ -144,14 +177,26 @@ fn parse_answer(status: u16, body: &str) -> Result<Option<String>, Transcription
             })
         }
     }
-    let answer: Answer = serde_json::from_str(body)
+    let parts = api
+        .parse(body)
         .map_err(|error| TranscriptionError::BadResponse(error.to_string()))?;
-    Ok(spoken_text(&answer.text))
+    Ok(parts
+        .into_iter()
+        .filter_map(|part| {
+            spoken_text(&part.text).map(|text| SpokenPart {
+                text,
+                range: part.range,
+            })
+        })
+        .collect())
 }
 
 fn error_message(body: &str) -> String {
     let value: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
-    let error = value.get("error").unwrap_or(&value);
+    let error = ["error", "detail", "err_msg"]
+        .iter()
+        .find_map(|key| value.get(key))
+        .unwrap_or(&value);
     error
         .get("message")
         .unwrap_or(error)
@@ -325,6 +370,8 @@ mod tests {
     #[test]
     fn errors_show_the_service_message() {
         let body = r#"{"error":{"message":"model not found"}}"#;
+        let parse_answer =
+            |status, body: &str| super::parse_answer(TranscriptionApi::OpenAi, status, body);
         match parse_answer(404, body) {
             Err(TranscriptionError::Rejected { status, message }) => {
                 assert_eq!((status, message.as_str()), (404, "model not found"));
@@ -340,8 +387,11 @@ mod tests {
             Err(TranscriptionError::BadResponse(_))
         ));
         assert_eq!(
-            parse_answer(200, r#"{"text":"hi"}"#).unwrap().as_deref(),
-            Some("hi")
+            parse_answer(200, r#"{"text":"hi"}"#).unwrap(),
+            [SpokenPart {
+                text: "hi".into(),
+                range: None
+            }]
         );
     }
 }

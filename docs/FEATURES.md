@@ -383,8 +383,9 @@ The wrist menu shows the feed, the players in your instance, and the players you
 On Windows, Settings > VR > Live Subtitles writes down what is said in VRChat and shows it in the
 headset and on a **Subtitles** page of the wrist menu. It is off by default. Speech is recognized
 on your PC with a model the app downloads after you confirm, by your own Ollama, or by a server
-or online service you choose. Subtitles can also be translated, and saved on this PC for as long as
-you choose, with rules for users, friends, groups, worlds and instance types. Sound is never saved. See
+or online service you choose. Lines can be numbered by voice, without ever naming who is speaking.
+Subtitles can also be translated, and saved on this PC for as long as you choose, with rules for
+users, friends, watched users and groups, worlds and instance types. Sound is never saved. See
 [Live Subtitles](NOTIFICATIONS_AND_VR.md#live-subtitles).
 
 ### Wrist menu size and placement

@@ -2,6 +2,7 @@
 use serde::{Deserialize, Serialize};
 use vrcx_0_application_core::ConfigStore;
 use vrcx_0_integrations::speech_models::{speech_model, DEFAULT_SPEECH_MODEL};
+use vrcx_0_integrations::transcription::TranscriptionApi;
 use vrcx_0_persistence::secrets;
 use vrcx_0_persistence::subtitle_log::{SubtitleKeep, SubtitleRetention, SubtitleRuleMatch};
 
@@ -20,8 +21,35 @@ pub enum SubtitleEngine {
     Download,
     /// Ollama, which the user already runs.
     Ollama,
-    /// Any server or online service with an OpenAI-style address.
+    /// A server the user runs or an online service.
     Server,
+}
+
+/// The kind of request a server understands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum SubtitleServerApi {
+    /// Most servers, and services such as OpenAI and Groq.
+    #[default]
+    OpenAi,
+    Deepgram,
+    ElevenLabs,
+    AssemblyAi,
+    Azure,
+    Google,
+}
+
+impl From<SubtitleServerApi> for TranscriptionApi {
+    fn from(api: SubtitleServerApi) -> Self {
+        match api {
+            SubtitleServerApi::OpenAi => Self::OpenAi,
+            SubtitleServerApi::Deepgram => Self::Deepgram,
+            SubtitleServerApi::ElevenLabs => Self::ElevenLabs,
+            SubtitleServerApi::AssemblyAi => Self::AssemblyAi,
+            SubtitleServerApi::Azure => Self::Azure,
+            SubtitleServerApi::Google => Self::Google,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -61,6 +89,8 @@ pub enum SubtitleHistoryRuleKind {
     #[default]
     User,
     Friends,
+    /// Anyone the safety settings warn about.
+    WatchedUsers,
     Group,
     /// Every group on the safety watchlist.
     WatchedGroups,
@@ -71,7 +101,10 @@ pub enum SubtitleHistoryRuleKind {
 
 impl SubtitleHistoryRuleKind {
     fn needs_value(self) -> bool {
-        !matches!(self, Self::Friends | Self::WatchedGroups)
+        !matches!(
+            self,
+            Self::Friends | Self::WatchedUsers | Self::WatchedGroups
+        )
     }
 }
 
@@ -151,6 +184,7 @@ impl SubtitleHistorySettings {
                     let matches = match rule.kind {
                         SubtitleHistoryRuleKind::User => SubtitleRuleMatch::User(value),
                         SubtitleHistoryRuleKind::Friends => SubtitleRuleMatch::Friends,
+                        SubtitleHistoryRuleKind::WatchedUsers => SubtitleRuleMatch::Watched,
                         SubtitleHistoryRuleKind::Group => SubtitleRuleMatch::Groups(vec![value]),
                         SubtitleHistoryRuleKind::WatchedGroups => {
                             SubtitleRuleMatch::Groups(watched_groups.to_vec())
@@ -174,10 +208,15 @@ pub struct LiveSubtitlesSettings {
     pub use_graphics_card: bool,
     pub ollama_address: String,
     pub ollama_model: String,
+    pub server_api: SubtitleServerApi,
+    /// Empty for the service's usual address.
     pub server_address: String,
+    /// Empty for the service's usual model.
     pub server_model: String,
     /// Spoken language, or empty to detect it.
     pub language: String,
+    /// Numbers lines by voice, with a model of its own.
+    pub separate_voices: bool,
     pub hud_enabled: bool,
     pub hud_position: SubtitlePosition,
     pub hud_text_percent: u8,
@@ -201,9 +240,11 @@ impl Default for LiveSubtitlesSettings {
             use_graphics_card: true,
             ollama_address: DEFAULT_OLLAMA_ADDRESS.into(),
             ollama_model: String::new(),
+            server_api: SubtitleServerApi::OpenAi,
             server_address: String::new(),
             server_model: String::new(),
             language: String::new(),
+            separate_voices: false,
             hud_enabled: true,
             hud_position: SubtitlePosition::Bottom,
             hud_text_percent: 100,
@@ -290,13 +331,16 @@ impl StoredSettings {
     }
 
     /// `key`: `None` keeps the saved one, empty removes it. A key is never
-    /// carried over to a different address, which could belong to anyone.
+    /// carried over to a different service or address, which could belong to
+    /// anyone.
     pub(super) fn updated(&self, settings: LiveSubtitlesSettings, key: Option<&str>) -> Self {
         let settings = settings.normalized();
         let server_key = match key.map(str::trim) {
             Some("") => String::new(),
             Some(key) => secrets::seal_secret(key),
-            None if settings.server_address == self.settings.server_address => {
+            None if (settings.server_api, &settings.server_address)
+                == (self.settings.server_api, &self.settings.server_address) =>
+            {
                 self.server_key.clone()
             }
             None => String::new(),
@@ -391,6 +435,14 @@ mod tests {
             None,
         );
         assert!(moved.server_key.is_empty());
+        let other_service = stored.updated(
+            LiveSubtitlesSettings {
+                server_api: SubtitleServerApi::Deepgram,
+                ..stored.settings.clone()
+            },
+            None,
+        );
+        assert!(other_service.server_key.is_empty());
         assert!(stored
             .updated(stored.settings.clone(), Some(""))
             .server_key

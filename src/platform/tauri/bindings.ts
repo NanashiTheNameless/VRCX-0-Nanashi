@@ -4970,10 +4970,10 @@ export const commands = {
             { settings, serverKey },
             options
         ),
-    appLiveSubtitlesDownload: (options?: InvokeOptions) =>
+    appLiveSubtitlesDownload: (id: string, options?: InvokeOptions) =>
         __TAURI_INVOKE<LiveSubtitlesView>(
             'app__live_subtitles_download',
-            undefined,
+            { id },
             options
         ),
     appLiveSubtitlesDownloadCancel: (options?: InvokeOptions) =>
@@ -9756,10 +9756,15 @@ export type LiveSubtitlesSettings = {
     useGraphicsCard?: boolean;
     ollamaAddress?: string;
     ollamaModel?: string;
+    serverApi?: SubtitleServerApi;
+    /**  Empty for the service's usual address. */
     serverAddress?: string;
+    /**  Empty for the service's usual model. */
     serverModel?: string;
     /**  Spoken language, or empty to detect it. */
     language?: string;
+    /**  Numbers lines by voice, with a model of its own. */
+    separateVoices?: boolean;
     hudEnabled?: boolean;
     hudPosition?: SubtitlePosition;
     hudTextPercent?: number;
@@ -9798,10 +9803,14 @@ export type LiveSubtitlesView = {
     serverKeySaved: boolean;
     status: LiveSubtitlesStatus;
     models: SpeechModelView[];
+    /**  What telling voices apart needs. */
+    voiceModel: SpeechModelView;
+    /**  Why voices are not told apart right now. */
+    voiceError: string | null;
     /**  Only the programs that are on this PC. */
     runners: SpeechRunnerView[];
     download: SpeechDownloadProgress | null;
-    downloadError: string | null;
+    downloadError: SpeechDownloadError | null;
     /**  Saved lines of the signed-in account. */
     historyLines: number;
     /**  Why saved subtitles do not work right now. */
@@ -12025,6 +12034,11 @@ export type SourceStatus = {
     error: string;
 };
 
+export type SpeechDownloadError = {
+    modelId: string;
+    message: string;
+};
+
 export type SpeechDownloadProgress = {
     modelId: string;
     receivedMb: number;
@@ -12072,7 +12086,7 @@ export type SubtitleEngine =
     | 'download'
     /**  Ollama, which the user already runs. */
     | 'ollama'
-    /**  Any server or online service with an OpenAI-style address. */
+    /**  A server the user runs or an online service. */
     | 'server';
 
 export type SubtitleHistoryRule = {
@@ -12087,6 +12101,8 @@ export type SubtitleHistoryRule = {
 export type SubtitleHistoryRuleKind =
     | 'user'
     | 'friends'
+    /**  Anyone the safety settings warn about. */
+    | 'watchedUsers'
     | 'group'
     /**  Every group on the safety watchlist. */
     | 'watchedGroups'
@@ -12107,6 +12123,8 @@ export type SubtitleLogLine = {
     createdAt: number;
     text: string;
     translation: string;
+    /**  Numbered within a visit, when voices were told apart. */
+    voice: number | null;
 };
 
 export type SubtitleLogPage = {
@@ -12131,6 +12149,11 @@ export type SubtitleLogVisit = {
 };
 
 export type SubtitlePosition = 'top' | 'center' | 'bottom';
+
+/**  The kind of request a server understands. */
+export type SubtitleServerApi =
+    /**  Most servers, and services such as OpenAI and Groq. */
+    'openAi' | 'deepgram' | 'elevenLabs' | 'assemblyAi' | 'azure' | 'google';
 
 export type ToolCallRecord = {
     id: string;

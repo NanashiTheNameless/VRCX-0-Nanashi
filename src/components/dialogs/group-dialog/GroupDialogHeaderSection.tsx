@@ -32,6 +32,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { SubtitleRuleButton } from '@/components/subtitles/SubtitleRuleButton';
 import type { GroupProfileRecord } from '@/domain/entities/group';
 import { userFacingErrorMessage } from '@/lib/errorDisplay';
 import type { GroupMemberVisibility } from '@/platform/tauri/bindings';
@@ -346,6 +347,11 @@ export function GroupDialogHeaderSection({
                     <>
                         <SavedGroupFavoriteButton groupId={group.id} />
                         <SafetyWatchButton
+                            kind="group"
+                            id={group.id}
+                            label={group.name || ''}
+                        />
+                        <SubtitleRuleButton
                             kind="group"
                             id={group.id}
                             label={group.name || ''}

@@ -89,13 +89,14 @@ impl SubtitleHistory {
         let realtime = sources.realtime.upgrade();
         let people = players
             .into_iter()
-            .filter(|(user_id, _)| *user_id != owner_user_id)
-            .map(|(user_id, display_name)| SubtitleScenePerson {
+            .filter(|player| player.user_id != owner_user_id)
+            .map(|player| SubtitleScenePerson {
                 friend: realtime
                     .as_ref()
-                    .is_some_and(|realtime| realtime.is_current_friend(&user_id)),
-                user_id,
-                display_name,
+                    .is_some_and(|realtime| realtime.is_current_friend(&player.user_id)),
+                user_id: player.user_id,
+                display_name: player.display_name,
+                watched: player.watched,
             })
             .collect();
         Some(SubtitleScene {
@@ -107,6 +108,15 @@ impl SubtitleHistory {
             access: parsed.access_type,
             people,
         })
+    }
+
+    /// The current instance, or empty when it is not known.
+    pub(super) fn place(&self) -> String {
+        lock(&self.sources)
+            .as_ref()
+            .and_then(|sources| sources.safety.instance_roster())
+            .map(|roster| roster.location)
+            .unwrap_or_default()
     }
 
     fn retention(&self, settings: &SubtitleHistorySettings) -> Option<SubtitleRetention> {
@@ -175,6 +185,7 @@ impl SubtitleHistory {
         &self,
         settings: &SubtitleHistorySettings,
         text: &str,
+        voice: Option<u32>,
         created_at: i64,
     ) -> Option<i64> {
         if !settings.enabled {
@@ -184,7 +195,7 @@ impl SubtitleHistory {
         let scene = self.scene()?;
         let saved = self
             .with_store(true, |store| {
-                store.add_line(&scene, text, created_at, &retention)
+                store.add_line(&scene, text, voice, created_at, &retention)
             })
             .unwrap_or_else(|error| {
                 tracing::warn!(error = %error, "a subtitle could not be saved");

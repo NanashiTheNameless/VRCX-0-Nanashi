@@ -217,10 +217,12 @@ function lockedSettingReason(entry: SettingsManifestEntry): string {
         case 'vr.subtitles.graphics-card':
         case 'vr.subtitles.ollama-address':
         case 'vr.subtitles.ollama-model':
+        case 'vr.subtitles.server-api':
         case 'vr.subtitles.server-address':
         case 'vr.subtitles.server-model':
         case 'vr.subtitles.server-key':
         case 'vr.subtitles.language':
+        case 'vr.subtitles.voices':
         case 'vr.subtitles.headset':
         case 'vr.subtitles.position':
         case 'vr.subtitles.text-size':

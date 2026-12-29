@@ -1242,6 +1242,11 @@ defineCard(
                 'view.settings.vr.subtitles.ollama_model_description'
         },
         {
+            key: 'server-api',
+            labelKey: 'view.settings.vr.subtitles.server_api',
+            descriptionKey: 'view.settings.vr.subtitles.server_api_description'
+        },
+        {
             key: 'server-address',
             labelKey: 'view.settings.vr.subtitles.server_address',
             descriptionKey:
@@ -1262,6 +1267,11 @@ defineCard(
             key: 'language',
             labelKey: 'view.settings.vr.subtitles.language',
             descriptionKey: 'view.settings.vr.subtitles.language_description'
+        },
+        {
+            key: 'voices',
+            labelKey: 'view.settings.vr.subtitles.voices',
+            descriptionKey: 'view.settings.vr.subtitles.voices_description'
         },
         {
             key: 'headset',

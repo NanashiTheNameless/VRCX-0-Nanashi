@@ -1,4 +1,7 @@
-import type { SubtitleHistoryRuleKind } from '@/platform/tauri/bindings';
+import type {
+    SubtitleHistoryRule,
+    SubtitleHistoryRuleKind
+} from '@/platform/tauri/bindings';
 
 export const KEEP_UNITS = ['never', 'hours', 'days', 'forever'] as const;
 export type KeepUnit = (typeof KEEP_UNITS)[number];
@@ -41,4 +44,21 @@ export function parseRuleTarget(
     text: string
 ): string | null {
     return ID_PATTERNS[kind]?.exec(text)?.[0].toLowerCase() ?? null;
+}
+
+export function withoutRule(
+    rules: SubtitleHistoryRule[],
+    kind: SubtitleHistoryRuleKind,
+    value: string
+): SubtitleHistoryRule[] {
+    return rules.filter((rule) => rule.kind !== kind || rule.value !== value);
+}
+
+/** Replaces the rule for the same thing, if there is one. */
+export function withRule(
+    rules: SubtitleHistoryRule[],
+    rule: SubtitleHistoryRule
+): SubtitleHistoryRule[] {
+    const others = withoutRule(rules, rule.kind ?? 'user', rule.value ?? '');
+    return [...others, rule];
 }

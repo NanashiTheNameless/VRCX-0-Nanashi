@@ -9,7 +9,8 @@ import {
     type SpeechModelView,
     type SubtitleContent,
     type SubtitleEngine,
-    type SubtitlePosition
+    type SubtitlePosition,
+    type SubtitleServerApi
 } from '@/platform/tauri/bindings';
 import { toast } from '@/services/toastService';
 import { useModalStore } from '@/state/modalStore';
@@ -41,6 +42,50 @@ const REFRESH_MS = 1000;
 /** The select needs a value for "detect the language". */
 const DETECT = 'detect';
 const ENGINES: SubtitleEngine[] = ['download', 'ollama', 'server'];
+const SERVER_APIS: SubtitleServerApi[] = [
+    'openAi',
+    'deepgram',
+    'elevenLabs',
+    'assemblyAi',
+    'azure',
+    'google'
+];
+/** Used when the fields are left empty; the app fills them in. */
+const SERVER_DEFAULTS: Record<
+    SubtitleServerApi,
+    { address: string; model: string; optional: boolean }
+> = {
+    openAi: {
+        address: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini-transcribe',
+        optional: false
+    },
+    deepgram: {
+        address: 'https://api.deepgram.com/v1',
+        model: 'nova-3',
+        optional: true
+    },
+    elevenLabs: {
+        address: 'https://api.elevenlabs.io/v1',
+        model: 'scribe_v2',
+        optional: true
+    },
+    assemblyAi: {
+        address: 'https://sync.assemblyai.com/v1',
+        model: 'universal-3-6-pro',
+        optional: true
+    },
+    azure: {
+        address: 'https://NAME.cognitiveservices.azure.com',
+        model: '',
+        optional: false
+    },
+    google: {
+        address: 'https://speech.googleapis.com/v1',
+        model: '',
+        optional: true
+    }
+};
 const POSITIONS: SubtitlePosition[] = ['top', 'center', 'bottom'];
 const CONTENTS: SubtitleContent[] = ['original', 'translation', 'both'];
 const LANGUAGES = [
@@ -341,12 +386,75 @@ export function SettingsSubtitlesCard() {
             cancelText: t('common.actions.cancel')
         });
         if (confirmed.ok) {
-            await run(commands.appLiveSubtitlesDownload());
+            await run(commands.appLiveSubtitlesDownload(picked.id));
         }
     }
 
+    /** What is left to do before a model can be used. */
+    function modelDownload(item: SpeechModelView) {
+        if (download?.modelId === item.id) {
+            return (
+                <div className="space-y-1">
+                    <Progress
+                        value={
+                            (download.receivedMb /
+                                Math.max(1, download.totalMb)) *
+                            100
+                        }
+                    />
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                        <span>
+                            {t(`${P}.download_progress`, {
+                                received: download.receivedMb,
+                                total: download.totalMb
+                            })}
+                        </span>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                                void run(
+                                    commands.appLiveSubtitlesDownloadCancel()
+                                )
+                            }
+                        >
+                            {t('common.actions.cancel')}
+                        </Button>
+                    </div>
+                </div>
+            );
+        }
+        if (item.downloadMb > 0) {
+            return (
+                <Button
+                    type="button"
+                    size="sm"
+                    disabled={!settings.enabled || download !== null}
+                    onClick={() => void confirmDownload(item)}
+                >
+                    {t(`${P}.download`, { size: item.downloadMb })}
+                </Button>
+            );
+        }
+        return (
+            <span className="text-muted-foreground text-sm">
+                {t(`${P}.installed`)}
+            </span>
+        );
+    }
+
+    function downloadError(item?: SpeechModelView) {
+        return item && view?.downloadError?.modelId === item.id
+            ? t(`${P}.download_failed`, {
+                  message: view.downloadError.message
+              })
+            : undefined;
+    }
+
+    const service = SERVER_DEFAULTS[settings.serverApi];
     const files = [
-        ...view.models
+        ...[...view.models, view.voiceModel]
             .filter(({ installed }) => installed)
             .map(({ id, name, sizeMb }) => ({ id, name, sizeMb })),
         ...view.runners
@@ -419,13 +527,7 @@ export function SettingsSubtitlesCard() {
                             </>
                         }
                         controlId="subtitles-model"
-                        error={
-                            view.downloadError
-                                ? t(`${P}.download_failed`, {
-                                      message: view.downloadError
-                                  })
-                                : undefined
-                        }
+                        error={downloadError(model)}
                     >
                         <div className="space-y-2">
                             <Choice
@@ -442,52 +544,7 @@ export function SettingsSubtitlesCard() {
                                     save({ downloadModel })
                                 }
                             />
-                            {download ? (
-                                <div className="space-y-1">
-                                    <Progress
-                                        value={
-                                            (download.receivedMb /
-                                                Math.max(1, download.totalMb)) *
-                                            100
-                                        }
-                                    />
-                                    <div className="flex items-center justify-between gap-2 text-sm">
-                                        <span>
-                                            {t(`${P}.download_progress`, {
-                                                received: download.receivedMb,
-                                                total: download.totalMb
-                                            })}
-                                        </span>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                void run(
-                                                    commands.appLiveSubtitlesDownloadCancel()
-                                                )
-                                            }
-                                        >
-                                            {t('common.actions.cancel')}
-                                        </Button>
-                                    </div>
-                                </div>
-                            ) : model && model.downloadMb > 0 ? (
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    disabled={!settings.enabled}
-                                    onClick={() => void confirmDownload(model)}
-                                >
-                                    {t(`${P}.download`, {
-                                        size: model.downloadMb
-                                    })}
-                                </Button>
-                            ) : (
-                                <span className="text-muted-foreground text-sm">
-                                    {t(`${P}.installed`)}
-                                </span>
-                            )}
+                            {model ? modelDownload(model) : null}
                         </div>
                     </Field>
                     <Field
@@ -537,27 +594,60 @@ export function SettingsSubtitlesCard() {
             {settings.engine === 'server' ? (
                 <>
                     <Field
+                        settingId="vr.subtitles.server-api"
+                        label={t(`${P}.server_api`)}
+                        description={t(`${P}.server_api_description`)}
+                        controlId="subtitles-server-api"
+                    >
+                        <Choice
+                            id="subtitles-server-api"
+                            value={settings.serverApi}
+                            items={SERVER_APIS.map((value) => ({
+                                value,
+                                label: t(`${P}.server_apis.${value}`)
+                            }))}
+                            onChange={(serverApi) =>
+                                save({
+                                    serverApi,
+                                    serverAddress: '',
+                                    serverModel: ''
+                                })
+                            }
+                        />
+                    </Field>
+                    <Field
                         settingId="vr.subtitles.server-address"
                         label={t(`${P}.server_address`)}
-                        description={t(`${P}.server_address_description`)}
+                        description={
+                            service.optional
+                                ? t(`${P}.server_address_optional`)
+                                : settings.serverApi === 'azure'
+                                  ? t(`${P}.server_address_azure`)
+                                  : t(`${P}.server_address_description`)
+                        }
                         controlId="subtitles-server-address"
                     >
                         <TextSetting
                             id="subtitles-server-address"
                             value={settings.serverAddress}
-                            placeholder="https://api.openai.com/v1"
+                            placeholder={service.address}
                             onSave={(serverAddress) => save({ serverAddress })}
                         />
                     </Field>
                     <Field
                         settingId="vr.subtitles.server-model"
                         label={t(`${P}.server_model`)}
-                        description={t(`${P}.server_model_description`)}
+                        description={
+                            settings.serverApi === 'openAi'
+                                ? t(`${P}.server_model_description`)
+                                : t(`${P}.server_model_optional`)
+                        }
                         controlId="subtitles-server-model"
                     >
                         <TextSetting
                             id="subtitles-server-model"
                             value={settings.serverModel}
+                            placeholder={service.model}
                             onSave={(serverModel) => save({ serverModel })}
                         />
                     </Field>
@@ -618,6 +708,30 @@ export function SettingsSubtitlesCard() {
                         save({ language: value === DETECT ? '' : value })
                     }
                 />
+            </Field>
+
+            <Field
+                settingId="vr.subtitles.voices"
+                label={t(`${P}.voices`)}
+                description={t(`${P}.voices_description`)}
+                error={
+                    downloadError(view.voiceModel) ??
+                    (view.voiceError
+                        ? t(`${P}.voices_failed`, { message: view.voiceError })
+                        : undefined)
+                }
+            >
+                <div className="space-y-2">
+                    <Switch
+                        checked={settings.separateVoices}
+                        onCheckedChange={(checked) =>
+                            save({ separateVoices: checked === true })
+                        }
+                    />
+                    {settings.separateVoices
+                        ? modelDownload(view.voiceModel)
+                        : null}
+                </div>
             </Field>
 
             <Field

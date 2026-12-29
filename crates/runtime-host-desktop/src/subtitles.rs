@@ -22,10 +22,12 @@ use vrcx_0_host_desktop::process_status::vrchat_process_ids;
 use vrcx_0_host_desktop::voice_capture::{
     capture_process_voice, voice_capture_supported, VOICE_SAMPLE_RATE,
 };
+use vrcx_0_host_desktop::voice_fingerprint::VoiceFingerprinter;
 use vrcx_0_integrations::speech_models::{
-    speech_model, SpeechModel, SpeechModelError, SpeechStore, SPEECH_MODELS, SPEECH_RUNNERS,
+    downloadable_model, speech_model, SpeechModel, SpeechModelError, SpeechStore, SPEECH_MODELS,
+    SPEECH_RUNNERS, VOICE_MODEL,
 };
-use vrcx_0_integrations::transcription::{TranscriptionClient, TranscriptionTarget};
+use vrcx_0_integrations::transcription::{SpokenPart, TranscriptionClient, TranscriptionTarget};
 
 use crate::safety::SafetyRuntime;
 use crate::vr_overlay::{
@@ -37,6 +39,7 @@ mod history;
 mod local_server;
 mod segmenter;
 mod settings;
+mod voices;
 
 pub use history::SubtitleLogPage;
 use history::{SubtitleHistory, PRUNE_INTERVAL};
@@ -45,8 +48,10 @@ use segmenter::PhraseSegmenter;
 use settings::{base_language, StoredSettings};
 pub use settings::{
     LiveSubtitlesSettings, SubtitleContent, SubtitleEngine, SubtitleHistoryRule,
-    SubtitleHistoryRuleKind, SubtitleHistorySettings, SubtitlePosition, LIVE_SUBTITLES_CONFIG_KEY,
+    SubtitleHistoryRuleKind, SubtitleHistorySettings, SubtitlePosition, SubtitleServerApi,
+    LIVE_SUBTITLES_CONFIG_KEY,
 };
+use voices::VoiceBook;
 
 const MAX_LOG_LINES: usize = 200;
 const MAX_HUD_LINES: usize = 3;
@@ -109,6 +114,13 @@ pub struct SpeechDownloadProgress {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
+pub struct SpeechDownloadError {
+    pub model_id: String,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 pub struct SpeechModelView {
     pub id: String,
     pub name: String,
@@ -140,10 +152,14 @@ pub struct LiveSubtitlesView {
     pub server_key_saved: bool,
     pub status: LiveSubtitlesStatus,
     pub models: Vec<SpeechModelView>,
+    /// What telling voices apart needs.
+    pub voice_model: SpeechModelView,
+    /// Why voices are not told apart right now.
+    pub voice_error: Option<String>,
     /// Only the programs that are on this PC.
     pub runners: Vec<SpeechRunnerView>,
     pub download: Option<SpeechDownloadProgress>,
-    pub download_error: Option<String>,
+    pub download_error: Option<SpeechDownloadError>,
     /// Saved lines of the signed-in account.
     pub history_lines: u32,
     /// Why saved subtitles do not work right now.
@@ -156,6 +172,8 @@ struct SubtitleLine {
     created_at: i64,
     text: String,
     translation: String,
+    /// Number of the voice, when voices are told apart.
+    voice: Option<u32>,
     hud_until: Instant,
     /// Its row in the saved history, when it was saved.
     saved_id: Option<i64>,
@@ -167,7 +185,7 @@ struct DownloadState {
     received: Arc<AtomicU64>,
     total: u64,
     canceled: Arc<AtomicBool>,
-    error: Option<String>,
+    error: Option<SpeechDownloadError>,
 }
 
 struct Inner {
@@ -180,6 +198,8 @@ struct Inner {
     status: Mutex<LiveSubtitlesStatus>,
     lines: Mutex<VecDeque<SubtitleLine>>,
     next_line: AtomicU64,
+    voices: Mutex<VoiceBook>,
+    voice_error: Mutex<Option<String>>,
     download: Mutex<DownloadState>,
     translator: Mutex<Option<Arc<dyn SubtitleTranslator>>>,
     game_running: AtomicBool,
@@ -209,6 +229,7 @@ fn megabytes(bytes: u64) -> u32 {
 struct Session {
     client: TranscriptionClient,
     server: Option<LocalSpeechServer>,
+    fingerprinter: Option<Arc<Mutex<VoiceFingerprinter>>>,
 }
 
 enum SessionError {
@@ -243,6 +264,8 @@ impl LiveSubtitlesRuntime {
             status: Mutex::default(),
             lines: Mutex::default(),
             next_line: AtomicU64::new(0),
+            voices: Mutex::default(),
+            voice_error: Mutex::default(),
             download: Mutex::default(),
             translator: Mutex::new(None),
             game_running: AtomicBool::new(false),
@@ -345,22 +368,29 @@ impl LiveSubtitlesRuntime {
                 inner.restart();
             }
         }
-        if !lock(&inner.settings).settings.enabled {
+        let (enabled, separate_voices) = {
+            let stored = lock(&inner.settings);
+            (stored.settings.enabled, stored.settings.separate_voices)
+        };
+        if !enabled {
             lock(&inner.lines).clear();
+        }
+        if !enabled || !separate_voices {
+            lock(&inner.voices).clear();
+            *lock(&inner.voice_error) = None;
         }
         inner.show();
         Ok(inner.view())
     }
 
-    /// Downloads the picked model. Only runs while subtitles are on and set
-    /// to a downloaded model.
-    pub fn start_download(&self, tasks: &TaskSupervisor) -> Result<LiveSubtitlesView> {
+    /// Downloads a model. Only runs while subtitles are on and use it.
+    pub fn start_download(&self, id: &str, tasks: &TaskSupervisor) -> Result<LiveSubtitlesView> {
         let settings = lock(&self.inner.settings).settings.clone();
         if !voice_capture_supported() {
             return Err(Error::Custom("Live subtitles need Windows.".into()));
         }
-        let model = speech_model(&settings.download_model)
-            .filter(|_| settings.enabled && settings.engine == SubtitleEngine::Download)
+        let model = models_in_use(&settings)
+            .find(|model| model.id == id)
             .ok_or_else(|| {
                 Error::Custom("Turn on live subtitles and pick a model to download first.".into())
             })?;
@@ -391,7 +421,10 @@ impl LiveSubtitlesRuntime {
             *lock(&inner.download) = DownloadState {
                 error: match &result {
                     Ok(()) | Err(SpeechModelError::Canceled) => None,
-                    Err(error) => Some(error.to_string()),
+                    Err(error) => Some(SpeechDownloadError {
+                        model_id: model.id.into(),
+                        message: error.to_string(),
+                    }),
                 },
                 ..Default::default()
             };
@@ -414,20 +447,27 @@ impl LiveSubtitlesRuntime {
             return Err(Error::Custom("Wait for the download to finish.".into()));
         }
         let settings = lock(&inner.settings).settings.clone();
-        let in_use = speech_model(&settings.download_model)
-            .filter(|_| settings.enabled && settings.engine == SubtitleEngine::Download);
-        let used = in_use.is_some_and(|model| {
-            model.id == id || model.runner(settings.use_graphics_card).id == id
-        });
+        let used = models_in_use(&settings)
+            .any(|model| model.id == id || model.runner(settings.use_graphics_card).id == id);
         if used {
             return Err(Error::Custom(
-                "This is in use. Turn off live subtitles or pick another model first.".into(),
+                "This is in use. Turn it off or pick another model first.".into(),
             ));
         }
-        if let Some(model) = speech_model(id) {
+        if let Some(model) = downloadable_model(id) {
             inner.store.delete_model(model).map_err(Error::Io)?;
         } else if let Some(runner) = SPEECH_RUNNERS.iter().find(|runner| runner.id == id) {
-            inner.store.delete_runner(runner).map_err(Error::Io)?;
+            inner.store.delete_runner(runner).map_err(|error| {
+                if runner.id == VOICE_MODEL.runner(false).id {
+                    // Windows keeps a library that was used locked.
+                    Error::Custom(format!(
+                        "Restart the app, then delete {} again ({error}).",
+                        runner.name
+                    ))
+                } else {
+                    Error::Io(error)
+                }
+            })?;
         }
         Ok(inner.view())
     }
@@ -443,6 +483,14 @@ impl GameProcessEventSink for LiveSubtitlesRuntime {
     }
 }
 
+/// The downloads the settings ask for.
+fn models_in_use(settings: &LiveSubtitlesSettings) -> impl Iterator<Item = &'static SpeechModel> {
+    let recognition = speech_model(&settings.download_model)
+        .filter(|_| settings.enabled && settings.engine == SubtitleEngine::Download);
+    let voices = (settings.enabled && settings.separate_voices).then_some(&VOICE_MODEL);
+    recognition.into_iter().chain(voices)
+}
+
 /// Display and translation choices apply to a running session as they are.
 fn needs_restart(current: &StoredSettings, next: &StoredSettings) -> bool {
     let engine = |stored: &StoredSettings| {
@@ -454,9 +502,13 @@ fn needs_restart(current: &StoredSettings, next: &StoredSettings) -> bool {
             settings.use_graphics_card,
             settings.ollama_address.clone(),
             settings.ollama_model.clone(),
-            settings.server_address.clone(),
-            settings.server_model.clone(),
+            (
+                settings.server_api,
+                settings.server_address.clone(),
+                settings.server_model.clone(),
+            ),
             settings.language.clone(),
+            settings.separate_voices,
             stored.server_key.clone(),
         )
     };
@@ -512,30 +564,30 @@ impl Inner {
         if !voice_capture_supported() {
             status.state = LiveSubtitlesState::Unsupported;
         }
+        let model_view = |model: &SpeechModel| {
+            let runner = model.runner(settings.use_graphics_card);
+            SpeechModelView {
+                id: model.id.into(),
+                name: model.name.into(),
+                source: model.source.into(),
+                license: model.license.into(),
+                size_mb: megabytes(model.files().map(|file| file.bytes).sum()),
+                languages: model.languages.iter().map(ToString::to_string).collect(),
+                installed: self.store.has_model(model),
+                download_mb: megabytes(self.store.missing_bytes(model, runner)),
+                runner_name: runner.name.into(),
+                runner_source: runner.source.into(),
+                runner_license: runner.license.into(),
+            }
+        };
         let download = lock(&self.download);
         LiveSubtitlesView {
             supported: voice_capture_supported(),
             server_key_saved: !stored.server_key.is_empty(),
             status,
-            models: SPEECH_MODELS
-                .iter()
-                .map(|model| {
-                    let runner = model.runner(settings.use_graphics_card);
-                    SpeechModelView {
-                        id: model.id.into(),
-                        name: model.name.into(),
-                        source: model.source.into(),
-                        license: model.license.into(),
-                        size_mb: megabytes(model.files().map(|file| file.bytes).sum()),
-                        languages: model.languages.iter().map(ToString::to_string).collect(),
-                        installed: self.store.has_model(model),
-                        download_mb: megabytes(self.store.missing_bytes(model, runner)),
-                        runner_name: runner.name.into(),
-                        runner_source: runner.source.into(),
-                        runner_license: runner.license.into(),
-                    }
-                })
-                .collect(),
+            models: SPEECH_MODELS.iter().map(model_view).collect(),
+            voice_model: model_view(&VOICE_MODEL),
+            voice_error: lock(&self.voice_error).clone(),
             runners: SPEECH_RUNNERS
                 .iter()
                 .filter(|runner| self.store.has_runner(runner))
@@ -567,6 +619,7 @@ impl Inner {
             .map(|line| {
                 let (text, translation) =
                     settings.wrist_content.lines(&line.text, &line.translation);
+                let text = with_voice(line.voice, text);
                 VrSubtitleLogLine {
                     created_at: line.created_at,
                     text,
@@ -587,6 +640,7 @@ impl Inner {
                     .map(|line| {
                         let (text, translation) =
                             settings.hud_content.lines(&line.text, &line.translation);
+                        let text = with_voice(line.voice, text);
                         VrSubtitleHudLine {
                             text,
                             translation,
@@ -605,12 +659,12 @@ impl Inner {
         Instant::now() + Duration::from_secs(u64::from(seconds))
     }
 
-    fn add_line(&self, text: String) -> u64 {
+    fn add_line(&self, text: String, voice: Option<u32>) -> u64 {
         let id = self.next_line.fetch_add(1, Ordering::Relaxed);
         let hud_until = self.hud_until();
         let created_at = vrcx_0_core::time::now_unix_seconds();
         let history = lock(&self.settings).settings.history.clone();
-        let saved_id = self.history.save(&history, &text, created_at);
+        let saved_id = self.history.save(&history, &text, voice, created_at);
         {
             let mut lines = lock(&self.lines);
             while lines.len() >= MAX_LOG_LINES {
@@ -621,6 +675,7 @@ impl Inner {
                 created_at,
                 text,
                 translation: String::new(),
+                voice,
                 hud_until,
                 saved_id,
             });
@@ -723,10 +778,14 @@ impl Inner {
                     )
                 })?;
                 let target = TranscriptionTarget {
+                    api: settings.server_api.into(),
                     address: settings.server_address.clone(),
                     api_key,
                     model: settings.server_model.clone(),
                     language,
+                    // Its speakers start over with every phrase, so they only
+                    // show where to split it.
+                    split_speakers: settings.separate_voices,
                     ..Default::default()
                 };
                 (None, target)
@@ -734,13 +793,70 @@ impl Inner {
         };
         let client = TranscriptionClient::new(target)
             .map_err(|error| SessionError::Failed(error.to_string()))?;
-        Ok(Session { client, server })
+        let fingerprinter = if settings.separate_voices {
+            self.load_fingerprinter().await
+        } else {
+            None
+        };
+        Ok(Session {
+            client,
+            server,
+            fingerprinter,
+        })
+    }
+
+    /// Subtitles go on without voice numbers when this does not work.
+    async fn load_fingerprinter(&self) -> Option<Arc<Mutex<VoiceFingerprinter>>> {
+        let runner = VOICE_MODEL.runner(false);
+        *lock(&self.voice_error) = None;
+        if self.store.missing_bytes(&VOICE_MODEL, runner) > 0 {
+            return None;
+        }
+        let library = self.store.runner_program(runner);
+        let model = self.store.model_path(&VOICE_MODEL.model);
+        let loaded =
+            tokio::task::spawn_blocking(move || VoiceFingerprinter::load(&library, &model)).await;
+        let error = match loaded {
+            Ok(Ok(fingerprinter)) => return Some(Arc::new(Mutex::new(fingerprinter))),
+            Ok(Err(error)) => error.to_string(),
+            Err(error) => error.to_string(),
+        };
+        tracing::warn!(error = %error, "voices cannot be told apart");
+        *lock(&self.voice_error) = Some(error);
+        None
+    }
+
+    /// The number of the voice that said `part` of `phrase`.
+    async fn identify_voice(
+        &self,
+        fingerprinter: &Arc<Mutex<VoiceFingerprinter>>,
+        phrase: &Arc<Vec<f32>>,
+        part: &SpokenPart,
+    ) -> Option<u32> {
+        let range = sample_range(part, phrase.len());
+        let seconds = range.len() as f32 / VOICE_SAMPLE_RATE as f32;
+        if !VoiceBook::worth_checking(seconds) {
+            return None;
+        }
+        let fingerprinter = Arc::clone(fingerprinter);
+        let phrase = Arc::clone(phrase);
+        let fingerprint = tokio::task::spawn_blocking(move || {
+            lock(&fingerprinter).fingerprint(&phrase[range], VOICE_SAMPLE_RATE as u32)
+        })
+        .await
+        .ok()??;
+        let place = self.history.place();
+        lock(&self.voices).identify(&place, &fingerprint, seconds)
     }
 
     /// Runs until something goes wrong; the caller drops it when settings
     /// change or VRChat closes.
     async fn session(&self) -> SessionError {
-        let Session { client, mut server } = match self.open_session().await {
+        let Session {
+            client,
+            mut server,
+            fingerprinter,
+        } = match self.open_session().await {
             Ok(session) => session,
             Err(error) => return error,
         };
@@ -757,15 +873,23 @@ impl Inner {
         let (translation_sender, mut translations) = mpsc::channel(TRANSLATION_QUEUE);
         let write = async {
             while let Some(phrase) = phrases.recv().await {
+                let phrase = Arc::new(phrase);
                 match client.transcribe(&phrase, VOICE_SAMPLE_RATE as u32).await {
-                    Ok(Some(text)) => {
+                    Ok(parts) => {
                         self.set_message(None);
-                        let id = self.add_line(text.clone());
-                        if lock(&self.settings).settings.translate {
-                            let _ = translation_sender.try_send((id, text));
+                        for part in parts {
+                            let voice = match &fingerprinter {
+                                Some(fingerprinter) => {
+                                    self.identify_voice(fingerprinter, &phrase, &part).await
+                                }
+                                None => None,
+                            };
+                            let id = self.add_line(part.text.clone(), voice);
+                            if lock(&self.settings).settings.translate {
+                                let _ = translation_sender.try_send((id, part.text));
+                            }
                         }
                     }
-                    Ok(None) => self.set_message(None),
                     Err(error) => self.set_message(Some(error.to_string())),
                 }
                 lock(&self.status).skipped_phrases = skipped.load(Ordering::Relaxed) as u32;
@@ -822,6 +946,24 @@ impl Inner {
             &settings.translate_skip,
         ))
     }
+}
+
+fn with_voice(voice: Option<u32>, text: String) -> String {
+    match voice {
+        Some(voice) => format!("Voice {voice}: {text}"),
+        None => text,
+    }
+}
+
+/// Where `part` is in a phrase of `length` samples.
+fn sample_range(part: &SpokenPart, length: usize) -> std::ops::Range<usize> {
+    let Some((start, end)) = part.range else {
+        return 0..length;
+    };
+    let sample =
+        |seconds: f32| ((seconds.max(0.0) * VOICE_SAMPLE_RATE as f32) as usize).min(length);
+    let start = sample(start);
+    start..sample(end).max(start)
 }
 
 /// Records VRChat and queues its phrases; runs on a blocking thread.
@@ -881,5 +1023,46 @@ mod tests {
         assert!(!needs_restart(&current, &next));
         next.settings.language = "ja".into();
         assert!(needs_restart(&current, &next));
+        let mut next = current.clone();
+        next.settings.separate_voices = true;
+        assert!(needs_restart(&current, &next));
+    }
+
+    #[test]
+    fn only_what_is_turned_on_can_be_downloaded() {
+        let ids = |settings: &LiveSubtitlesSettings| {
+            models_in_use(settings)
+                .map(|model| model.id)
+                .collect::<Vec<_>>()
+        };
+        let mut settings = LiveSubtitlesSettings {
+            separate_voices: true,
+            ..Default::default()
+        };
+        assert!(ids(&settings).is_empty());
+        settings.enabled = true;
+        assert_eq!(ids(&settings), [&settings.download_model, VOICE_MODEL.id]);
+        settings.engine = SubtitleEngine::Server;
+        assert_eq!(ids(&settings), [VOICE_MODEL.id]);
+        settings.separate_voices = false;
+        assert!(ids(&settings).is_empty());
+    }
+
+    #[test]
+    fn parts_never_reach_outside_their_phrase() {
+        let part = |range| SpokenPart {
+            text: String::new(),
+            range,
+        };
+        let second = VOICE_SAMPLE_RATE;
+        assert_eq!(sample_range(&part(None), second), 0..second);
+        assert_eq!(
+            sample_range(&part(Some((0.5, 9.0))), second),
+            second / 2..second
+        );
+        assert_eq!(
+            sample_range(&part(Some((3.0, 2.0))), second),
+            second..second
+        );
     }
 }

@@ -429,11 +429,11 @@ impl DesktopRuntimeHostState {
         &self.desktop.live_subtitles
     }
 
-    pub fn start_subtitle_download(&self) -> Result<crate::subtitles::LiveSubtitlesView> {
+    pub fn start_subtitle_download(&self, id: &str) -> Result<crate::subtitles::LiveSubtitlesView> {
         Ok(self
             .desktop
             .live_subtitles
-            .start_download(self.runtime.desktop_assembly().tasks())?)
+            .start_download(id, self.runtime.desktop_assembly().tasks())?)
     }
 
     pub fn vrchat_remote(&self) -> &VrchatRemoteFacade {

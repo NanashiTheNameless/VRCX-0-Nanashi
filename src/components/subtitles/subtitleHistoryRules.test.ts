@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { joinKeep, parseRuleTarget, splitKeep } from './subtitleHistoryRules';
+import {
+    joinKeep,
+    parseRuleTarget,
+    splitKeep,
+    withoutRule,
+    withRule
+} from './subtitleHistoryRules';
 
 describe('how long subtitles are kept', () => {
     it('shows saved hours in the largest unit that fits and saves them back', () => {
@@ -31,4 +37,12 @@ describe('what a rule is about', () => {
         expect(parseRuleTarget('group', `usr_${id}`)).toBeNull();
         expect(parseRuleTarget('user', 'Some Name')).toBeNull();
     });
+});
+
+it('keeps one rule for each thing', () => {
+    const user = { kind: 'user' as const, value: 'usr_a', keepHours: 1 };
+    const world = { kind: 'world' as const, value: 'usr_a', keepHours: 2 };
+    const longer = { ...user, keepHours: null };
+    expect(withRule([user, world], longer)).toEqual([world, longer]);
+    expect(withoutRule([user, world], 'user', 'usr_a')).toEqual([world]);
 });

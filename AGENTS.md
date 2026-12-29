@@ -73,7 +73,12 @@ The parts most likely to be damaged by an unrelated edit, with where they live:
   Saved lines live in their own file (`VRCX-0-Nanashi-Subtitles.db`,
   `crates/persistence/src/subtitle_log.rs`), never in the main database. A matching "do not
   save" rule always wins and leaves nothing on disk.
-  VRChat gives one mixed stream, so never claim to know which user said a line.
+  VRChat gives one mixed stream, so never claim to know which user said a line. Voice numbers
+  (`crates/runtime-host-desktop/src/subtitles/voices.rs`,
+  `crates/host-desktop/src/voice_fingerprint.rs`) are off by default, start over in every
+  instance and never point to a user. Keep voice fingerprints in memory only: never save, send
+  or compare them across instances. The voice model and its library follow the same download
+  rules as the speech models.
 - **Safety watchlists** - `src/features/settings/...`, `crates/runtime-host-desktop/src/safety/`.
   Destructive actions are opt-in and reviewed on purpose. A name match alone must
   never block; that is a safety rule, not a rough edge.

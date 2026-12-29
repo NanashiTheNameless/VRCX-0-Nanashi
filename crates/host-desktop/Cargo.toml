@@ -15,6 +15,7 @@ fontdb = "0.24"
 futures-util = "0.3"
 hex = "0.4"
 image = { workspace = true }
+libloading = "0.9"
 open = "5"
 rodio = { version = "0.23", default-features = false, features = ["playback", "wav", "mp3", "flac", "vorbis"] }
 serde = { workspace = true, features = ["derive"] }

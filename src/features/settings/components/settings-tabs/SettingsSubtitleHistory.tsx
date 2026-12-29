@@ -2,6 +2,11 @@ import { Trash2Icon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { parseRuleTarget } from '@/components/subtitles/subtitleHistoryRules';
+import {
+    SubtitleKeepPicker,
+    SubtitlePicker
+} from '@/components/subtitles/SubtitleKeepPicker';
 import { formatDateFilter } from '@/lib/dateTime';
 import {
     commands,
@@ -24,31 +29,9 @@ import {
     DialogTrigger
 } from '@/ui/shadcn/dialog';
 import { Input } from '@/ui/shadcn/input';
-import {
-    NumberField,
-    NumberFieldDecrement,
-    NumberFieldGroup,
-    NumberFieldIncrement,
-    NumberFieldInput
-} from '@/ui/shadcn/number-field';
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectTrigger,
-    SelectValue
-} from '@/ui/shadcn/select';
 import { Switch } from '@/ui/shadcn/switch';
 
 import { Field } from '../SettingsField';
-import {
-    joinKeep,
-    KEEP_UNITS,
-    type KeepUnit,
-    parseRuleTarget,
-    splitKeep
-} from './subtitleHistoryRules';
 
 const P = 'view.settings.vr.subtitles.history';
 const SEARCH_DELAY_MS = 300;
@@ -56,6 +39,7 @@ const EMPTY_PAGE: SubtitleLogPage = { lines: [], visits: [], hasMore: false };
 const RULE_KINDS: SubtitleHistoryRuleKind[] = [
     'user',
     'friends',
+    'watchedUsers',
     'group',
     'watchedGroups',
     'world',
@@ -79,86 +63,6 @@ function showError(error: unknown) {
     });
 }
 
-function Picker<T extends string>({
-    value,
-    items,
-    label,
-    className,
-    onChange
-}: {
-    value: T;
-    items: { value: T; label: string }[];
-    label: string;
-    className?: string;
-    onChange: (value: T) => void;
-}) {
-    return (
-        <Select<T>
-            value={value}
-            items={items}
-            onValueChange={(next) => {
-                if (next) onChange(next);
-            }}
-        >
-            <SelectTrigger aria-label={label} className={className}>
-                <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-                <SelectGroup>
-                    {items.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                        </SelectItem>
-                    ))}
-                </SelectGroup>
-            </SelectContent>
-        </Select>
-    );
-}
-
-function KeepPicker({
-    hours,
-    onChange
-}: {
-    hours: number | null;
-    onChange: (hours: number | null) => void;
-}) {
-    const { t } = useTranslation();
-    const { unit, amount } = splitKeep(hours);
-    return (
-        <div className="flex items-center gap-2">
-            {unit === 'hours' || unit === 'days' ? (
-                <NumberField
-                    value={amount}
-                    min={1}
-                    max={unit === 'hours' ? 999 : 36500}
-                    step={1}
-                    className="w-28"
-                    onValueCommitted={(next) => {
-                        if (next !== null) onChange(joinKeep(unit, next));
-                    }}
-                >
-                    <NumberFieldGroup>
-                        <NumberFieldDecrement />
-                        <NumberFieldInput aria-label={t(`${P}.keep_amount`)} />
-                        <NumberFieldIncrement />
-                    </NumberFieldGroup>
-                </NumberField>
-            ) : null}
-            <Picker<KeepUnit>
-                value={unit}
-                label={t(`${P}.keep_unit`)}
-                className="w-36"
-                items={KEEP_UNITS.map((value) => ({
-                    value,
-                    label: t(`${P}.keep_units.${value}`)
-                }))}
-                onChange={(next) => onChange(joinKeep(next, amount))}
-            />
-        </div>
-    );
-}
-
 function RuleForm({ onAdd }: { onAdd: (rule: SubtitleHistoryRule) => void }) {
     const { t } = useTranslation();
     const [kind, setKind] = useState<SubtitleHistoryRuleKind>('user');
@@ -177,7 +81,7 @@ function RuleForm({ onAdd }: { onAdd: (rule: SubtitleHistoryRule) => void }) {
 
     return (
         <div className="flex flex-wrap items-center gap-2">
-            <Picker
+            <SubtitlePicker
                 value={kind}
                 label={t(`${P}.rule_kind`)}
                 className="w-56"
@@ -212,7 +116,7 @@ function RuleForm({ onAdd }: { onAdd: (rule: SubtitleHistoryRule) => void }) {
                 </>
             ) : null}
             {kind === 'access' ? (
-                <Picker
+                <SubtitlePicker
                     value={access}
                     label={t(`${P}.kinds.access`)}
                     className="w-36"
@@ -223,7 +127,7 @@ function RuleForm({ onAdd }: { onAdd: (rule: SubtitleHistoryRule) => void }) {
                     onChange={setAccess}
                 />
             ) : null}
-            <KeepPicker hours={keepHours} onChange={setKeepHours} />
+            <SubtitleKeepPicker hours={keepHours} onChange={setKeepHours} />
             <Button
                 type="button"
                 variant="outline"
@@ -431,6 +335,13 @@ function SavedSubtitles({ total }: { total: number }) {
                                             )}
                                         </span>
                                         <span className="min-w-0 flex-1 break-words">
+                                            {line.voice !== null ? (
+                                                <span className="text-muted-foreground">
+                                                    {t(`${P}.voice`, {
+                                                        number: line.voice
+                                                    })}{' '}
+                                                </span>
+                                            ) : null}
                                             {line.text}
                                             {line.translation ? (
                                                 <span className="text-muted-foreground block">
@@ -542,7 +453,7 @@ export function SettingsSubtitleHistory({
                 label={t(`${P}.keep`)}
                 description={t(`${P}.keep_description`)}
             >
-                <KeepPicker
+                <SubtitleKeepPicker
                     hours={history.keepHours}
                     onChange={(keepHours) => void saveRules({ keepHours })}
                 />
@@ -564,7 +475,7 @@ export function SettingsSubtitleHistory({
                             >
                                 {ruleName(rule)}
                             </span>
-                            <KeepPicker
+                            <SubtitleKeepPicker
                                 hours={rule.keepHours}
                                 onChange={(keepHours) =>
                                     void saveRules({

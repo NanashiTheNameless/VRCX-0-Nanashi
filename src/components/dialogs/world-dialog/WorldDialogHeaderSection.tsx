@@ -28,6 +28,7 @@ import { useTranslation } from 'react-i18next';
 
 import { FavoriteActionMenu } from '@/components/favorites/FavoriteActionMenu';
 import { FadeInImage } from '@/components/media/FadeInImage';
+import { SubtitleRuleButton } from '@/components/subtitles/SubtitleRuleButton';
 import { TranslatableText } from '@/components/translation/TranslatableText';
 import type { WorldProfileRecord } from '@/domain/entities/world';
 import { formatDateTime } from '@/lib/dateTime';
@@ -312,6 +313,13 @@ function WorldOverviewActions({
                 entity={world}
                 iconOnly
             />
+            {world.id ? (
+                <SubtitleRuleButton
+                    kind="world"
+                    id={world.id}
+                    label={world.name || ''}
+                />
+            ) : null}
             <EntityActionDropdown busy={actionStatus !== 'idle'}>
                 <EntityActionItem
                     icon={RefreshCwIcon}

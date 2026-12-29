@@ -57,6 +57,8 @@ pub struct SpeechRunner {
 pub enum SpeechRunnerKind {
     LlamaCpp,
     WhisperCpp,
+    /// Not a program: a library the app loads to tell voices apart.
+    SherpaOnnx,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +77,11 @@ pub struct SpeechModel {
 
 const COHERE_LANGUAGES: &[&str] = &[
     "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh",
+];
+
+const QWEN_LANGUAGES: &[&str] = &[
+    "ar", "cs", "da", "de", "el", "en", "es", "fa", "fi", "fil", "fr", "hi", "hu", "id", "it",
+    "ja", "ko", "mk", "ms", "nl", "pl", "pt", "ro", "ru", "sv", "th", "tr", "vi", "yue", "zh",
 ];
 
 pub const DEFAULT_SPEECH_MODEL: &str = "cohere-transcribe-2-nano";
@@ -120,6 +127,56 @@ pub const SPEECH_MODELS: &[SpeechModel] = &[
         }),
         languages: COHERE_LANGUAGES,
     },
+    SpeechModel {
+        id: "qwen3-asr-0.6b",
+        name: "Qwen3 ASR 0.6B",
+        source: "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF",
+        license: "Apache-2.0",
+        runner: SpeechRunnerKind::LlamaCpp,
+        model: RemoteFile {
+            name: "Qwen3-ASR-0.6B-Q8_0.gguf",
+            url: "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b/Qwen3-ASR-0.6B-Q8_0.gguf",
+            bytes: 804_749_536,
+            sha256: "05c9e10cecb37f6fc0cac0e786195dba82f12c15021f0b8a09473dbf3b6f090d",
+        },
+        audio: Some(RemoteFile {
+            name: "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+            url: "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+            bytes: 214_392_544,
+            sha256: "3b5e371a03e7d14bc1b5a66f38ff3c5eec3a99b3f96deb72b3814da9adafb16d",
+        }),
+        languages: QWEN_LANGUAGES,
+    },
+    SpeechModel {
+        id: "qwen3-asr-1.7b",
+        name: "Qwen3 ASR 1.7B",
+        source: "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF",
+        license: "Apache-2.0",
+        runner: SpeechRunnerKind::LlamaCpp,
+        model: RemoteFile {
+            name: "Qwen3-ASR-1.7B-Q8_0.gguf",
+            url: "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/3b2c29585c2180452ccb14d3b6b58127f352400d/Qwen3-ASR-1.7B-Q8_0.gguf",
+            bytes: 2_165_035_232,
+            sha256: "cd5f5ce9d7c9c03ff47d54d7f2726e63a39e61e3001640c5d08b6e4d3aed1e6d",
+        },
+        audio: Some(RemoteFile {
+            name: "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf",
+            url: "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/3b2c29585c2180452ccb14d3b6b58127f352400d/mmproj-Qwen3-ASR-1.7B-Q8_0.gguf",
+            bytes: 355_709_376,
+            sha256: "24eaf9a96fa94fe36ed0c1de68d44cccdb3f2229ee614e5b1b5bab951bc37883",
+        }),
+        languages: QWEN_LANGUAGES,
+    },
+    whisper_model(
+        "whisper-tiny",
+        "Whisper Tiny",
+        RemoteFile {
+            name: "ggml-tiny-q8_0.bin",
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny-q8_0.bin",
+            bytes: 43_537_433,
+            sha256: "c2085835d3f50733e2ff6e4b41ae8a2b8d8110461e18821b09a15c40c42d1cca",
+        },
+    ),
     whisper_model(
         "whisper-base",
         "Whisper Base",
@@ -138,6 +195,16 @@ pub const SPEECH_MODELS: &[SpeechModel] = &[
             url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q8_0.bin",
             bytes: 264_464_607,
             sha256: "49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f",
+        },
+    ),
+    whisper_model(
+        "whisper-medium",
+        "Whisper Medium",
+        RemoteFile {
+            name: "ggml-medium-q8_0.bin",
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-medium-q8_0.bin",
+            bytes: 823_369_779,
+            sha256: "42a1ffcbe4167d224232443396968db4d02d4e8e87e213d3ee2e03095dea6502",
         },
     ),
     whisper_model(
@@ -160,7 +227,35 @@ pub const SPEECH_MODELS: &[SpeechModel] = &[
             sha256: "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1",
         },
     ),
+    whisper_model(
+        "whisper-large-v3-q5",
+        "Whisper Large v3 (smaller)",
+        RemoteFile {
+            name: "ggml-large-v3-q5_0.bin",
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-q5_0.bin",
+            bytes: 1_081_140_203,
+            sha256: "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1",
+        },
+    ),
 ];
+
+/// Turns a voice into numbers that can be compared, so lines can be numbered by
+/// voice. Works with every engine and is only downloaded when that is on.
+pub const VOICE_MODEL: SpeechModel = SpeechModel {
+    id: "voice-separation",
+    name: "CAM++ voice model",
+    source: "https://github.com/modelscope/3D-Speaker",
+    license: "Apache-2.0",
+    runner: SpeechRunnerKind::SherpaOnnx,
+    model: RemoteFile {
+        name: "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+        url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+        bytes: 28_281_165,
+        sha256: "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
+    },
+    audio: None,
+    languages: &[],
+};
 
 const fn whisper_model(id: &'static str, name: &'static str, model: RemoteFile) -> SpeechModel {
     SpeechModel {
@@ -217,7 +312,30 @@ const WHISPER_CPU: SpeechRunner = SpeechRunner {
     program: "Release/whisper-server.exe",
 };
 
-pub const SPEECH_RUNNERS: &[SpeechRunner] = &[LLAMA_VULKAN, LLAMA_CPU, WHISPER_CPU];
+const SHERPA_ONNX: SpeechRunner = SpeechRunner {
+    id: "sherpa-onnx-2.0.4",
+    name: "sherpa-onnx",
+    source: "https://github.com/k2-fsa/sherpa-onnx",
+    license: "Apache-2.0",
+    // The same files as in its GitHub release, but as a zip.
+    archive: RemoteFile {
+        name: "org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.4.nupkg",
+        url: "https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.4/org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.4.nupkg",
+        bytes: 9_050_858,
+        sha256: "0be6ec94ff038281433a58a7f88d28f44efd33f6b2e7d72d2200e02df3f7d40d",
+    },
+    program: "runtimes/win-x64/native/sherpa-onnx-c-api.dll",
+};
+
+pub const SPEECH_RUNNERS: &[SpeechRunner] = &[LLAMA_VULKAN, LLAMA_CPU, WHISPER_CPU, SHERPA_ONNX];
+
+/// Anything that can be downloaded, the voice model included.
+pub fn downloadable_model(id: &str) -> Option<&'static SpeechModel> {
+    if id == VOICE_MODEL.id {
+        return Some(&VOICE_MODEL);
+    }
+    speech_model(id)
+}
 
 pub fn speech_model(id: &str) -> Option<&'static SpeechModel> {
     SPEECH_MODELS.iter().find(|model| model.id == id)
@@ -235,6 +353,7 @@ impl SpeechModel {
             (SpeechRunnerKind::LlamaCpp, true) => &LLAMA_VULKAN,
             (SpeechRunnerKind::LlamaCpp, false) => &LLAMA_CPU,
             (SpeechRunnerKind::WhisperCpp, _) => &WHISPER_CPU,
+            (SpeechRunnerKind::SherpaOnnx, _) => &SHERPA_ONNX,
         }
     }
 }
@@ -513,6 +632,7 @@ mod tests {
     fn every_download_is_pinned_to_one_version_with_a_checksum() {
         let files = SPEECH_MODELS
             .iter()
+            .chain([&VOICE_MODEL])
             .flat_map(SpeechModel::files)
             .chain(SPEECH_RUNNERS.iter().map(|runner| &runner.archive));
         let mut names = HashSet::new();
