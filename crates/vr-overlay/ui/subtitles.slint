@@ -1,0 +1,75 @@
+// Fork: live subtitles in the headset.
+export struct SubtitleItem {
+    text: string,
+    translation: string,
+}
+
+component SubtitleCard inherits Rectangle {
+    in property <SubtitleItem> item;
+    in property <float> scale: 1;
+    in property <length> max-card-width;
+
+    property <length> pad-x: 20px * root.scale;
+    property <length> pad-y: 10px * root.scale;
+    property <bool> has-translation: root.item.translation != "";
+    property <length> text-width: min(
+        max(original.preferred-width, root.has-translation ? translated.preferred-width : 0px),
+        root.max-card-width - root.pad-x * 2);
+
+    height: root.pad-y * 2 + original.preferred-height
+        + (root.has-translation ? 4px * root.scale + translated.preferred-height : 0px);
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        width: root.text-width + root.pad-x * 2;
+        height: parent.height;
+        background: #0b0e13e6;
+        border-radius: 12px * root.scale;
+
+        original := Text {
+            x: root.pad-x;
+            y: root.pad-y;
+            width: root.text-width;
+            height: self.preferred-height;
+            text: root.item.text;
+            font-size: (root.has-translation ? 22px : 28px) * root.scale;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            color: root.has-translation ? #b9c1cc : #ffffff;
+        }
+
+        translated := Text {
+            x: root.pad-x;
+            y: root.pad-y + original.height + 4px * root.scale;
+            width: root.text-width;
+            height: self.preferred-height;
+            visible: root.has-translation;
+            text: root.item.translation;
+            font-size: 28px * root.scale;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            color: #ffffff;
+        }
+    }
+}
+
+export component SubtitlePanel inherits Window {
+    default-font-family: "0xProto";
+    background: transparent;
+
+    in property <[SubtitleItem]> items: [];
+    in property <float> text-scale: 1;
+    out property <length> required-height: stack.preferred-height;
+
+    stack := VerticalLayout {
+        padding: 8px;
+        spacing: 6px * root.text-scale;
+        alignment: end;
+
+        for item in root.items : SubtitleCard {
+            item: item;
+            scale: root.text-scale;
+            max-card-width: root.width - 16px;
+        }
+    }
+}

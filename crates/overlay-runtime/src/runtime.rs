@@ -21,6 +21,7 @@ use super::{
     manager::VrOverlayManager,
     service::HostVrOverlayService,
     surfaces::hmd_toast::HmdToastState,
+    surfaces::subtitles::{SubtitleView, WristSubtitleRow},
     tracker_watch::{TrackerDisconnect, TrackerWatch},
 };
 
@@ -34,9 +35,9 @@ pub use super::config::VR_OVERLAY_ENABLED_CONFIG_KEY;
 pub use activity_sink::VrOverlayActivitySink;
 
 use frame::{
-    animate_slint_hmd_frame, clear_slint_hmd_renderer, clear_slint_wrist_renderer,
-    slint_hmd_animating, RuntimeWristFrameProducer, StaticWristFrameProducer,
-    VrOverlayFrameProducer, VrOverlayFrameProducerFactory,
+    animate_slint_hmd_frame, clear_slint_hmd_renderer, clear_slint_subtitle_renderer,
+    clear_slint_wrist_renderer, slint_hmd_animating, RuntimeWristFrameProducer,
+    StaticWristFrameProducer, VrOverlayFrameProducer, VrOverlayFrameProducerFactory,
 };
 use surface_layout::{overlay_surface_configs, surface_active_for_start_mode, wrist_surface_ids};
 
@@ -55,6 +56,7 @@ struct VrOverlayFrameInput {
     /// Wrist menu presses and opens summed over the wrist surfaces. Any change
     /// means the user pressed the menu button.
     wrist_activations: WristPressCounts,
+    subtitles: Vec<WristSubtitleRow>,
     test_mode: bool,
 }
 
@@ -62,11 +64,12 @@ struct VrOverlayFrameInput {
 pub(crate) struct ActiveOverlaySurfaces {
     wrist: bool,
     hmd: bool,
+    subtitles: bool,
 }
 
 impl ActiveOverlaySurfaces {
     fn any(self) -> bool {
-        self.wrist || self.hmd
+        self.wrist || self.hmd || self.subtitles
     }
 }
 
@@ -134,6 +137,7 @@ pub struct VrOverlayRuntime {
     devices: Mutex<Vec<VrDeviceSnapshot>>,
     tracker_watch: Mutex<TrackerWatch>,
     pub(crate) hmd_toasts: Mutex<VecDeque<HmdToastState>>,
+    pub(crate) subtitles: Mutex<SubtitleView>,
     pub(crate) avatar_bitmap_cache: Arc<AvatarBitmapCache>,
     pub(crate) manager: Mutex<VrOverlayManager<HostVrOverlayService>>,
     running_mirror: AtomicBool,
@@ -248,6 +252,7 @@ impl VrOverlayRuntime {
             devices: Mutex::new(Vec::new()),
             tracker_watch: Mutex::new(TrackerWatch::default()),
             hmd_toasts: Mutex::new(VecDeque::new()),
+            subtitles: Mutex::default(),
             avatar_bitmap_cache: Arc::new(AvatarBitmapCache::new()),
             frame_producer_factory,
             frame_producer: Mutex::new(None),
@@ -409,10 +414,11 @@ impl VrOverlayRuntime {
 
 impl VrOverlayRuntime {
     fn refresh_interval(&self) -> Duration {
-        match self.hmd_toast_refresh_hint(Instant::now()) {
-            Some(hint) => WRIST_FRAME_REFRESH_INTERVAL.min(hint),
-            None => WRIST_FRAME_REFRESH_INTERVAL,
-        }
+        let now = Instant::now();
+        self.hmd_toast_refresh_hint(now)
+            .into_iter()
+            .chain(self.subtitle_refresh_hint(now))
+            .fold(WRIST_FRAME_REFRESH_INTERVAL, Duration::min)
     }
 
     pub fn snapshot(&self) -> VrOverlayRuntimeSnapshot {
@@ -474,6 +480,10 @@ impl VrOverlayRuntime {
 
     pub fn reconcile_current(&self) {
         self.reconcile(false, false);
+    }
+
+    pub(crate) fn wake_refresh(&self) {
+        self.refresh_wake.notify();
     }
 
     pub fn mark_config_dirty(&self) {
@@ -584,6 +594,13 @@ impl VrOverlayRuntime {
                 } else {
                     self.clear_hmd_toasts();
                 }
+                if active_surfaces.subtitles {
+                    if self.should_defer_slint_render_to_refresh_thread() {
+                        self.refresh_wake.notify();
+                    } else {
+                        self.push_subtitle_frame(&mut manager, Instant::now());
+                    }
+                }
             } else {
                 self.reset_tracker_watch();
                 self.release_frame_producer();
@@ -654,6 +671,13 @@ impl VrOverlayRuntime {
                     steamvr_running,
                     game_running,
                 ),
+            subtitles: surface_active_for_start_mode(
+                self.subtitles.lock().is_ok_and(|view| view.hud.is_some()),
+                WristOverlayStartMode::Vrchat,
+                self.backend_available,
+                steamvr_running,
+                game_running,
+            ),
         }
     }
 
@@ -791,6 +815,7 @@ impl VrOverlayRuntime {
                     devices,
                     wrist_visible,
                     wrist_activations,
+                    subtitles: self.subtitle_log(),
                     test_mode: self.is_test_mode(),
                 })
             }) {
@@ -898,6 +923,9 @@ impl VrOverlayRuntime {
         self.consume_slint_renderer_release_request(&self.hmd_frame_release_requested, || {
             self.release_hmd_renderer_for_lifecycle_reset_on_current_thread();
         });
+        if self.subtitle_hud().is_none() {
+            clear_slint_subtitle_renderer();
+        }
     }
 
     fn defer_slint_renderer_release(&self, request: &AtomicBool) -> bool {

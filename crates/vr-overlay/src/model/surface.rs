@@ -14,3 +14,5 @@ impl OverlaySurfaceId {
 }
 
 pub const MAIN_SURFACE_ID: &str = "main";
+/// Fork: live subtitles in the headset.
+pub const SUBTITLE_SURFACE_ID: &str = "subtitles";

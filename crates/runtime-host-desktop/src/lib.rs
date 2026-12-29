@@ -52,6 +52,7 @@ pub mod single_instance;
 mod social;
 mod startup_bootstrap;
 mod state;
+pub mod subtitles;
 pub mod tray_shortcut;
 pub mod vr_overlay;
 pub mod vrcx_compat;

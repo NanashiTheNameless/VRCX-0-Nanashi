@@ -30,10 +30,10 @@ const TIMEOUT_KEY = 'wristOverlayTimeoutSeconds';
 const SWITCH_COOLDOWN_KEY = 'wristOverlaySwitchCooldownMs';
 const FEED_ORDER_KEY = 'wristOverlayFeedOrder';
 
-export type WristPageId = 'feed' | 'players' | 'notes';
+export type WristPageId = 'feed' | 'players' | 'notes' | 'subtitles';
 type PageRow = { id: WristPageId; shown: boolean };
 
-const ALL_PAGES: WristPageId[] = ['feed', 'players', 'notes'];
+const ALL_PAGES: WristPageId[] = ['feed', 'players', 'notes', 'subtitles'];
 const MIN_TIMEOUT_SECONDS = 5;
 const MAX_TIMEOUT_SECONDS = 255;
 const DEFAULT_SWITCH_COOLDOWN_MS = 1000;

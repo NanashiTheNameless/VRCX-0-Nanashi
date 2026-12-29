@@ -146,6 +146,7 @@ pub struct DesktopRuntimeBundle {
     pub discord_rpc: Arc<DiscordRpc>,
     pub vr_overlay_runtime: Arc<DesktopVrOverlayRuntime>,
     pub desktop_widget: Arc<crate::desktop_widget::DesktopWidget>,
+    pub live_subtitles: Arc<crate::subtitles::LiveSubtitlesRuntime>,
     pub app_update: AppUpdateRuntime,
     pub feed_logger: Arc<crate::feed_logger::DesktopFeedLoggerRuntime>,
     pub background_image: BackgroundImageService,
@@ -308,6 +309,14 @@ impl DesktopRuntimeHostState {
         assembly::bind_realtime_runtime(&runtime, &wiring);
         let remote = assembly::remote::build_remote_runtimes(&runtime, &desktop.host_file_access);
         reminders.start(runtime.desktop_assembly().tasks());
+        desktop.live_subtitles.attach_presence(
+            Arc::clone(&safety),
+            runtime.desktop_assembly().auth_scope().clone(),
+            runtime.realtime_runtime(),
+        );
+        desktop
+            .live_subtitles
+            .start(runtime.desktop_assembly().tasks());
         safety.start(
             safety_receiver,
             runtime.desktop_assembly().tasks(),
@@ -414,6 +423,17 @@ impl DesktopRuntimeHostState {
 
     pub fn reminders(&self) -> &Arc<crate::reminders::ReminderRuntime> {
         &self.reminders
+    }
+
+    pub fn live_subtitles(&self) -> &Arc<crate::subtitles::LiveSubtitlesRuntime> {
+        &self.desktop.live_subtitles
+    }
+
+    pub fn start_subtitle_download(&self) -> Result<crate::subtitles::LiveSubtitlesView> {
+        Ok(self
+            .desktop
+            .live_subtitles
+            .start_download(self.runtime.desktop_assembly().tasks())?)
     }
 
     pub fn vrchat_remote(&self) -> &VrchatRemoteFacade {
@@ -641,6 +661,7 @@ impl DesktopRuntimeProfileExtension {
                 self.game.game_client_runtime.clone(),
                 state.realtime_runtime().clone(),
                 vr_overlay_process_sink,
+                self.desktop.live_subtitles.clone(),
                 do_not_disturb_process_sink,
             ];
             self.game.process_monitor.start(

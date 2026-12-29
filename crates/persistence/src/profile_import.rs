@@ -466,6 +466,7 @@ fn copy_profile_files(
                 || matches!(
                     lower.as_str(),
                     "imagecache"
+                        | "speech"
                         | "screenshotthumbs"
                         | "runtime.lock"
                         | "pending_vrcx_migration"

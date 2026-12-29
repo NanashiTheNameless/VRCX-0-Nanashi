@@ -3,7 +3,7 @@ use std::sync::Arc;
 use vrcx_0_application_core::GameProcessEvent;
 use vrcx_0_composition::Result;
 
-use super::{unsupported_message, VrOverlayRuntimeSnapshot};
+use super::{unsupported_message, VrOverlayRuntimeSnapshot, VrSubtitleView};
 use crate::DesktopRuntimeServices;
 
 pub(super) struct Overlay;
@@ -26,6 +26,10 @@ impl Overlay {
     pub(super) fn reconcile_current(&self) {}
 
     pub(super) fn clear_hmd_notifications(&self) {}
+
+    pub(super) fn set_subtitles(&self, view: VrSubtitleView) {
+        let VrSubtitleView { hud: _, log: _ } = view;
+    }
 
     pub(super) fn stop_detached(&self) {}
 

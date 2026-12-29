@@ -16,6 +16,7 @@ use vrcx_0_vr_overlay_backend::{
 };
 
 use super::super::localization::{OverlayLocale, OverlayLocalizer, OverlayPanelLocalizer};
+use super::subtitles::{subtitle_feed_rows, WristSubtitleRow};
 use crate::badges::user_badges;
 use vrcx_0_contracts::activity::ActivityKind;
 
@@ -199,16 +200,19 @@ pub enum WristPage {
     Players,
     /// Only players in the instance that have a local note.
     Notes,
+    /// Recent live subtitles.
+    Subtitles,
 }
 
 impl WristPage {
-    pub const ALL: [Self; 3] = [Self::Feed, Self::Players, Self::Notes];
+    pub const ALL: [Self; 4] = [Self::Feed, Self::Players, Self::Notes, Self::Subtitles];
 
     pub fn as_config(self) -> &'static str {
         match self {
             Self::Feed => "feed",
             Self::Players => "players",
             Self::Notes => "notes",
+            Self::Subtitles => "subtitles",
         }
     }
 
@@ -223,16 +227,13 @@ impl WristPage {
 /// a comma list such as "feed,players,notes"; never empty (falls back to Feed).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WristPageOrder {
-    pages: [WristPage; 3],
+    pages: [WristPage; WristPage::ALL.len()],
     len: usize,
 }
 
 impl Default for WristPageOrder {
     fn default() -> Self {
-        Self {
-            pages: WristPage::ALL,
-            len: WristPage::ALL.len(),
-        }
+        Self::from_config(Self::DEFAULT_CONFIG)
     }
 }
 
@@ -240,7 +241,7 @@ impl WristPageOrder {
     pub const DEFAULT_CONFIG: &'static str = "feed,players,notes";
 
     pub fn from_config(value: &str) -> Self {
-        let mut pages = [WristPage::Feed; 3];
+        let mut pages = [WristPage::Feed; WristPage::ALL.len()];
         let mut len = 0;
         for page in value.split(',').filter_map(WristPage::from_config) {
             if !pages[..len].contains(&page) {
@@ -347,6 +348,8 @@ pub struct WristOverlayFrameInput {
     pub page: WristPage,
     #[serde(default)]
     pub players: Vec<WristPlayerRow>,
+    #[serde(default)]
+    pub subtitles: Vec<WristSubtitleRow>,
 }
 
 #[derive(
@@ -466,14 +469,22 @@ pub fn build_wrist_surface_model(input: WristOverlayFrameInput) -> WristSurfaceM
             }
             rows
         }
+        WristPage::Subtitles => subtitle_feed_rows(
+            &input.subtitles,
+            subtitle_columns(&input.options),
+            MAX_FEED_ROWS,
+            input.options.feed_newest_at_bottom,
+            |created_at| time_text(created_at, input.options.hour12),
+        ),
         WristPage::Players | WristPage::Notes => Vec::new(),
     };
     let player_cells = match input.page {
-        WristPage::Feed => Vec::new(),
+        WristPage::Feed | WristPage::Subtitles => Vec::new(),
         WristPage::Players => player_cells(&input.players, false),
         WristPage::Notes => player_cells(&input.players, true),
     };
-    let feed_rows = if input.page != WristPage::Feed && player_cells.is_empty() {
+    let player_page = matches!(input.page, WristPage::Players | WristPage::Notes);
+    let feed_rows = if player_page && player_cells.is_empty() {
         vec![empty_players_line(input.page == WristPage::Notes)]
     } else {
         feed_rows
@@ -483,6 +494,7 @@ pub fn build_wrist_surface_model(input: WristOverlayFrameInput) -> WristSurfaceM
         WristPage::Feed => localizer.text(&ActivityText::message(
             OverlayMessage::overlay_footer_players(input.footer.player_count),
         )),
+        WristPage::Subtitles => "Subtitles".to_string(),
         WristPage::Players => format!("Players ({})", input.players.len()),
         WristPage::Notes => format!(
             "Notes ({})",
@@ -541,6 +553,15 @@ pub fn build_wrist_surface_model(input: WristOverlayFrameInput) -> WristSurfaceM
             right: input.footer.local_time,
         },
     }
+}
+
+/// Characters that fit on one feed row, from the row layout in `wrist.slint`:
+/// 16px text in a font whose characters are 0.62 of their size wide.
+fn subtitle_columns(options: &WristOverlayRenderOptions) -> usize {
+    let scale = f32::from(options.content_text_percent) / 100.0;
+    let time_width = if options.hour12 { 60.0 } else { 42.0 };
+    let room = f32::from(options.canvas_width_px) - 28.0 - 11.0 - (time_width + 9.0) * scale;
+    (room / (16.0 * 0.62 * scale)).max(0.0) as usize
 }
 
 /// Every player for the Players / Notes pages, with all of their details

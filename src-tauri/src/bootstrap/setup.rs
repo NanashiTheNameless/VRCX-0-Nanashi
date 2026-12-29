@@ -331,6 +331,12 @@ pub fn setup_app_with_data_dir(
     let state = app.state::<AppState>();
     state
         .runtime_host()
+        .live_subtitles()
+        .set_translator(Arc::new(
+            crate::commands::host::subtitles::AppSubtitleTranslator(app.handle().clone()),
+        ));
+    state
+        .runtime_host()
         .set_notification_desktop_notifier(Arc::new(TauriDesktopNotifier::new(
             app.handle().clone(),
         )));

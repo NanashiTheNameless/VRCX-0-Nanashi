@@ -13,7 +13,9 @@ use openvr::{
     tracked_device_index, ApplicationType, Context, Overlay, System, TrackedControllerRole,
     TrackedDeviceClass, TrackedDeviceIndex, MAX_TRACKED_DEVICE_COUNT,
 };
-use vrcx_0_vr_overlay::{OverlaySize, OverlaySurfaceId, RgbaFrame, MAIN_SURFACE_ID};
+use vrcx_0_vr_overlay::{
+    OverlaySize, OverlaySurfaceId, RgbaFrame, MAIN_SURFACE_ID, SUBTITLE_SURFACE_ID,
+};
 
 use super::openvr_helpers::{
     frame_fingerprint, load_overlay_fn_table, overlay_button_mask, set_overlay_premultiplied_alpha,
@@ -422,7 +424,11 @@ impl OverlayBackend for OpenVrOverlayBackend {
 }
 
 fn surface_fades(surface_id: &OverlaySurfaceId) -> bool {
-    surface_id.as_str() == MAIN_SURFACE_ID
+    is_headset_surface(surface_id)
+}
+
+fn is_headset_surface(surface_id: &OverlaySurfaceId) -> bool {
+    matches!(surface_id.as_str(), MAIN_SURFACE_ID | SUBTITLE_SURFACE_ID)
 }
 
 fn surface_uses_wrist_policy(config: &OverlaySurfaceConfig) -> bool {
@@ -433,7 +439,7 @@ fn surface_uses_wrist_policy(config: &OverlaySurfaceConfig) -> bool {
 }
 
 fn visible_frame_upload_interval(surface: &OpenVrSurface) -> Duration {
-    if surface.config.surface_id.as_str() == MAIN_SURFACE_ID {
+    if is_headset_surface(&surface.config.surface_id) {
         MAIN_VISIBLE_FRAME_UPLOAD_INTERVAL
     } else {
         WRIST_VISIBLE_FRAME_UPLOAD_INTERVAL

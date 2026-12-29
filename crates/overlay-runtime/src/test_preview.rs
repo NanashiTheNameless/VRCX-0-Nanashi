@@ -56,6 +56,7 @@ pub(crate) fn test_wrist_frame_input(
         captured_at_ms,
         page: Default::default(),
         players: Vec::new(),
+        subtitles: Vec::new(),
     }
 }
 

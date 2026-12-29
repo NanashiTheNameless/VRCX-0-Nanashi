@@ -16,4 +16,4 @@ pub use footer::OverlayFooter;
 pub use frame::RgbaFrame;
 pub use geometry::OverlaySize;
 pub use now_playing::OverlayNowPlaying;
-pub use surface::{OverlaySurfaceId, MAIN_SURFACE_ID};
+pub use surface::{OverlaySurfaceId, MAIN_SURFACE_ID, SUBTITLE_SURFACE_ID};

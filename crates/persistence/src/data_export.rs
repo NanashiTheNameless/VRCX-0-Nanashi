@@ -103,6 +103,7 @@ fn carry_over_login_sessions(database: &Path, previous: &Path) -> Result<(), Err
 /// Top-level names that are regenerable, machine-specific or internal.
 const EXCLUDED_TOP_LEVEL: &[&str] = &[
     "imagecache",
+    "speech",
     "screenshotthumbs",
     "backups",
     "diagnostics",

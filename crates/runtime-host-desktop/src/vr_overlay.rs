@@ -1,8 +1,10 @@
 use std::sync::Arc;
+use std::time::Instant;
 
 use vrcx_0_application_core::GameProcessEvent;
 use vrcx_0_composition::Result;
 
+use crate::subtitles::SubtitlePosition;
 use crate::DesktopRuntimeServices;
 
 #[cfg(any(windows, target_os = "linux"))]
@@ -21,6 +23,35 @@ pub struct VrOverlayRuntimeSnapshot {
     pub steamvr_running: bool,
     pub active_backend: Option<String>,
     pub test_mode: bool,
+}
+
+/// Fork: live subtitles for the headset and the wrist menu.
+pub(crate) struct VrSubtitleView {
+    /// `None` while there is nothing to subtitle, which removes the surface.
+    pub(crate) hud: Option<VrSubtitleHud>,
+    pub(crate) log: Vec<VrSubtitleLogLine>,
+}
+
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+pub(crate) struct VrSubtitleHud {
+    pub(crate) position: SubtitlePosition,
+    pub(crate) text_percent: u8,
+    pub(crate) opacity_percent: u8,
+    pub(crate) lines: Vec<VrSubtitleHudLine>,
+}
+
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+pub(crate) struct VrSubtitleHudLine {
+    pub(crate) text: String,
+    pub(crate) translation: String,
+    pub(crate) visible_until: Instant,
+}
+
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+pub(crate) struct VrSubtitleLogLine {
+    pub(crate) created_at: i64,
+    pub(crate) text: String,
+    pub(crate) translation: String,
 }
 
 pub struct DesktopVrOverlayRuntime {
@@ -52,6 +83,10 @@ impl DesktopVrOverlayRuntime {
 
     pub fn clear_hmd_notifications(&self) {
         self.imp.clear_hmd_notifications();
+    }
+
+    pub(crate) fn set_subtitles(&self, view: VrSubtitleView) {
+        self.imp.set_subtitles(view);
     }
 
     pub fn stop_detached(&self) {

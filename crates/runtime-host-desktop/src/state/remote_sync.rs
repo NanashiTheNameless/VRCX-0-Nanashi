@@ -304,6 +304,11 @@ fn syncable_app_setting(key: &str) -> bool {
     {
         return false;
     }
+    // Live subtitles depend on what this PC downloaded and can run, and hold
+    // the API key of a speech service.
+    if name.starts_with("livesubtitles") {
+        return false;
+    }
     // The heart rate device is paired over Bluetooth with this PC only.
     if name.starts_with("heartrate") {
         return false;
@@ -1939,6 +1944,7 @@ mod tests {
             "config:vrcx_profileHistorySettingsRevision"
         ));
         assert!(!syncable_app_setting("config:vrcx_feedLogger"));
+        assert!(!syncable_app_setting("config:vrcx_liveSubtitles"));
         assert!(!syncable_app_setting("config:vrcx_dtTimeZone"));
         assert!(!syncable_app_setting("config:vrcx_vrcxipcpipename"));
         assert!(!syncable_app_setting("config:vrcx_vrcxworlddataport"));

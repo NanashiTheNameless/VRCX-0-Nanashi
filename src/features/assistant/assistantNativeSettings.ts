@@ -278,13 +278,13 @@ const discordListeningText: NativeSettingAction = {
 };
 
 // The wrist pages card keeps these in config only; the overlay reads them there.
-const WRIST_PAGE_IDS = ['feed', 'players', 'notes'];
+const WRIST_PAGE_IDS = ['feed', 'players', 'notes', 'subtitles'];
 const DEFAULT_WRIST_PAGES = 'feed,players,notes';
 
 function wristPagesError(value: string): string | null {
     const ids = value.split(',').map((part) => part.trim());
     if (ids.some((id) => !WRIST_PAGE_IDS.includes(id))) {
-        return 'List pages from feed, players and notes, separated by commas, in the order to show them.';
+        return 'List pages from feed, players, notes and subtitles, separated by commas, in the order to show them.';
     }
     if (new Set(ids).size !== ids.length) {
         return 'List each page at most once.';
@@ -296,7 +296,7 @@ const wristPages: NativeSettingAction = {
     spec: {
         kind: 'text',
         maxLength: 64,
-        defaultLabel: 'all pages: feed, players, notes',
+        defaultLabel: 'the default pages: feed, players, notes',
         validate: wristPagesError
     },
     read: async () =>

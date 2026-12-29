@@ -28,6 +28,7 @@ struct State {
     audit: VecDeque<SafetyAuditEntry>,
     global_hide_audit: VecDeque<SafetyAuditEntry>,
     location: String,
+    world_name: String,
     epoch: u64,
     generation: u64,
     players: HashMap<String, (String, u64)>,
@@ -57,6 +58,14 @@ pub(crate) struct SafetyJob {
     url: String,
     log_kind: String,
     avatar_id: String,
+}
+
+/// Fork: the current instance, for features that depend on who is present.
+pub(crate) struct InstanceRoster {
+    pub location: String,
+    pub world_name: String,
+    /// User ID and display name.
+    pub players: Vec<(String, String)>,
 }
 
 pub struct SafetyRuntime {
@@ -156,6 +165,7 @@ impl SafetyRuntime {
                     audit,
                     global_hide_audit,
                     location: String::new(),
+                    world_name: String::new(),
                     epoch: 0,
                     generation: 0,
                     players: HashMap::new(),
@@ -286,6 +296,24 @@ impl SafetyRuntime {
             .collect();
         avatars.sort_by(|a, b| a.display_name.cmp(&b.display_name));
         avatars
+    }
+
+    /// Fork: who is in the current instance. `None` outside an instance.
+    pub(crate) fn instance_roster(&self) -> Option<InstanceRoster> {
+        let state = self.state.lock().unwrap();
+        if state.location.is_empty() {
+            return None;
+        }
+        let players = state
+            .players
+            .iter()
+            .map(|(user_id, (display_name, _))| (user_id.clone(), display_name.clone()))
+            .collect();
+        Some(InstanceRoster {
+            location: state.location.clone(),
+            world_name: state.world_name.clone(),
+            players,
+        })
     }
 
     pub fn entry_sources(&self, kind: &str, id: &str) -> Vec<String> {
@@ -696,7 +724,11 @@ impl SafetyRuntime {
         }
         for event in events {
             match &event.kind {
-                GameLogEventKind::Location { location, .. } => {
+                GameLogEventKind::Location {
+                    location,
+                    world_name,
+                } => {
+                    state.world_name = world_name.clone();
                     if state.location != *location {
                         state.location = location.clone();
                         state.players.clear();

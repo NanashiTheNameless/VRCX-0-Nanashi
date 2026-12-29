@@ -211,6 +211,32 @@ function lockedSettingReason(entry: SettingsManifestEntry): string {
         case 'history-sync.remotesync.setting-choices':
         case 'history-sync.recorder.status':
             return 'Connections, credentials, pairing, and data-access choices must be configured manually. The assistant cannot edit these through chat.';
+        case 'vr.subtitles.enabled':
+        case 'vr.subtitles.engine':
+        case 'vr.subtitles.model':
+        case 'vr.subtitles.graphics-card':
+        case 'vr.subtitles.ollama-address':
+        case 'vr.subtitles.ollama-model':
+        case 'vr.subtitles.server-address':
+        case 'vr.subtitles.server-model':
+        case 'vr.subtitles.server-key':
+        case 'vr.subtitles.language':
+        case 'vr.subtitles.headset':
+        case 'vr.subtitles.position':
+        case 'vr.subtitles.text-size':
+        case 'vr.subtitles.opacity':
+        case 'vr.subtitles.seconds':
+        case 'vr.subtitles.headset-content':
+        case 'vr.subtitles.wrist-content':
+        case 'vr.subtitles.translate':
+        case 'vr.subtitles.translate-to':
+        case 'vr.subtitles.translate-skip':
+        case 'vr.subtitles.history':
+        case 'vr.subtitles.history-keep':
+        case 'vr.subtitles.history-rules':
+        case 'vr.subtitles.history-saved':
+        case 'vr.subtitles.storage':
+            return 'Live subtitles listen to other people and can send speech to a service, so the user sets them up manually.';
         case 'media.prints.auto-delete':
         case 'media.prints.auto-delete-limit':
         case 'advanced.storage.auto-sweep-cache':
@@ -235,6 +261,7 @@ function lockedSettingReason(entry: SettingsManifestEntry): string {
         case 'integrations.api.status':
         case 'integrations.vrcx-ipc.status':
         case 'notifications.webhook.delivery-status':
+        case 'vr.subtitles.status':
             return 'This is a read-only status display, not an editable setting.';
         case 'integrations.world-data.import':
             return 'This is an action, not a setting. Use import_vrcx_world_data, which shows its own approval card.';

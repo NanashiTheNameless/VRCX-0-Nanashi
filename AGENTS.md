@@ -57,6 +57,23 @@ The parts most likely to be damaged by an unrelated edit, with where they live:
   pressing the menu button while it is open switches page and restarts the
   timer. The older hide/show flip mechanism was deliberately deleted; do not
   reintroduce it.
+- **Live subtitles** - `crates/runtime-host-desktop/src/subtitles.rs`,
+  `crates/host-desktop/src/voice_capture.rs`, `crates/integrations/src/speech_models.rs`,
+  `crates/integrations/src/transcription.rs`, `crates/overlay-runtime/src/surfaces/subtitles.rs`,
+  `src/features/settings/.../SettingsSubtitlesCard.tsx`. Off by default and Windows only. Record
+  only VRChat's process, never the microphone or the whole PC, and never write sound to disk.
+  Never bundle a runner or model: the app holds only pinned addresses, sizes and SHA-256
+  checksums, and downloads just the picked model and its one runner after the user confirms,
+  while subtitles are on. Runners listen on 127.0.0.1 only and end with the session. Audio and
+  keys use `Policy::sensitive` without redirects, and a saved key is dropped when the server
+  address changes. The `liveSubtitles` key stays out of Settings Sync, and the `speech` data
+  folder out of exports and profile copies. All of its settings stay manual for the assistant.
+  Subtitle history never syncs: not through History Sync (RemoteSync), not through Settings
+  Sync, whether it is in memory or saved later. Never add a sync stream for it.
+  Saved lines live in their own file (`VRCX-0-Nanashi-Subtitles.db`,
+  `crates/persistence/src/subtitle_log.rs`), never in the main database. A matching "do not
+  save" rule always wins and leaves nothing on disk.
+  VRChat gives one mixed stream, so never claim to know which user said a line.
 - **Safety watchlists** - `src/features/settings/...`, `crates/runtime-host-desktop/src/safety/`.
   Destructive actions are opt-in and reviewed on purpose. A name match alone must
   never block; that is a safety rule, not a rough edge.

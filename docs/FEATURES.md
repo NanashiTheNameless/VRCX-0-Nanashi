@@ -378,6 +378,15 @@ The wrist menu shows the feed, the players in your instance, and the players you
 - **User badges.** Built-in, global and custom user badges show after names on the Feed,
   Players and Notes pages, and on HMD notification cards and the Desktop Overlay.
 
+### Live subtitles
+
+On Windows, Settings > VR > Live Subtitles writes down what is said in VRChat and shows it in the
+headset and on a **Subtitles** page of the wrist menu. It is off by default. Speech is recognized
+on your PC with a model the app downloads after you confirm, by your own Ollama, or by a server
+or online service you choose. Subtitles can also be translated, and saved on this PC for as long as
+you choose, with rules for users, friends, groups, worlds and instance types. Sound is never saved. See
+[Live Subtitles](NOTIFICATIONS_AND_VR.md#live-subtitles).
+
 ### Wrist menu size and placement
 
 Under Settings > VR you can:

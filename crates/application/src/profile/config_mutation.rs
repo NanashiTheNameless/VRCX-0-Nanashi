@@ -32,6 +32,9 @@ fn validate_config_mutation(key: &str, value: Option<&str>) -> Result<()> {
         "config:vrcx_feedlogger" => Err(Error::Custom(
             "feedLogger must be changed through the feed logger settings.".into(),
         )),
+        "config:vrcx_livesubtitles" => Err(Error::Custom(
+            "liveSubtitles must be changed through the live subtitles settings.".into(),
+        )),
         "config:vrcx_avatarautocleanup" => validate_avatar_auto_cleanup(value),
         "config:vrcx_usergeneratedcontentpath" => validate_ugc_path(value.unwrap_or_default()),
         "config:vrcx_avatarremotedatabaseprovider" => validate_optional_provider_url(
