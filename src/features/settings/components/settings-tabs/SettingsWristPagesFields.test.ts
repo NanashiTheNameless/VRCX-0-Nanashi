@@ -12,7 +12,8 @@ describe('wrist page order', () => {
         expect(rows).toEqual([
             { id: 'notes', shown: true },
             { id: 'feed', shown: true },
-            { id: 'players', shown: false }
+            { id: 'players', shown: false },
+            { id: 'subtitles', shown: false }
         ]);
         expect(serializeWristPages(rows)).toBe('notes,feed');
     });

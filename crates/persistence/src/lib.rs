@@ -42,6 +42,7 @@ pub mod screenshot_favorites;
 pub mod secrets;
 pub mod social_aggregates;
 pub mod storage;
+pub mod subtitle_log;
 pub mod worlds;
 
 pub mod maintenance {

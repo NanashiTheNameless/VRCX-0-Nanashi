@@ -26,6 +26,7 @@ use crate::log_watcher::{CurrentUserLocalPresenceObserver, HostInstanceRosterFan
 use crate::state::{
     build_desktop_runtime_services_deps, register_desktop_file_access_grants, DesktopRuntimeBundle,
 };
+use crate::subtitles::LiveSubtitlesRuntime;
 use crate::vr_overlay::DesktopVrOverlayRuntime;
 use crate::{DesktopRuntimeServices, HostFileAccess};
 
@@ -171,12 +172,19 @@ pub(crate) fn build_desktop_runtime(
         context.event_bus().clone(),
         background_image.clone(),
     );
+    let live_subtitles = Arc::new(LiveSubtitlesRuntime::new(
+        context.config_store(),
+        &builder.paths().app_data,
+        Arc::clone(&vr_overlay_runtime),
+        wiring.services.game_isolation(),
+    ));
     Arc::new(DesktopRuntimeBundle {
         services: Arc::clone(&wiring.services),
         host_file_access: wiring.host_file_access.clone(),
         discord_rpc: Arc::new(DiscordRpc::new()),
         vr_overlay_runtime,
         desktop_widget,
+        live_subtitles,
         app_update,
         feed_logger,
         background_image,

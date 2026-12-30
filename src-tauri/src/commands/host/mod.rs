@@ -21,6 +21,7 @@ pub mod screenshots;
 pub mod shell;
 pub mod sounds;
 pub mod startup_bootstrap;
+pub mod subtitles;
 pub mod theme_debug;
 pub mod tray_shortcut;
 pub mod tts;

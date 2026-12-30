@@ -153,7 +153,8 @@ A menu on your wrist in VR, opened with a controller button.
   **Display On**: left, right or both hands.
 - **Pages**: the feed, the players in your instance, and the players you have notes on, plus
   what is playing now. Turn pages on or off and set their order; the first page shows each time
-  the menu opens.
+  the menu opens. A fourth page, **Subtitles**, is off until you turn it on and lists recent
+  [live subtitles](#live-subtitles).
 - **Pressing the menu button while it is open** switches to the next page and restarts the
   timer. The menu closes after a configurable time with no interaction (15 seconds by default,
   5 to 255). A short cooldown after opening keeps a double press from skipping a page.
@@ -171,6 +172,75 @@ A menu on your wrist in VR, opened with a controller button.
 - The wrist feed has its own filters.
 - User [badges](BADGES.md#badges-in-vr-and-the-desktop-overlay) show after names on the Feed,
   Players and Notes pages.
+
+## Live Subtitles
+
+**Settings > VR > Live Subtitles** (Windows only, off by default) turns what is said in VRChat
+into text. The text shows in the headset and on the **Subtitles** page of the wrist menu, which
+you turn on under Wrist Overlay > Pages.
+
+- **What is heard**: only VRChat's own sound, while VRChat is running and Game Isolation is off.
+  Your microphone and other programs are never recorded. Sound is never saved. The last 200
+  lines of text stay in memory and are gone when you turn subtitles off or close the app,
+  unless you save them.
+- **Speech recognition**, one of:
+    - **On this PC**: pick a model and press **Download**. Nothing is included with the app, and
+      nothing is downloaded until subtitles are on and you confirm. The confirmation shows the
+      size, license and source of the model and of the program that runs it (llama.cpp or
+      whisper.cpp). Every file is checked against a fixed checksum before it is used. The
+      program runs only while VRChat is running with subtitles on, and only this PC can reach it.
+    - **Ollama**: use an Ollama you already run, with a model that accepts sound.
+    - **Server or online service**: pick the **Service**. OpenAI-style covers OpenAI, Groq and
+      your own server; Deepgram, ElevenLabs, AssemblyAI, Azure Speech and Google Cloud
+      Speech-to-Text have their own formats. Except for OpenAI-style services and Azure, the
+      address can stay empty. The sound of every phrase is sent to the service. Addresses
+      outside your network must use `https://`. The API key is encrypted on this PC and removed
+      when you change the service or address. Google Cloud needs a fixed **Spoken language**.
+- **Models**: Cohere Transcribe 2 Nano (the default) is small and knows 14 languages; Cohere
+  Transcribe 2 is larger and more accurate. Qwen3 ASR comes in a small and a larger size. The
+  Whisper models, from Tiny to Large v3, know about 100 languages and always run on the
+  processor. **Use the graphics card** is faster but shares it with VRChat.
+- **Spoken language**: detected, or fixed to one language for better results.
+- **Tell voices apart** (off by default) puts a number such as **Voice 2** in front of each line.
+  It works with every kind of speech recognition. It needs one more download, which you confirm
+  first: a small voice model and the program library that runs it. The comparison runs on this
+  PC. A number stands for a voice that sounds alike, never for a certain user. Lines shorter
+  than about a second get no number, and similar voices, voice changers or people talking at
+  once can get a wrong one. Numbers start over in every instance. What a voice sounds like stays
+  in memory only; saved lines keep just the number.
+- **Headset**: turn it on or off and set the position, text size, opacity, how long a line stays
+  (2 to 30 seconds) and whether to show the original, the translation or both. The wrist menu
+  has its own choice.
+- **Translate subtitles** (off by default) sends the text of each finished phrase to the service
+  set up under Settings > Integrations > Translation, which has to be turned on. Text already in
+  the target language, or in a language listed under **Do not translate**, keeps only the
+  original when the service reports the language it found.
+- **Save subtitles** (off by default) keeps the text on this PC, together with the world and who
+  was in the instance. It works while you are signed in and in an instance.
+    - **Keep for** is a number of hours or days, forever, or **Do not save**. New lines are kept
+      7 days unless you change it.
+    - **Rules** set another time while a certain user, any friend or anyone your
+      safety watchlists flag is there, in instances of a certain group or of any group on your safety watchlist, in a certain world, or in an instance
+      type such as Public. A matching rule replaces **Keep for**. When several match, the longest
+      one counts, but **Do not save** always wins. To save only what a rule matches, set
+      **Keep for** to Do not save.
+    - While saving is on, the user, group and world dialogs have a **Subtitle rule** button that
+      adds, changes or removes the rule for that user, group or world.
+    - Changes also apply to lines that are already saved, so a shorter time or a new rule can
+      delete some; the app asks first. Lines that have run out are deleted while the app runs, also
+      while saving is off.
+    - **Saved subtitles** shows and searches them (**View**), with a button to delete one line or
+      all of them.
+- **Downloaded files** lists the models and programs on this PC with a delete button for each.
+  Turning subtitles off keeps them.
+
+A line appears when someone pauses, or after about 12 seconds of talking without a pause. Loud
+music and several people talking at once make the text worse. VRChat mixes every voice into one
+sound, so subtitles never name who is speaking. If the model cannot keep up, phrases are skipped
+and the status says how many.
+
+Saved subtitles and these settings stay on this PC: neither is part of History Sync or Settings
+Sync. A data export you make yourself contains saved subtitles, but not the downloaded files. The AI Assistant can link to them but not change them.
 
 ## Overlay Test
 

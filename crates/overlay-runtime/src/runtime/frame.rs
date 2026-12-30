@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use vrcx_0_core::text::first_non_empty_owned;
 use vrcx_0_vr_overlay::{
-    MainSurfaceModel, OverlaySize, RgbaFrame, SlintHmdRenderer, SlintWristRenderer,
-    WristSurfaceModel,
+    MainSurfaceModel, OverlaySize, RgbaFrame, SlintHmdRenderer, SlintSubtitleRenderer,
+    SlintWristRenderer, SubtitleSurfaceModel, WristSurfaceModel,
 };
 use vrcx_0_vr_overlay_backend::VrDeviceSnapshot;
 
@@ -44,6 +44,8 @@ pub(super) type VrOverlayFrameProducerFactory =
 thread_local! {
     static SLINT_WRIST_RENDERER: RefCell<Option<SlintWristRenderer>> = const { RefCell::new(None) };
     static SLINT_HMD_RENDERER: RefCell<Option<SlintHmdRenderer>> = const { RefCell::new(None) };
+    static SLINT_SUBTITLE_RENDERER: RefCell<Option<SlintSubtitleRenderer>> =
+        const { RefCell::new(None) };
 }
 
 pub(super) struct RuntimeWristFrameProducer {
@@ -82,13 +84,16 @@ impl VrOverlayFrameProducer for RuntimeWristFrameProducer {
                 now_ms(),
             )
         } else {
-            build_wrist_frame_input(
-                self.services.as_ref(),
-                input.config,
-                input.devices,
-                input.wrist_visible,
-                page,
-            )
+            WristOverlayFrameInput {
+                subtitles: input.subtitles,
+                ..build_wrist_frame_input(
+                    self.services.as_ref(),
+                    input.config,
+                    input.devices,
+                    input.wrist_visible,
+                    page,
+                )
+            }
         };
         let model = build_wrist_surface_model(frame_input);
         render_slint_wrist_frame(&model).map(Some)
@@ -130,6 +135,23 @@ pub(crate) fn render_slint_hmd_frame(model: &MainSurfaceModel) -> Result<RgbaFra
             .get_or_insert_with(SlintHmdRenderer::new)
             .render(model)
     })
+}
+
+pub(crate) fn render_slint_subtitle_frame(
+    model: &SubtitleSurfaceModel,
+) -> Result<RgbaFrame, String> {
+    SLINT_SUBTITLE_RENDERER.with(|renderer| {
+        renderer
+            .borrow_mut()
+            .get_or_insert_with(SlintSubtitleRenderer::new)
+            .render(model)
+    })
+}
+
+pub(crate) fn clear_slint_subtitle_renderer() {
+    SLINT_SUBTITLE_RENDERER.with(|renderer| {
+        renderer.borrow_mut().take();
+    });
 }
 
 /// Fork: the next frame of moving badges on the HMD cards, if any.
@@ -176,7 +198,7 @@ pub(super) fn build_wrist_frame_input(
     let captured_at_ms = now_ms();
     let show_seconds = config.wrist_show_seconds && wrist_visible;
     // Fork: player rows (with local notes) only when a player page is shown.
-    let players = if page == WristPage::Feed {
+    let players = if matches!(page, WristPage::Feed | WristPage::Subtitles) {
         Vec::new()
     } else {
         let ids: Vec<String> = game_log
@@ -284,5 +306,6 @@ pub(super) fn build_wrist_frame_input(
         captured_at_ms,
         page,
         players,
+        subtitles: Vec::new(),
     }
 }

@@ -1,10 +1,11 @@
-use vrcx_0_vr_overlay::{OverlaySize, OverlaySurfaceId, MAIN_SURFACE_ID};
+use vrcx_0_vr_overlay::{OverlaySize, OverlaySurfaceId, MAIN_SURFACE_ID, SUBTITLE_SURFACE_ID};
 use vrcx_0_vr_overlay_backend::{
     OverlayActivationButton, OverlayPlacement, OverlaySurfaceConfig, TrackedDeviceHint, WristAnchor,
 };
 
 use crate::config::{HmdNotificationConfig, VrOverlayRuntimeConfig, WristOverlayHand};
 use crate::eligibility::WristOverlayStartMode;
+use crate::surfaces::subtitles::{SubtitleHudPosition, SUBTITLE_PANEL_SIZE};
 
 use super::{ActiveOverlaySurfaces, VrOverlayRuntime, HMD_PANEL_WIDTH_PX};
 
@@ -37,6 +38,11 @@ pub(super) fn overlay_surface_configs(
     }
     if active_surfaces.hmd {
         configs.push(hmd_surface_config(config.hmd));
+    }
+    if active_surfaces.subtitles {
+        if let Some(hud) = runtime.subtitle_hud() {
+            configs.push(subtitle_surface_config(hud.position));
+        }
     }
     configs
 }
@@ -131,6 +137,27 @@ pub(super) fn hmd_surface_config(hmd: HmdNotificationConfig) -> OverlaySurfaceCo
         activation_button: OverlayActivationButton::Grip,
         force_visible: false,
         // HMD toasts expire per toast; the surface itself does not time out.
+        visible_duration_ms: u64::MAX,
+        switch_cooldown_ms: 0,
+    }
+}
+
+fn subtitle_surface_config(position: SubtitleHudPosition) -> OverlaySurfaceConfig {
+    let meters_per_px = HMD_SURFACE_WIDTH_METERS / HMD_SURFACE_SIZE.width as f32;
+    OverlaySurfaceConfig {
+        surface_id: OverlaySurfaceId::new(SUBTITLE_SURFACE_ID),
+        size: SUBTITLE_PANEL_SIZE,
+        physical_width_meters: SUBTITLE_PANEL_SIZE.width as f32 * meters_per_px,
+        placement: OverlayPlacement::HeadLocked {
+            offset_x_meters: 0.0,
+            offset_y_meters: HMD_SURFACE_DISTANCE_METERS
+                * position.bottom_edge_degrees().to_radians().tan(),
+            distance_meters: HMD_SURFACE_DISTANCE_METERS,
+            anchor: Some(WristAnchor::Bottom),
+        },
+        activation_button: OverlayActivationButton::Grip,
+        force_visible: false,
+        // Lines disappear one by one; the surface itself does not time out.
         visible_duration_ms: u64::MAX,
         switch_cooldown_ms: 0,
     }

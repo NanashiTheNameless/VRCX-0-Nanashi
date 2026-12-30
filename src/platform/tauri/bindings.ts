@@ -4953,6 +4953,70 @@ export const commands = {
         ),
     appRemindersDelete: (id: string, options?: InvokeOptions) =>
         __TAURI_INVOKE<Reminder[]>('app__reminders_delete', { id }, options),
+    appLiveSubtitlesGet: (options?: InvokeOptions) =>
+        __TAURI_INVOKE<LiveSubtitlesView>(
+            'app__live_subtitles_get',
+            undefined,
+            options
+        ),
+    /**  `serverKey`: leave out to keep the saved key, empty to remove it. */
+    appLiveSubtitlesSet: (
+        settings: LiveSubtitlesSettings,
+        serverKey: string | null,
+        options?: InvokeOptions
+    ) =>
+        __TAURI_INVOKE<LiveSubtitlesView>(
+            'app__live_subtitles_set',
+            { settings, serverKey },
+            options
+        ),
+    appLiveSubtitlesDownload: (id: string, options?: InvokeOptions) =>
+        __TAURI_INVOKE<LiveSubtitlesView>(
+            'app__live_subtitles_download',
+            { id },
+            options
+        ),
+    appLiveSubtitlesDownloadCancel: (options?: InvokeOptions) =>
+        __TAURI_INVOKE<LiveSubtitlesView>(
+            'app__live_subtitles_download_cancel',
+            undefined,
+            options
+        ),
+    appLiveSubtitlesDownloadDelete: (id: string, options?: InvokeOptions) =>
+        __TAURI_INVOKE<LiveSubtitlesView>(
+            'app__live_subtitles_download_delete',
+            { id },
+            options
+        ),
+    appLiveSubtitlesOllamaModels: (address: string, options?: InvokeOptions) =>
+        __TAURI_INVOKE<string[]>(
+            'app__live_subtitles_ollama_models',
+            { address },
+            options
+        ),
+    /**  Saved lines older than `beforeId`, newest first. */
+    appLiveSubtitlesHistory: (
+        search: string,
+        beforeId: number | null,
+        options?: InvokeOptions
+    ) =>
+        __TAURI_INVOKE<SubtitleLogPage>(
+            'app__live_subtitles_history',
+            { search, beforeId },
+            options
+        ),
+    appLiveSubtitlesHistoryDelete: (lineId: number, options?: InvokeOptions) =>
+        __TAURI_INVOKE<null>(
+            'app__live_subtitles_history_delete',
+            { lineId },
+            options
+        ),
+    appLiveSubtitlesHistoryClear: (options?: InvokeOptions) =>
+        __TAURI_INVOKE<null>(
+            'app__live_subtitles_history_clear',
+            undefined,
+            options
+        ),
     appSafetySettingsGet: (options?: InvokeOptions) =>
         __TAURI_INVOKE<SafetySettings>(
             'app__safety_settings_get',
@@ -9685,6 +9749,74 @@ export type LinuxRenderingSnapshot = {
     needsConfirmation: boolean;
 };
 
+export type LiveSubtitlesSettings = {
+    enabled?: boolean;
+    engine?: SubtitleEngine;
+    downloadModel?: string;
+    useGraphicsCard?: boolean;
+    ollamaAddress?: string;
+    ollamaModel?: string;
+    serverApi?: SubtitleServerApi;
+    /**  Empty for the service's usual address. */
+    serverAddress?: string;
+    /**  Empty for the service's usual model. */
+    serverModel?: string;
+    /**  Spoken language, or empty to detect it. */
+    language?: string;
+    /**  Numbers lines by voice, with a model of its own. */
+    separateVoices?: boolean;
+    hudEnabled?: boolean;
+    hudPosition?: SubtitlePosition;
+    hudTextPercent?: number;
+    hudOpacityPercent?: number;
+    hudSeconds?: number;
+    hudContent?: SubtitleContent;
+    wristContent?: SubtitleContent;
+    translate?: boolean;
+    translateTo?: string;
+    /**  Languages the user reads without help. */
+    translateSkip?: string[];
+    history?: SubtitleHistorySettings;
+};
+
+export type LiveSubtitlesState =
+    | 'off'
+    | 'unsupported'
+    | 'waitingForGame'
+    /**  The picked model is not on this PC yet. */
+    | 'needsDownload'
+    | 'starting'
+    | 'listening'
+    | 'failed';
+
+export type LiveSubtitlesStatus = {
+    state: LiveSubtitlesState;
+    /**  The last problem, if it still applies. */
+    message: string | null;
+    /**  Phrases skipped because the engine could not keep up. */
+    skippedPhrases: number;
+};
+
+export type LiveSubtitlesView = {
+    supported: boolean;
+    settings: LiveSubtitlesSettings;
+    serverKeySaved: boolean;
+    status: LiveSubtitlesStatus;
+    models: SpeechModelView[];
+    /**  What telling voices apart needs. */
+    voiceModel: SpeechModelView;
+    /**  Why voices are not told apart right now. */
+    voiceError: string | null;
+    /**  Only the programs that are on this PC. */
+    runners: SpeechRunnerView[];
+    download: SpeechDownloadProgress | null;
+    downloadError: SpeechDownloadError | null;
+    /**  Saved lines of the signed-in account. */
+    historyLines: number;
+    /**  Why saved subtitles do not work right now. */
+    historyError: string | null;
+};
+
 /**
  *  Wire protocol spoken by an LLM endpoint. Providers are grouped by API
  *  family rather than vendor; `OpenaiCompatible` covers OpenAI, OpenRouter,
@@ -11902,6 +12034,38 @@ export type SourceStatus = {
     error: string;
 };
 
+export type SpeechDownloadError = {
+    modelId: string;
+    message: string;
+};
+
+export type SpeechDownloadProgress = {
+    modelId: string;
+    receivedMb: number;
+    totalMb: number;
+};
+
+export type SpeechModelView = {
+    id: string;
+    name: string;
+    source: string;
+    license: string;
+    sizeMb: number;
+    languages: string[];
+    installed: boolean;
+    /**  What is still to be downloaded to use it, its program included. */
+    downloadMb: number;
+    runnerName: string;
+    runnerSource: string;
+    runnerLicense: string;
+};
+
+export type SpeechRunnerView = {
+    id: string;
+    name: string;
+    sizeMb: number;
+};
+
 export type SqliteErrorCategory =
     | 'malformed'
     | 'disk_full'
@@ -11914,6 +12078,82 @@ export type StartupBootstrapSnapshot = {
     systemLanguage: string;
     systemCulture: string;
 };
+
+export type SubtitleContent = 'original' | 'translation' | 'both';
+
+export type SubtitleEngine =
+    /**  A model the app downloads and runs on this PC. */
+    | 'download'
+    /**  Ollama, which the user already runs. */
+    | 'ollama'
+    /**  A server the user runs or an online service. */
+    | 'server';
+
+export type SubtitleHistoryRule = {
+    kind?: SubtitleHistoryRuleKind;
+    value?: string;
+    /**  The user's own note about what `value` is. */
+    label?: string;
+    /**  0 never saves, `None` keeps forever. */
+    keepHours?: number | null;
+};
+
+export type SubtitleHistoryRuleKind =
+    | 'user'
+    | 'friends'
+    /**  Anyone the safety settings warn about. */
+    | 'watchedUsers'
+    | 'group'
+    /**  Every group on the safety watchlist. */
+    | 'watchedGroups'
+    | 'world'
+    /**  The kind of instance, such as `public`. */
+    | 'access';
+
+export type SubtitleHistorySettings = {
+    enabled?: boolean;
+    /**  For lines no rule matches. 0 never saves, `None` keeps forever. */
+    keepHours?: number | null;
+    rules?: SubtitleHistoryRule[];
+};
+
+export type SubtitleLogLine = {
+    id: number;
+    visitId: number;
+    createdAt: number;
+    text: string;
+    translation: string;
+    /**  Numbered within a visit, when voices were told apart. */
+    voice: number | null;
+};
+
+export type SubtitleLogPage = {
+    /**  Newest first. */
+    lines: SubtitleLogLine[];
+    visits: SubtitleLogVisit[];
+    hasMore: boolean;
+};
+
+export type SubtitleLogPerson = {
+    userId: string;
+    displayName: string;
+};
+
+export type SubtitleLogVisit = {
+    id: number;
+    location: string;
+    worldId: string;
+    worldName: string;
+    /**  Everyone who was there while a saved line was said. */
+    people: SubtitleLogPerson[];
+};
+
+export type SubtitlePosition = 'top' | 'center' | 'bottom';
+
+/**  The kind of request a server understands. */
+export type SubtitleServerApi =
+    /**  Most servers, and services such as OpenAI and Groq. */
+    'openAi' | 'deepgram' | 'elevenLabs' | 'assemblyAi' | 'azure' | 'google';
 
 export type ToolCallRecord = {
     id: string;

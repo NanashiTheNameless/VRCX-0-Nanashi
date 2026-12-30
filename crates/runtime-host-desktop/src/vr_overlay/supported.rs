@@ -3,11 +3,12 @@ use std::sync::Arc;
 use vrcx_0_application_core::{ConfigStore, GameProcessEvent, GameProcessEventSink};
 use vrcx_0_composition::Result;
 use vrcx_0_overlay_runtime::{
-    VrOverlayActivitySink, VrOverlayRuntime, VrOverlayRuntimeServices,
-    VR_OVERLAY_ENABLED_CONFIG_KEY,
+    SubtitleHud, SubtitleHudLine, SubtitleHudPosition, SubtitleView, VrOverlayActivitySink,
+    VrOverlayRuntime, VrOverlayRuntimeServices, WristSubtitleRow, VR_OVERLAY_ENABLED_CONFIG_KEY,
 };
 
-use super::VrOverlayRuntimeSnapshot;
+use super::{VrOverlayRuntimeSnapshot, VrSubtitleView};
+use crate::subtitles::SubtitlePosition;
 use crate::{DesktopRuntimeServices, GameIsolationRuntime};
 
 impl From<vrcx_0_overlay_runtime::VrOverlayRuntimeSnapshot> for VrOverlayRuntimeSnapshot {
@@ -93,6 +94,38 @@ impl Overlay {
 
     pub(super) fn clear_hmd_notifications(&self) {
         self.runtime.clear_hmd_notifications();
+    }
+
+    pub(super) fn set_subtitles(&self, view: VrSubtitleView) {
+        self.runtime.set_subtitles(SubtitleView {
+            hud: view.hud.map(|hud| SubtitleHud {
+                position: match hud.position {
+                    SubtitlePosition::Top => SubtitleHudPosition::Top,
+                    SubtitlePosition::Center => SubtitleHudPosition::Center,
+                    SubtitlePosition::Bottom => SubtitleHudPosition::Bottom,
+                },
+                text_percent: hud.text_percent,
+                opacity_percent: hud.opacity_percent,
+                lines: hud
+                    .lines
+                    .into_iter()
+                    .map(|line| SubtitleHudLine {
+                        text: line.text,
+                        translation: line.translation,
+                        visible_until: line.visible_until,
+                    })
+                    .collect(),
+            }),
+            log: view
+                .log
+                .into_iter()
+                .map(|line| WristSubtitleRow {
+                    created_at: line.created_at,
+                    text: line.text,
+                    translation: line.translation,
+                })
+                .collect(),
+        });
     }
 
     pub(super) fn stop_detached(&self) {

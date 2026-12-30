@@ -50,6 +50,7 @@ fn wrist_builder_keeps_renderer_model_free_of_application_entry_shape() {
         captured_at_ms: 42,
         page: Default::default(),
         players: Vec::new(),
+        subtitles: Vec::new(),
     });
 
     assert_eq!(model.size, OverlaySize::new(512, 1024));
@@ -97,6 +98,7 @@ fn wrist_builder_puts_the_newest_feed_entry_on_the_chosen_end() {
             captured_at_ms: 42,
             page: Default::default(),
             players: Vec::new(),
+            subtitles: Vec::new(),
         })
         .feed_rows
         .into_iter()
@@ -149,6 +151,7 @@ fn wrist_builder_maps_feed_icon_types_to_matching_accents() {
         captured_at_ms: 42,
         page: Default::default(),
         players: Vec::new(),
+        subtitles: Vec::new(),
     });
 
     assert_eq!(
@@ -202,6 +205,7 @@ fn wrist_builder_preserves_actor_relation_for_renderer_highlighting() {
         captured_at_ms: 42,
         page: Default::default(),
         players: Vec::new(),
+        subtitles: Vec::new(),
     });
 
     assert_eq!(model.feed_rows[0].actor_text, "Favorite User");
@@ -237,6 +241,7 @@ fn wrist_builder_keeps_enough_feed_rows_for_expanded_compact_layout() {
         captured_at_ms: 42,
         page: Default::default(),
         players: Vec::new(),
+        subtitles: Vec::new(),
     });
 
     assert_eq!(model.feed_rows.len(), 18);
@@ -406,6 +411,7 @@ fn now_playing_input(
         captured_at_ms,
         page: Default::default(),
         players: Vec::new(),
+        subtitles: Vec::new(),
     }
 }
 
@@ -445,6 +451,7 @@ fn wrist_builder_marks_status_changes_with_the_new_status() {
         captured_at_ms: 42,
         page: Default::default(),
         players: Vec::new(),
+        subtitles: Vec::new(),
     });
 
     assert_eq!(

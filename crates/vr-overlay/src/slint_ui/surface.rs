@@ -118,3 +118,4 @@ impl<H: SlintSurfaceHost> Default for SlintSurfaceRenderer<H> {
 
 pub type SlintWristRenderer = SlintSurfaceRenderer<super::wrist::SlintWristHost>;
 pub type SlintHmdRenderer = SlintSurfaceRenderer<super::hmd::SlintHmdHost>;
+pub type SlintSubtitleRenderer = SlintSurfaceRenderer<super::subtitles::SlintSubtitleHost>;

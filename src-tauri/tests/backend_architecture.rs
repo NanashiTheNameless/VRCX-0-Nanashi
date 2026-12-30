@@ -1422,6 +1422,8 @@ fn desktop_runtime_host_reaches_infrastructure_only_through_listed_modules() {
         "safety/mod.rs",
         "state/host_files.rs",
         "state/remote_sync.rs",
+        "subtitles/history.rs",
+        "subtitles/settings.rs",
     ];
     const VRCHAT_CLIENT_MODULES: &[&str] = &["privacy_lock.rs", "state/remote_sync.rs"];
 

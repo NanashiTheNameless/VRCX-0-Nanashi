@@ -28,6 +28,7 @@ import { overlayToastOptions } from '../../settingsOptions';
 import { Field } from '../SettingsField';
 import { SettingsTabContent } from '../SettingsViewParts';
 import { useSettingsVrTabState } from '../useSettingsVrTabState';
+import { SettingsSubtitlesCard } from './SettingsSubtitlesCard';
 import { SettingsWristPagesFields } from './SettingsWristPagesFields';
 import {
     SettingsHmdOffsetFields,
@@ -1044,6 +1045,8 @@ function SettingsVrTabContent({
                     </SettingsCard>
                 </>
             ) : null}
+
+            {hostPlatform === 'windows' ? <SettingsSubtitlesCard /> : null}
 
             <SettingsCard
                 cardId="vr.test"

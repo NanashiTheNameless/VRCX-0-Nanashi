@@ -117,7 +117,7 @@ Hidden tabs pause their effects, including while search results are shown.
   Overlay (a small window of recent notifications for desktop players, Windows only);
   Text-to-Speech; Webhook Notifications; Test Notification.
 - **VR** - VR Overlay Notifications (including XSOverlay and OVR Toolkit); HMD Notifications;
-  Wrist Overlay; Overlay Test.
+  Wrist Overlay; Live Subtitles (Windows); Overlay Test.
 - **Media** - Screenshot Helper (metadata in your screenshots); saving instance prints,
   stickers and emoji to files.
 - **AI** - AI Assistant; LLM Endpoints (the AI services you connect); MCP Server (lets

@@ -1199,6 +1199,158 @@ defineCard(
     VR_OVERLAY_PLATFORMS
 );
 
+defineCard(
+    'vr',
+    'subtitles',
+    'view.settings.vr.subtitles.header',
+    [
+        {
+            key: 'status',
+            labelKey: 'view.settings.vr.subtitles.status'
+        },
+        {
+            key: 'enabled',
+            labelKey: 'view.settings.vr.subtitles.enabled',
+            descriptionKey: 'view.settings.vr.subtitles.enabled_description'
+        },
+        {
+            key: 'engine',
+            labelKey: 'view.settings.vr.subtitles.engine',
+            descriptionKey: 'view.settings.vr.subtitles.engine_description'
+        },
+        {
+            key: 'model',
+            labelKey: 'view.settings.vr.subtitles.model',
+            descriptionKey: 'view.settings.vr.subtitles.model_description'
+        },
+        {
+            key: 'graphics-card',
+            labelKey: 'view.settings.vr.subtitles.graphics_card',
+            descriptionKey:
+                'view.settings.vr.subtitles.graphics_card_description'
+        },
+        {
+            key: 'ollama-address',
+            labelKey: 'view.settings.vr.subtitles.ollama_address',
+            descriptionKey:
+                'view.settings.vr.subtitles.ollama_address_description'
+        },
+        {
+            key: 'ollama-model',
+            labelKey: 'view.settings.vr.subtitles.ollama_model',
+            descriptionKey:
+                'view.settings.vr.subtitles.ollama_model_description'
+        },
+        {
+            key: 'server-api',
+            labelKey: 'view.settings.vr.subtitles.server_api',
+            descriptionKey: 'view.settings.vr.subtitles.server_api_description'
+        },
+        {
+            key: 'server-address',
+            labelKey: 'view.settings.vr.subtitles.server_address',
+            descriptionKey:
+                'view.settings.vr.subtitles.server_address_description'
+        },
+        {
+            key: 'server-model',
+            labelKey: 'view.settings.vr.subtitles.server_model',
+            descriptionKey:
+                'view.settings.vr.subtitles.server_model_description'
+        },
+        {
+            key: 'server-key',
+            labelKey: 'view.settings.vr.subtitles.server_key',
+            descriptionKey: 'view.settings.vr.subtitles.server_key_description'
+        },
+        {
+            key: 'language',
+            labelKey: 'view.settings.vr.subtitles.language',
+            descriptionKey: 'view.settings.vr.subtitles.language_description'
+        },
+        {
+            key: 'voices',
+            labelKey: 'view.settings.vr.subtitles.voices',
+            descriptionKey: 'view.settings.vr.subtitles.voices_description'
+        },
+        {
+            key: 'headset',
+            labelKey: 'view.settings.vr.subtitles.headset',
+            descriptionKey: 'view.settings.vr.subtitles.headset_description'
+        },
+        {
+            key: 'position',
+            labelKey: 'view.settings.vr.subtitles.position'
+        },
+        {
+            key: 'text-size',
+            labelKey: 'view.settings.vr.subtitles.text_size'
+        },
+        {
+            key: 'opacity',
+            labelKey: 'view.settings.vr.subtitles.opacity'
+        },
+        {
+            key: 'seconds',
+            labelKey: 'view.settings.vr.subtitles.seconds',
+            descriptionKey: 'view.settings.vr.subtitles.seconds_description'
+        },
+        {
+            key: 'headset-content',
+            labelKey: 'view.settings.vr.subtitles.headset_content'
+        },
+        {
+            key: 'wrist-content',
+            labelKey: 'view.settings.vr.subtitles.wrist_content',
+            descriptionKey:
+                'view.settings.vr.subtitles.wrist_content_description'
+        },
+        {
+            key: 'translate',
+            labelKey: 'view.settings.vr.subtitles.translate',
+            descriptionKey: 'view.settings.vr.subtitles.translate_description'
+        },
+        {
+            key: 'translate-to',
+            labelKey: 'view.settings.vr.subtitles.translate_to'
+        },
+        {
+            key: 'translate-skip',
+            labelKey: 'view.settings.vr.subtitles.translate_skip',
+            descriptionKey:
+                'view.settings.vr.subtitles.translate_skip_description'
+        },
+        {
+            key: 'history',
+            labelKey: 'view.settings.vr.subtitles.history.enabled',
+            descriptionKey:
+                'view.settings.vr.subtitles.history.enabled_description'
+        },
+        {
+            key: 'history-keep',
+            labelKey: 'view.settings.vr.subtitles.history.keep',
+            descriptionKey:
+                'view.settings.vr.subtitles.history.keep_description'
+        },
+        {
+            key: 'history-rules',
+            labelKey: 'view.settings.vr.subtitles.history.rules',
+            descriptionKey:
+                'view.settings.vr.subtitles.history.rules_description'
+        },
+        {
+            key: 'history-saved',
+            labelKey: 'view.settings.vr.subtitles.history.saved'
+        },
+        {
+            key: 'storage',
+            labelKey: 'view.settings.vr.subtitles.storage',
+            descriptionKey: 'view.settings.vr.subtitles.storage_description'
+        }
+    ],
+    ['windows']
+);
+
 defineCard('vr', 'test', 'view.settings.vr.test_mode.header', [
     {
         key: 'force-display',

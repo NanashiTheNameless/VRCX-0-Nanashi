@@ -25,6 +25,9 @@ pub use service::{
     OverlayServiceStartErrorReason, VrOverlayServiceControl,
 };
 pub use services::{CachedUserStatus, VrOverlayRuntimeServices};
+pub use surfaces::subtitles::{
+    SubtitleHud, SubtitleHudLine, SubtitleHudPosition, SubtitleView, WristSubtitleRow,
+};
 pub use surfaces::wrist::{
     build_wrist_surface_model, WristOverlayFrameInput, WristOverlayRenderOptions,
     WristOverlaySizePreset, WristPage, WristPageOrder, WristPlacement, WristPlayerRow,
