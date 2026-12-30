@@ -154,4 +154,8 @@ usually cannot use it. Forcing compatibility with
 `WEBKIT_DISABLE_DMABUF_RENDERER=1` leaves this option visible but grayed out, with a note
 explaining why it cannot be changed.
 
+Chatbox can show the track playing in media players that support MPRIS, the standard Linux
+media controls (Spotify, VLC and most browsers, for example). It reads them over the D-Bus
+session bus and needs no extra setup.
+
 [Back to the README](../README.md)

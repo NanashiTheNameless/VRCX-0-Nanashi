@@ -74,8 +74,8 @@ Settings > Advanced > Storage & cleanup:
 - **Data location**: where the app keeps its data. The app copies upstream VRCX-0's folder on
   first launch and never writes to it.
 - **Clean VRChat cache automatically** when VRChat closes.
-- **Keep avatar history for** a set time (checked weekly on startup), and **View history
-  retention**.
+- **Keep avatar history for** a set time (checked weekly on startup) or **Forever**, and
+  **View history retention**.
 - **Save Game Log history** and **Save Feed history**: when off, new history is not saved, but
   live features (Current Players, Now Playing, the friends sidebar) still work.
 - **Danger zone**: permanently delete avatar history to reclaim disk space (the app restarts).

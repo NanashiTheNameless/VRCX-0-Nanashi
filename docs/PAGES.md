@@ -249,7 +249,7 @@ Opens the assistant chat, or its settings while it is off. See
 
 Your VRChat notifications in one place, grouped by **Social**, **Groups**, **Moderation** and
 **Other**, with unread, new-this-session, expired and "All caught up" states. Notifications from
-the same person are grouped together.
+the same person are grouped together, with a badge showing how many there are.
 
 Types include invites and invite requests and their responses, friend requests, messages, boops,
 group announcements, updates, invites, join requests, transfers, queue-ready alerts, group events

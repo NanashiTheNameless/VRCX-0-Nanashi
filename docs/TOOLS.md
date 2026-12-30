@@ -142,7 +142,9 @@ reaches VRChat.
   are playing (track, title, artist, with a maximum length), how long you have been playing,
   CPU, GPU, RAM and VRAM use and temperatures, and more, with styles and symbols. Pages rotate
   every few seconds; lines whose values are unavailable are hidden. An in-game preview shows
-  what others will see and the character count.
+  what others will see and the character count. The track comes from the system's media
+  controls on Windows, supported players on macOS, and players with MPRIS support on Linux.
+  When a song names no artist, the album artist is shown instead.
 - **Type and send**: type a message and send it, optionally translated first (check the
   translation, then send) or **shortened with AI** to fit the character limit. Save messages as
   quick phrases. A typing indicator can show while you type, and the notification sound can
