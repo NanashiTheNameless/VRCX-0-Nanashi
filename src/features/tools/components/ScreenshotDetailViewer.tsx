@@ -3,6 +3,7 @@ import {
     ChevronLeftIcon,
     ChevronRightIcon,
     CopyIcon,
+    DownloadIcon,
     EllipsisIcon,
     FolderOpenIcon,
     ImageIcon,
@@ -21,18 +22,29 @@ import { KeyboardShortcut } from '@/components/keyboard/KeyboardShortcut';
 import { useFullscreenImageTransform } from '@/components/media/useFullscreenImageTransform';
 import { useProgressiveImageSource } from '@/components/media/useProgressiveImageSource';
 import { cn } from '@/lib/utils';
-import type { ScreenshotLibraryImage } from '@/platform/tauri/bindings';
+import type {
+    ScreenshotImageExport,
+    ScreenshotLibraryImage
+} from '@/platform/tauri/bindings';
 import { HintTooltip } from '@/ui/hint-tooltip';
 import { Button } from '@/ui/shadcn/button';
+import { ContextMenu, ContextMenuTrigger } from '@/ui/shadcn/context-menu';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
     DropdownMenuTrigger
 } from '@/ui/shadcn/dropdown-menu';
 import { Separator } from '@/ui/shadcn/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/shadcn/tooltip';
 
+import {
+    screenshotImageExports,
+    screenshotLongEdge
+} from '../screenshotImageExport';
 import type { NormalizedScreenshotMetadata } from '../screenshotMetadataValues';
 import { ScreenshotFilmstrip } from './ScreenshotFilmstrip';
 import { ScreenshotMetadataDetailsCard } from './ScreenshotMetadataDetailsCard';
@@ -76,7 +88,17 @@ function ToolbarIconButton({
     );
 }
 
+function ToolbarDivider() {
+    return (
+        <Separator
+            orientation="vertical"
+            className="mx-1 h-5 data-vertical:self-center"
+        />
+    );
+}
+
 function ScreenshotDetailStage({
+    contextMenu,
     imageUrl,
     placeholderUrl,
     alt,
@@ -86,6 +108,7 @@ function ScreenshotDetailStage({
     onNavigatePrev,
     onNavigateNext
 }: {
+    contextMenu: ReactNode;
     imageUrl: string;
     placeholderUrl: string;
     alt: string;
@@ -156,62 +179,66 @@ function ScreenshotDetailStage({
     }
 
     return (
-        <div
-            ref={viewerRef}
-            className="group/stage relative min-h-0 flex-1 overflow-hidden"
-            onWheel={shownSrc ? handleWheel : undefined}
-        >
-            <div className="absolute inset-0 flex items-center justify-center p-3">
-                {content}
-            </div>
-            {[
-                {
-                    side: 'prev',
-                    label: t('message.image.previous'),
-                    disabled: !canNavigatePrev,
-                    onClick: onNavigatePrev,
-                    icon: ChevronLeftIcon
-                },
-                {
-                    side: 'next',
-                    label: t('message.image.next'),
-                    disabled: !canNavigateNext,
-                    onClick: onNavigateNext,
-                    icon: ChevronRightIcon
-                }
-            ].map(({ side, label, disabled, onClick, icon: Icon }) => (
-                <Button
-                    key={side}
-                    type="button"
-                    variant="secondary"
-                    size="icon-lg"
-                    aria-label={label}
-                    disabled={disabled}
-                    className={cn(
-                        'bg-background/70 absolute top-1/2 -translate-y-1/2 rounded-full opacity-0 shadow-sm backdrop-blur transition-opacity group-hover/stage:opacity-100 focus-visible:opacity-100 disabled:invisible',
-                        side === 'prev' ? 'left-3' : 'right-3'
-                    )}
-                    onClick={onClick}
-                >
-                    <Icon />
-                </Button>
-            ))}
-            {scale !== 1 ? (
-                <Button
-                    type="button"
-                    variant="secondary"
-                    size="xs"
-                    className="bg-background/70 absolute bottom-3 left-1/2 -translate-x-1/2 tabular-nums shadow-sm backdrop-blur"
-                    onClick={resetTransform}
-                >
-                    {Math.round(scale * 100)}%
-                </Button>
-            ) : null}
-        </div>
+        <ContextMenu disabled={!contextMenu}>
+            <ContextMenuTrigger
+                ref={viewerRef}
+                className="group/stage relative min-h-0 flex-1 overflow-hidden"
+                onWheel={shownSrc ? handleWheel : undefined}
+            >
+                <div className="absolute inset-0 flex items-center justify-center p-3">
+                    {content}
+                </div>
+                {[
+                    {
+                        side: 'prev',
+                        label: t('message.image.previous'),
+                        disabled: !canNavigatePrev,
+                        onClick: onNavigatePrev,
+                        icon: ChevronLeftIcon
+                    },
+                    {
+                        side: 'next',
+                        label: t('message.image.next'),
+                        disabled: !canNavigateNext,
+                        onClick: onNavigateNext,
+                        icon: ChevronRightIcon
+                    }
+                ].map(({ side, label, disabled, onClick, icon: Icon }) => (
+                    <Button
+                        key={side}
+                        type="button"
+                        variant="secondary"
+                        size="icon-lg"
+                        aria-label={label}
+                        disabled={disabled}
+                        className={cn(
+                            'bg-background/70 absolute top-1/2 -translate-y-1/2 rounded-full opacity-0 shadow-sm backdrop-blur transition-opacity group-hover/stage:opacity-100 focus-visible:opacity-100 disabled:invisible',
+                            side === 'prev' ? 'left-3' : 'right-3'
+                        )}
+                        onClick={onClick}
+                    >
+                        <Icon />
+                    </Button>
+                ))}
+                {scale !== 1 ? (
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        className="bg-background/70 absolute bottom-3 left-1/2 -translate-x-1/2 tabular-nums shadow-sm backdrop-blur"
+                        onClick={resetTransform}
+                    >
+                        {Math.round(scale * 100)}%
+                    </Button>
+                ) : null}
+            </ContextMenuTrigger>
+            {contextMenu}
+        </ContextMenu>
     );
 }
 
 export function ScreenshotDetailViewer({
+    contextMenu,
     readOnly,
     offline,
     metadata,
@@ -237,6 +264,8 @@ export function ScreenshotDetailViewer({
     onToggleDetails,
     onToggleFavorite,
     onCopyImage,
+    onSaveImage,
+    onExportImage,
     onOpenPrint,
     onOpenFolder,
     onOpenFullscreen,
@@ -244,6 +273,7 @@ export function ScreenshotDetailViewer({
     onDeleteMetadata,
     onDeleteFile
 }: {
+    contextMenu: ReactNode;
     readOnly: boolean;
     offline: boolean;
     metadata: NormalizedScreenshotMetadata | null;
@@ -269,6 +299,8 @@ export function ScreenshotDetailViewer({
     onToggleDetails: () => void;
     onToggleFavorite: () => void;
     onCopyImage: () => void;
+    onSaveImage: () => void;
+    onExportImage: (format: ScreenshotImageExport) => void;
     onOpenPrint: () => void;
     onOpenFolder: () => void;
     onOpenFullscreen: () => void;
@@ -278,6 +310,9 @@ export function ScreenshotDetailViewer({
 }) {
     const { t } = useTranslation();
     const hasFile = Boolean(metadata?.filePath);
+    const imageExports = screenshotImageExports(
+        screenshotLongEdge(metadata?.resolution ?? '')
+    );
     const favoriteLabel = t(
         isFavorite
             ? 'dialog.screenshot_metadata.unfavorite'
@@ -291,10 +326,7 @@ export function ScreenshotDetailViewer({
                     <ArrowLeftIcon data-icon="inline-start" />
                     {backLabel}
                 </Button>
-                <Separator
-                    orientation="vertical"
-                    className="mx-1 h-5 data-vertical:self-center"
-                />
+                <ToolbarDivider />
                 <div className="flex min-w-0 flex-1 items-baseline gap-2 px-1">
                     <span
                         className="truncate text-sm font-medium"
@@ -322,40 +354,7 @@ export function ScreenshotDetailViewer({
                     disabled={!canNavigateNext}
                     onClick={onNavigateNext}
                 />
-                <Separator
-                    orientation="vertical"
-                    className="mx-1 h-5 data-vertical:self-center"
-                />
-                <ToolbarIconButton
-                    label={favoriteLabel}
-                    shortcut="F"
-                    icon={StarIcon}
-                    iconClassName={cn(
-                        isFavorite && 'fill-current text-amber-400'
-                    )}
-                    aria-pressed={isFavorite}
-                    disabled={!hasFile}
-                    onClick={onToggleFavorite}
-                />
-                <ToolbarIconButton
-                    label={t('dialog.screenshot_metadata.copy_image')}
-                    shortcut={['Mod', 'C']}
-                    icon={CopyIcon}
-                    disabled={!hasFile}
-                    onClick={onCopyImage}
-                />
-                <ToolbarIconButton
-                    label={t('view.tools.screenshot_print.menu')}
-                    icon={ImageIcon}
-                    disabled={!hasFile}
-                    onClick={onOpenPrint}
-                />
-                <ToolbarIconButton
-                    label={t('dialog.screenshot_metadata.open_folder')}
-                    icon={FolderOpenIcon}
-                    disabled={!hasFile}
-                    onClick={onOpenFolder}
-                />
+                <ToolbarDivider />
                 <ToolbarIconButton
                     label={t('dialog.screenshot_metadata.fullscreen')}
                     shortcut="Space"
@@ -377,6 +376,82 @@ export function ScreenshotDetailViewer({
                     }
                     aria-pressed={isDetailsVisible}
                     onClick={onToggleDetails}
+                />
+                <ToolbarIconButton
+                    label={favoriteLabel}
+                    shortcut="F"
+                    icon={StarIcon}
+                    iconClassName={cn(
+                        isFavorite && 'fill-current text-amber-400'
+                    )}
+                    aria-pressed={isFavorite}
+                    disabled={!hasFile}
+                    onClick={onToggleFavorite}
+                />
+                <ToolbarDivider />
+                <ToolbarIconButton
+                    label={t('dialog.screenshot_metadata.copy_image')}
+                    shortcut={['Mod', 'C']}
+                    icon={CopyIcon}
+                    disabled={!hasFile}
+                    onClick={onCopyImage}
+                />
+                <DropdownMenu>
+                    <HintTooltip
+                        label={t('dialog.screenshot_metadata.save_and_export')}
+                    >
+                        <DropdownMenuTrigger
+                            render={
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={!hasFile}
+                                >
+                                    <DownloadIcon data-icon="inline-start" />
+                                </Button>
+                            }
+                        />
+                    </HintTooltip>
+                    <DropdownMenuContent align="end" className="w-auto">
+                        <DropdownMenuItem onClick={onSaveImage}>
+                            <DownloadIcon />
+                            {t('dialog.screenshot_metadata.save_image_as')}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuGroup>
+                            <DropdownMenuLabel>
+                                {t(
+                                    'dialog.screenshot_metadata.export_image.title'
+                                )}
+                            </DropdownMenuLabel>
+                            {imageExports.map((option) => (
+                                <DropdownMenuItem
+                                    key={option.format}
+                                    disabled={option.disabled}
+                                    onClick={() => onExportImage(option.format)}
+                                >
+                                    <ImageIcon />
+                                    {t(option.labelKey, {
+                                        size: option.size
+                                    })}
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenuGroup>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <ToolbarIconButton
+                    label={t('view.tools.screenshot_print.menu')}
+                    icon={ImageIcon}
+                    disabled={!hasFile}
+                    onClick={onOpenPrint}
+                />
+                <ToolbarDivider />
+                <ToolbarIconButton
+                    label={t('dialog.screenshot_metadata.open_folder')}
+                    icon={FolderOpenIcon}
+                    disabled={!hasFile}
+                    onClick={onOpenFolder}
                 />
                 <DropdownMenu>
                     <HintTooltip label={t('common.actions.more_actions')}>
@@ -405,28 +480,34 @@ export function ScreenshotDetailViewer({
                         </DropdownMenuItem>
                         {!readOnly &&
                         /\.png$/i.test(metadata?.filePath || '') ? (
-                            <DropdownMenuItem
-                                variant="destructive"
-                                disabled={isDeletingMetadata}
-                                onClick={onDeleteMetadata}
-                            >
-                                <Trash2Icon />
-                                {t(
-                                    'dialog.screenshot_metadata.delete_metadata'
-                                )}
-                            </DropdownMenuItem>
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    variant="destructive"
+                                    disabled={isDeletingMetadata}
+                                    onClick={onDeleteMetadata}
+                                >
+                                    <Trash2Icon />
+                                    {t(
+                                        'dialog.screenshot_metadata.delete_metadata'
+                                    )}
+                                </DropdownMenuItem>
+                            </>
                         ) : null}
                     </DropdownMenuContent>
                 </DropdownMenu>
                 {readOnly ? null : (
-                    <ToolbarIconButton
-                        label={t('dialog.screenshot_metadata.delete_file')}
-                        shortcut="Delete"
-                        icon={Trash2Icon}
-                        className="text-destructive hover:text-destructive"
-                        disabled={!hasFile || isDeletingFile}
-                        onClick={onDeleteFile}
-                    />
+                    <>
+                        <ToolbarDivider />
+                        <ToolbarIconButton
+                            label={t('dialog.screenshot_metadata.delete_file')}
+                            shortcut="Delete"
+                            icon={Trash2Icon}
+                            className="text-destructive hover:text-destructive"
+                            disabled={!hasFile || isDeletingFile}
+                            onClick={onDeleteFile}
+                        />
+                    </>
                 )}
             </div>
 
@@ -443,6 +524,7 @@ export function ScreenshotDetailViewer({
                         </div>
                     ) : null}
                     <ScreenshotDetailStage
+                        contextMenu={contextMenu}
                         imageUrl={imageUrl}
                         placeholderUrl={placeholderUrl}
                         alt={metadata?.fileName || 'Screenshot preview'}

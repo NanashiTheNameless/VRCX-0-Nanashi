@@ -11,7 +11,15 @@ top of the page, or pinned to the left navigation as its own item.
   [LAYOUT_AND_APPEARANCE.md](LAYOUT_AND_APPEARANCE.md#keyboard-shortcuts)). You can favorite,
   copy and delete screenshots, add a frame to one or several, and **send screenshots to Discord**
   through webhooks you set up (stored only on this PC), choosing what details to include and
-  the image quality. Albums group screenshots by world or by people; the **People** albums are
+  the image quality. Right-click a photo in the library, in the image search results or in the
+  details view for all of its actions: favorite, **Copy Image**, **Save Image As...** (a copy of
+  the original file, details included), **Export Without Metadata**, frame, send to Discord,
+  upload to your VRChat gallery, **Show in Folder**, **Copy File Path** and delete.
+  **Export Without Metadata** saves a new copy without the world, instance and player details,
+  as a full-size PNG or JPG, or as a JPG whose long edge is 3840, 2560 or 1920 pixels; sizes
+  that are not smaller than the photo are grayed out, and the original is not changed. The
+  details view has the same choices under the **Save or Export** button. Click a world's name
+  under a photo or in the search results table to open that world. Albums group screenshots by world or by people; the **People** albums are
   split into **Friends**, **Former friends** and **Others**. **External folders** adds other
   photo folders (an archive drive, for example) to the library. Their photos are marked
   **External** and are read-only: the app does not delete them. A folder that is inside or

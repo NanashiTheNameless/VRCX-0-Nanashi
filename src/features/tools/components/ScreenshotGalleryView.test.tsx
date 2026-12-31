@@ -312,6 +312,7 @@ function GalleryHarness({
             scanStatus={null}
             selectedFolder={selectedFolder}
             onOpenImage={() => undefined}
+            renderContextMenu={() => null}
             onRefresh={() => undefined}
             onSelectFolder={onSelectFolder}
             onScrollPositionChange={() => undefined}

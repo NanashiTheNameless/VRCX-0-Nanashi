@@ -341,6 +341,7 @@ describe('screenshot search scope', () => {
         expect(row).toMatchObject({
             filePath: 'C:\\VRChat\\shot.png',
             world: 'Night Pier',
+            worldId: 'wrld_pier',
             author: 'Me',
             playerCount: 2,
             resolution: '1920x1080',
