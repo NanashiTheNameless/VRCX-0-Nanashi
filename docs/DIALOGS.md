@@ -15,6 +15,8 @@ The user dialog expands within the available window width for long content.
 When its tabs overflow, use the arrow buttons, mouse wheel, trackpad, or keyboard
 to reach every tab. Selecting a tab brings it into view. Long bios, notes, and
 memos grow with their contents; the tab scrolls when it reaches the window limit.
+Use **Refresh** on Groups, Worlds or your purchased avatars to fetch the latest list
+from VRChat.
 
 ### What it shows
 

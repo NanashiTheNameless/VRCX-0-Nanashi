@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { parseLocation } from '@/shared/utils/location';
 
@@ -40,6 +40,42 @@ function chartRow(row: ChartRowFixture): InstanceActivityChartRow {
 const t = (key: string) => key;
 
 describe('instanceActivityChart', () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it.each([
+        ['America/New_York', '2026-03-08', 23],
+        ['America/New_York', '2026-11-01', 25],
+        ['America/Nuuk', '2026-03-28', 23],
+        ['America/Santiago', '2026-04-04', 25]
+    ] as const)(
+        'covers all local hours in %s on %s',
+        (timeZone, selectedDate, hours) => {
+            vi.stubEnv('TZ', timeZone);
+            const { startMs, endMs } = getLocalDayBounds(selectedDate);
+            const options = {
+                selectedDate,
+                barWidth: 25,
+                hour12: false,
+                palette: { mark: 'mark', ink: 'ink' },
+                t
+            };
+            const empty = buildChartOption({ ...options, rows: [] });
+            expect(empty.xAxis.max).toBe(hours * 3_600_000);
+            const filled = buildChartOption({
+                ...options,
+                rows: [
+                    chartRow({
+                        visibleStartMs: startMs,
+                        visibleDurationMs: endMs - startMs
+                    })
+                ]
+            });
+            expect(filled.xAxis.max).toBe(hours * 3_600_000);
+        }
+    );
+
     it('builds the main chart data series from clipped visible intervals', () => {
         const selectedDate = '2024-01-02';
         const { startMs } = getLocalDayBounds(selectedDate);

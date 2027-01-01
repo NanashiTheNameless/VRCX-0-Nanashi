@@ -227,7 +227,7 @@ async function openGroupByShortCode(shortCode: string) {
     const group = emptyRecordArray(response.json).find(
         (entry) =>
             `${normalizeString(entry.shortCode)}.${normalizeString(entry.discriminator)}` ===
-            shortCode
+            shortCode.toUpperCase()
     );
     if (!group?.id) {
         return false;
@@ -390,11 +390,12 @@ export async function directAccessParse(
     }
 
     if (value.startsWith('https://vrc.group/')) {
-        const shortCode = value.substring('https://vrc.group/'.length);
-        if (mode === 'detect') {
-            return Boolean(shortCode);
+        const shortCode =
+            parseUrlOrNull(value)?.pathname.match(/^\/([^/]+)\/?$/)?.[1];
+        if (!shortCode) {
+            return false;
         }
-        return openGroupByShortCode(shortCode);
+        return mode === 'detect' ? true : openGroupByShortCode(shortCode);
     }
 
     if (/^[A-Za-z0-9]{3,6}\.[0-9]{4}$/.test(value)) {

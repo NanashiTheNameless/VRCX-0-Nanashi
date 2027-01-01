@@ -28,7 +28,7 @@ export function FriendInstanceTimer({
 }) {
     const { t } = useTranslation();
     const [now, setNow] = useState(() => Date.now());
-    const normalizedEpoch = timestampMsFromValue(epoch);
+    const normalizedEpoch = Math.max(0, timestampMsFromValue(epoch));
     const elapsedMs = normalizedEpoch ? Math.max(0, now - normalizedEpoch) : 0;
     const isSubMinute = elapsedMs < MINUTE_STEP_MS;
     const stepMs = isSubMinute ? SUB_MINUTE_STEP_MS : MINUTE_STEP_MS;

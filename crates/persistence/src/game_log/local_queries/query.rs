@@ -714,12 +714,11 @@ pub fn game_log_query(
                 db.execute(
                     &format!(
                         "SELECT
-                                g.created_at,
+                                MAX(g.created_at) AS lastSeen,
                                 g.user_id,
                                 SUM(g.time) AS timeSpent,
                                 COUNT(DISTINCT g.location) AS joinCount,
-                                g.display_name,
-                                MAX(g.id) AS max_id
+                                g.display_name
                             FROM
                                 gamelog_join_leave g
                             WHERE
@@ -981,7 +980,7 @@ pub fn game_log_query(
         GameLogQuery::WorldNameByWorldId { world_id } => {
             let world_name = db
                 .execute(
-                    "SELECT world_name FROM gamelog_location WHERE owner_id IN (0, @owner_id) AND world_id = @world_id ORDER BY id DESC LIMIT 1",
+                    "SELECT world_name FROM gamelog_location WHERE owner_id IN (0, @owner_id) AND world_id = @world_id AND trim(world_name) <> '' ORDER BY created_at DESC, id DESC LIMIT 1",
                     &scoped_params(owner_id).set("world_id", world_id.trim()).build(),
                 )?
                 .first()
@@ -992,7 +991,7 @@ pub fn game_log_query(
         GameLogQuery::UserIdFromDisplayName { display_name } => {
             let user_id = db
                 .execute(
-                    "SELECT user_id FROM gamelog_join_leave WHERE owner_id IN (0, @owner_id) AND display_name = @display_name AND user_id != '' ORDER BY id DESC LIMIT 1",
+                    "SELECT user_id FROM gamelog_join_leave WHERE owner_id IN (0, @owner_id) AND display_name = @display_name AND user_id != '' ORDER BY created_at DESC, id DESC LIMIT 1",
                     &scoped_params(owner_id).set("display_name", display_name.trim()).build(),
                 )?
                 .first()

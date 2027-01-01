@@ -273,6 +273,85 @@ fn filtered_live_head_rebuilds_only_the_latest_rows_and_omits_the_window_edge() 
     );
 }
 
+fn write_recent_then_older_import(store: &TestGameStateStore) {
+    write_rows(
+        store,
+        vec![
+            location(1767265200, "wrld_b:1", "wrld_b", "B"),
+            location(1767268800, "wrld_c:1", "wrld_c", "C"),
+        ],
+        vec![
+            join(1767265201, "Fav", "wrld_b:1", "usr_fav"),
+            join(1767268801, "Fav", "wrld_c:1", "usr_fav"),
+        ],
+        Vec::new(),
+    );
+    write_rows(
+        store,
+        vec![
+            location(1735725600, "wrld_x:1", "wrld_x", "X"),
+            location(1735729200, "wrld_y:1", "wrld_y", "Y"),
+        ],
+        vec![
+            join(1735725601, "Fav", "wrld_x:1", "usr_fav"),
+            join(1735729201, "Fav", "wrld_y:1", "usr_fav"),
+        ],
+        Vec::new(),
+    );
+}
+
+#[test]
+fn filtered_live_head_omits_the_oldest_visit_after_importing_an_older_log() {
+    let store = test_store("sessions-live-head-import");
+    write_recent_then_older_import(&store);
+
+    let sessions = query(
+        &store,
+        GameLogSessionsQueryInput {
+            favorite_user_ids: vec!["usr_fav".to_string()],
+            limit: 3,
+            live_head: true,
+            ..Default::default()
+        },
+    );
+
+    assert_eq!(
+        sessions
+            .iter()
+            .map(|session| session.world_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["wrld_c", "wrld_b"]
+    );
+}
+
+#[test]
+fn batched_search_returns_the_newest_matches_after_importing_an_older_log() {
+    let store = test_store("sessions-batched-import");
+    write_recent_then_older_import(&store);
+    let no_favorites = HashSet::new();
+    let search = |limit| {
+        search_sessions_by_batches(
+            &store,
+            &OwnerId::new(""),
+            SessionSearch {
+                batch_size: 1,
+                limit,
+                search_limit: 50_000,
+                filters: &[],
+                favorite_user_ids: &no_favorites,
+                search: "fav",
+            },
+        )
+        .unwrap()
+        .into_iter()
+        .map(|session| session.world_id)
+        .collect::<Vec<_>>()
+    };
+
+    assert_eq!(search(2), vec!["wrld_c", "wrld_b"]);
+    assert_eq!(search(10), vec!["wrld_c", "wrld_b", "wrld_y", "wrld_x"]);
+}
+
 #[test]
 fn global_search_matches_world_name_header() {
     let store = test_store("sessions-search");
@@ -339,7 +418,7 @@ fn rebuild_every_batch(
     let fetch_count = search.batch_size + 1;
     let mut all_locations: Vec<SessionLocationInput> = Vec::new();
     let mut all_events: Vec<SessionEventInput> = Vec::new();
-    let mut before_id: Option<i64> = None;
+    let mut before: Option<(i64, i64)> = None;
     let mut has_more = true;
     let mut accumulated_locations: i64 = 0;
     let mut latest: Vec<SessionSegmentOut> = Vec::new();
@@ -348,7 +427,7 @@ fn rebuild_every_batch(
         && accumulated_locations < search.search_limit
     {
         let batch = store
-            .session_location_segments(&owner, before_id, fetch_count)
+            .session_location_segments(&owner, before, fetch_count)
             .unwrap();
         let has_extra_tail = batch.len() as i64 >= fetch_count;
         let effective = if has_extra_tail {
@@ -362,7 +441,7 @@ fn rebuild_every_batch(
         let location_inputs = build_location_inputs(effective);
         let batch_events =
             load_session_events(store, &owner, &location_inputs, search.favorite_user_ids).unwrap();
-        before_id = effective.last().map(|row| row.id);
+        before = effective.last().map(|row| (row.created_at, row.id));
         accumulated_locations += effective.len() as i64;
         all_locations.extend(location_inputs);
         all_events.extend(batch_events);

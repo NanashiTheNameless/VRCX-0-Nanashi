@@ -6,7 +6,8 @@ top of the page, or pinned to the left navigation as its own item.
 ## Media
 
 - **Screenshot**: browse your VRChat photos with the details VRChat and the app saved in them
-  (world, instance, who was there). Drag a screenshot in or run a metadata search. Keyboard
+  (world, instance, who was there). Year and month folders run from oldest to newest.
+  Drag a screenshot in or run a metadata search. Keyboard
   shortcuts work in the details view (see
   [LAYOUT_AND_APPEARANCE.md](LAYOUT_AND_APPEARANCE.md#keyboard-shortcuts)). You can favorite,
   copy and delete screenshots, add a frame to one or several, and **send screenshots to Discord**
@@ -66,7 +67,8 @@ auto-delete your oldest non-favorite prints on VRChat when you have more than a 
 - **Status Schedule**: rules that change your status, status message, pronouns or any mix of
   them during a time window, on chosen days (or every day). Rules can run only while you are in
   game, and can restore your previous values when the window ends. Same start and end time
-  keeps a rule active all day.
+  keeps a rule active all day. Turning a rule off discards its saved values and leaves
+  your current status in place. Other enabled rules can still change it.
 - **Instance Rules**: change your status, status message or pronouns depending on the instance,
   world or friends you are with, with priorities (high, medium, low) when several rules match.
   A rule can also require VR or desktop mode (**Playing in**) and specific worlds (**Only in
@@ -124,7 +126,7 @@ auto-delete your oldest non-favorite prints on VRChat when you have more than a 
   folder start with VRChat too, like VRCX's startup folders (VRCX's own folder can be read as
   well). Steam App IDs are supported.
 - **VRChat Registry Backup**: back up and restore VRChat's settings stored in the Windows
-  registry.
+  registry. The app keeps expired automatic backups until it saves a replacement.
 - **AI Connections**: the AI services the AI Assistant and translation use. See
   [AI_ASSISTANT.md](AI_ASSISTANT.md).
 - **AI Assistant**: opens the assistant.

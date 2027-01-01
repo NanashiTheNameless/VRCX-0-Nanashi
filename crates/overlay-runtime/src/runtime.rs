@@ -20,6 +20,7 @@ use super::{
     eligibility::{VrOverlayEligibility, WristOverlayStartMode},
     manager::VrOverlayManager,
     service::HostVrOverlayService,
+    startup_notice::StartupNotice,
     surfaces::hmd_toast::HmdToastState,
     surfaces::subtitles::{SubtitleView, WristSubtitleRow},
     tracker_watch::{TrackerDisconnect, TrackerWatch},
@@ -136,6 +137,7 @@ pub struct VrOverlayRuntime {
     refresh_wake: Arc<RefreshWake>,
     devices: Mutex<Vec<VrDeviceSnapshot>>,
     tracker_watch: Mutex<TrackerWatch>,
+    pub(crate) startup_notice: Mutex<StartupNotice>,
     pub(crate) hmd_toasts: Mutex<VecDeque<HmdToastState>>,
     pub(crate) subtitles: Mutex<SubtitleView>,
     pub(crate) avatar_bitmap_cache: Arc<AvatarBitmapCache>,
@@ -251,6 +253,7 @@ impl VrOverlayRuntime {
             refresh_wake: Arc::new(RefreshWake::new()),
             devices: Mutex::new(Vec::new()),
             tracker_watch: Mutex::new(TrackerWatch::default()),
+            startup_notice: Mutex::new(StartupNotice::default()),
             hmd_toasts: Mutex::new(VecDeque::new()),
             subtitles: Mutex::default(),
             avatar_bitmap_cache: Arc::new(AvatarBitmapCache::new()),
@@ -338,6 +341,9 @@ impl VrOverlayRuntime {
                     }
                 }
                 runtime.report_hmd_afk();
+                if runtime.is_running() {
+                    runtime.advance_startup_notice(runtime.is_headset_ready(), Instant::now());
+                }
                 next_refresh = Instant::now() + runtime.refresh_interval();
                 next_animation = runtime
                     .badges_animating()
@@ -475,6 +481,11 @@ impl VrOverlayRuntime {
         }
         self.steamvr_running
             .store(steamvr_running, Ordering::Release);
+        if !steamvr_running {
+            if let Ok(mut notice) = self.startup_notice.lock() {
+                *notice = StartupNotice::default();
+            }
+        }
         self.reconcile(true, false);
     }
 
@@ -510,6 +521,14 @@ impl VrOverlayRuntime {
         if self.hmd_afk.swap(is_hmd_afk, Ordering::AcqRel) != is_hmd_afk {
             services.set_hmd_afk(is_hmd_afk);
         }
+    }
+
+    fn is_headset_ready(&self) -> bool {
+        self.manager.lock().is_ok_and(|manager| {
+            manager
+                .hmd_user_present()
+                .unwrap_or_else(|| manager.active_backend() == Some("openxr"))
+        })
     }
 
     fn config_generation_advanced(&self) -> bool {

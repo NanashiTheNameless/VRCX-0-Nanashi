@@ -145,6 +145,10 @@ the chosen position, and **text size** sets how big they are. Cards fit their te
 notifications get small cards and long ones wrap onto more lines. User
 [badges](BADGES.md#badges-in-vr-and-the-desktop-overlay) show after the name.
 
+With HMD notifications on, a card saying "Notifications will show up here" shows you
+where to look. It appears once per SteamVR session, about five seconds after you
+put on the headset. If another notification is visible, the card waits for it to clear.
+
 ## Wrist overlay
 
 A menu on your wrist in VR, opened with a controller button.

@@ -1,4 +1,4 @@
-use super::evaluation::{condition_matches, time_window_occurrence, PresenceRuleEvaluation};
+use super::evaluation::{condition_matches, time_window_occurrence};
 use super::*;
 use serde_json::{json, Map};
 use vrcx_0_application_core::MemoryConfigStore;
@@ -189,6 +189,7 @@ fn cached_automation_state_restores_previous_status_after_restart() {
     state.time_restore_snapshots.insert(
         "status".into(),
         TimeRestoreSnapshot {
+            rule_id: "sleep".into(),
             previous_value: "active".into(),
             automated_value: "busy".into(),
         },
@@ -210,8 +211,9 @@ fn cached_automation_state_restores_previous_status_after_restart() {
         current_user: json!({ "status": "busy" }).into(),
         ..Default::default()
     };
-    let effective =
-        build_patch_with_time_restore(&facts, &PresenceRuleEvaluation::default(), &mut loaded, 0);
+    let window_ended = outside_its_window(all_day_busy_rule().remove(0));
+    let evaluation = evaluate_presence_rules(&facts, &[window_ended]);
+    let effective = build_patch_with_time_restore(&facts, &evaluation, &mut loaded, 0);
     assert_eq!(
         effective.patch.get("status"),
         Some(&Value::String("active".into()))
@@ -256,6 +258,77 @@ fn time_tick(
     changed
 }
 
+fn outside_its_window(mut rule: Value) -> Value {
+    rule["conditions"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"type": "isGameRunning"}));
+    rule
+}
+
+#[test]
+fn turning_off_the_active_time_rule_keeps_the_status_while_another_rule_is_on() {
+    let active = all_day_busy_rule().remove(0);
+    let mut later = outside_its_window(active.clone());
+    later["id"] = json!("later");
+    let mut state = BackgroundPresenceAutomationState::default();
+    time_tick(
+        "active",
+        &[active.clone(), later.clone()],
+        &mut state,
+        1_000,
+        true,
+    );
+
+    let mut turned_off = active;
+    turned_off["enabled"] = json!(false);
+    let changed = time_tick("busy", &[turned_off, later], &mut state, 4_000, true);
+
+    assert!(changed.is_empty());
+    assert!(state.time_restore_snapshots.is_empty());
+}
+
+#[test]
+fn time_rule_no_longer_set_to_restore_keeps_the_status_when_its_window_ends() {
+    let active = all_day_busy_rule().remove(0);
+    let mut state = BackgroundPresenceAutomationState::default();
+    time_tick(
+        "active",
+        std::slice::from_ref(&active),
+        &mut state,
+        1_000,
+        true,
+    );
+
+    let mut ended = outside_its_window(active);
+    ended["restorePreviousState"] = json!(false);
+
+    assert!(time_tick("busy", &[ended], &mut state, 4_000, true).is_empty());
+}
+
+#[test]
+fn time_rule_restores_the_previous_status_when_its_window_ends() {
+    let active = all_day_busy_rule().remove(0);
+    let mut state = BackgroundPresenceAutomationState::default();
+    time_tick(
+        "active",
+        std::slice::from_ref(&active),
+        &mut state,
+        1_000,
+        true,
+    );
+
+    let ended = time_tick(
+        "busy",
+        &[outside_its_window(active)],
+        &mut state,
+        4_000,
+        true,
+    );
+
+    assert_eq!(ended.get("status"), Some(&Value::String("active".into())));
+}
+
 #[test]
 fn time_rule_writes_once_and_leaves_a_manual_change_in_the_window_alone() {
     let rules = all_day_busy_rule();
@@ -267,7 +340,8 @@ fn time_rule_writes_once_and_leaves_a_manual_change_in_the_window_alone() {
     let after_manual_change = time_tick("join me", &rules, &mut state, 4_000, true);
     assert!(after_manual_change.is_empty());
 
-    let window_ended = time_tick("join me", &[], &mut state, 7_000, true);
+    let ended_rules = [outside_its_window(rules[0].clone())];
+    let window_ended = time_tick("join me", &ended_rules, &mut state, 7_000, true);
     assert!(window_ended.is_empty());
 }
 
@@ -523,4 +597,88 @@ fn pronouns_action_is_truncated_and_written_only_when_changed() {
         changed_patch(&other, &evaluation.patch).get("pronouns"),
         evaluation.patch.get("pronouns")
     );
+}
+
+struct UnusedRemote;
+
+#[async_trait::async_trait]
+impl BackgroundRemoteApi for UnusedRemote {
+    async fn get_world(
+        &self,
+        _endpoint: &str,
+        _world_id: &str,
+    ) -> Result<vrcx_0_contracts::VrchatResponse> {
+        unreachable!("presence automation does not fetch worlds")
+    }
+
+    async fn world_image_url(&self, _endpoint: &str, _world_id: &str) -> Option<String> {
+        unreachable!("presence automation does not fetch world images")
+    }
+
+    async fn get_group(
+        &self,
+        _endpoint: &str,
+        _group_id: &str,
+    ) -> Result<vrcx_0_contracts::VrchatResponse> {
+        unreachable!("presence automation does not fetch groups")
+    }
+
+    fn prepare_current_user_update(
+        &self,
+        _endpoint: &str,
+        _user_id: &str,
+        _patch: Value,
+    ) -> Result<vrcx_0_contracts::VrchatRequest> {
+        unreachable!("no update is prepared without an enabled rule")
+    }
+
+    async fn send_current_user_update(
+        &self,
+        _request: vrcx_0_contracts::VrchatRequest,
+    ) -> Result<vrcx_0_contracts::VrchatResponse> {
+        unreachable!("no update is sent without an enabled rule")
+    }
+}
+
+#[tokio::test]
+async fn turning_off_the_last_rule_drops_the_saved_status_without_an_update() {
+    let config = MemoryConfigStore::default();
+    let mut rules = all_day_busy_rule();
+    rules[0]["enabled"] = json!(false);
+    config
+        .set_json("presenceAutomationTimeRules", &Value::Array(rules))
+        .unwrap();
+    let auth_scope = RuntimeAuthScope::new();
+    auth_scope.set("usr_1", "https://api.example.test/api/1");
+    let facts = BackgroundPresenceFacts {
+        current_user_id: "usr_1".into(),
+        endpoint: "https://api.example.test/api/1".into(),
+        ..facts_with_status("busy")
+    };
+    let mut state = BackgroundPresenceAutomationState {
+        scope_key: "https://api.example.test/api/1:usr_1".into(),
+        time_restore_snapshots: HashMap::from([(
+            "status".into(),
+            TimeRestoreSnapshot {
+                rule_id: "sleep".into(),
+                previous_value: "active".into(),
+                automated_value: "busy".into(),
+            },
+        )]),
+        ..Default::default()
+    };
+
+    let result = run_background_presence_automation(
+        &config,
+        &UnusedRemote,
+        &auth_scope,
+        &RemoteMutationGate::default(),
+        &facts,
+        &mut state,
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(result.outcome, PresenceAutomationOutcome::Disabled);
+    assert!(state.time_restore_snapshots.is_empty());
 }

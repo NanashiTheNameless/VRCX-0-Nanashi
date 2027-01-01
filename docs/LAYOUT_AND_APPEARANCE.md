@@ -94,6 +94,8 @@ the pointer leaves and comes back when you move the pointer to that edge.
   a spinner in the search input shows when more results are still arriving.
 - **Direct Access** (Ctrl+D) opens a pasted link or ID straight away: a `usr_`, `wrld_`,
   `avtr_`, `grp_` ID or a `vrchat.com` link. If your clipboard holds one, press Enter to open it.
+  You can also use a group short code such as `abcd.1234` or a shared `vrc.group` link.
+  Codes work in either case, and the app ignores query parameters on shared links.
 
 ## Keyboard shortcuts
 
@@ -175,7 +177,8 @@ Open **Settings > Interface > Appearance**, or the **Themes** dialog, to change 
   decoration. **Dimming** (subtle, balanced or
   strong) keeps text readable. The unavailable NASA APOD and Art Institute sources are
   removed; saved selections fall back to NASA EPIC. Slow provider requests time out, and
-  switching sources ignores an older request's result.
+  switching sources ignores an older request's result. If the app cannot load your saved
+  image at startup, it warns you and returns to the default appearance.
 - **Community themes**: browse the catalog (from GitHub) in one searchable list, filtered by
   **All**, **Installed** or **Updates**. The current theme bar shows what is active. Open a
   theme for its preview, author, tested version and install, enable, update, disable or

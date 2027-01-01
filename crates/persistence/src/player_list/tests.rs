@@ -165,8 +165,8 @@ fn world_summaries_prefer_cache_and_fall_back_to_latest_game_log_name() -> Resul
         &GameLogWriteBatch {
             locations: vec![
                 location(1782864000, "cached:1", "wrld_cached", "Game Log Name"),
-                location(1782864060, "fallback:1", "wrld_fallback", "Old Fallback"),
                 location(1782864120, "fallback:2", "wrld_fallback", "Latest Fallback"),
+                location(1782864060, "fallback:1", "wrld_fallback", "Old Fallback"),
                 location(1782864180, "empty:1", "wrld_empty_cache", "Recovered Name"),
             ],
             ..GameLogWriteBatch::default()

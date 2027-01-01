@@ -272,6 +272,8 @@ describe('directAccessParse detect mode', () => {
             '   ',
             'hello world',
             'https://vrchat.com/home',
+            'https://vrc.group/?source=chat',
+            'https://vrc.group/VRCX.1234/extra',
             'https://vrcx.namelessnanashi.dev/open/world/wrld_invalid',
             `https://open.vrcx-0.dev/world/${WORLD_ID}`,
             `http://vrcx.namelessnanashi.dev/open/world/${WORLD_ID}`,
@@ -310,7 +312,14 @@ describe('directAccessParse detect mode', () => {
         });
     });
 
-    it('searches group short codes with their original casing', async () => {
+    it.each([
+        ['https://vrc.group/VRCX.1234', 'VRCX.1234'],
+        ['https://vrc.group/VRCX.1234/', 'VRCX.1234'],
+        ['https://vrc.group/VRCX.1234?source=chat', 'VRCX.1234'],
+        ['https://vrc.group/VRCX.1234/?source=chat#about', 'VRCX.1234'],
+        ['https://vrc.group/vrcx.1234', 'vrcx.1234'],
+        ['vrcx.1234', 'vrcx.1234']
+    ])('opens the group whose short code is in "%s"', async (value, query) => {
         const dialogService = await import('@/services/dialogService');
         mocks.getGroupsStrictSearch.mockResolvedValue({
             json: [
@@ -323,12 +332,10 @@ describe('directAccessParse detect mode', () => {
             ]
         });
 
-        await expect(
-            directAccessParse('https://vrc.group/VRCX.1234')
-        ).resolves.toBe(true);
+        await expect(directAccessParse(value)).resolves.toBe(true);
 
         expect(mocks.getGroupsStrictSearch).toHaveBeenCalledWith({
-            query: 'VRCX.1234'
+            query
         });
         expect(dialogService.openGroupDialog).toHaveBeenCalledWith(
             expect.objectContaining({

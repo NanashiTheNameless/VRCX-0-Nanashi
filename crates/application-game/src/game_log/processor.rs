@@ -759,7 +759,7 @@ struct OverlayJoinLeaveSuppressionContext<'a> {
     current_location: String,
     current_started_at: i64,
     location_started_at_by_location: HashMap<&'a str, i64>,
-    destination_started_at: &'a [i64],
+    session_ended_at: &'a [i64],
 }
 
 impl<'a> OverlayJoinLeaveSuppressionContext<'a> {
@@ -779,7 +779,7 @@ impl<'a> OverlayJoinLeaveSuppressionContext<'a> {
             current_location,
             current_started_at,
             location_started_at_by_location,
-            destination_started_at: &output.destination_started_at,
+            session_ended_at: &output.session_ended_at,
         }
     }
 
@@ -791,7 +791,7 @@ impl<'a> OverlayJoinLeaveSuppressionContext<'a> {
     }
 
     fn is_within_leave_suppression_window(&self, created_at: i64) -> bool {
-        self.destination_started_at
+        self.session_ended_at
             .iter()
             .copied()
             .chain((self.current_location == "traveling").then_some(self.current_started_at))

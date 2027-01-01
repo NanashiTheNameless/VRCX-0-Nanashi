@@ -83,7 +83,9 @@ What happened in the instances you were in, read from VRChat's own log while the
   instance's history or delete the entry.
 - Game log recording can be turned off under Settings > Advanced > Storage & cleanup. To fill in
   times the app was closed, import VRChat's own logs under Settings > Advanced > Import &
-  recovery.
+  recovery. Older imports appear in visit order, so your recent sessions stay at the top.
+  When you close VRChat, the app records the end of the visit without sending a leave
+  notification for each remaining player.
 
 The [safety watchlists](FEATURES.md) also mark suspicious links and known players here.
 
@@ -95,6 +97,7 @@ The instances you, or a user you pick, have been in.
   picker also finds people you have only met in game (from your local game log), with when you
   last saw them.
 - **Day** mode shows one day at a time, with an activity chart of online time you can expand.
+  The chart follows the selected timezone, including 23-hour and 25-hour days.
   Its settings let you change the bar width and show or hide solo instances and instances
   without friends.
 
@@ -138,6 +141,9 @@ Search VRChat by:
   shuffle them. The top world is featured in a larger card. Cards show which friends are in
   the world now and how many friends visited it in the last 7 days, counted from your local
   history.
+
+If a new page of user, world or group results fails to load, you stay on the page
+you were viewing.
 
 ## View history
 

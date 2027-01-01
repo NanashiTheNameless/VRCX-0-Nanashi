@@ -19,14 +19,30 @@ afterEach(() => {
 });
 
 it.each([
-    ['2026-11-02T05:30:00Z', '2026-11-02T05:15:00Z', '2026-11-01T04:15:00Z'],
-    ['2026-03-09T04:30:00Z', '2026-03-09T04:15:00Z', '2026-03-08T05:15:00Z']
+    [
+        'America/Nuuk',
+        '2026-03-30T00:30:00Z',
+        '2026-03-30T00:15:00Z',
+        '2026-03-28T14:00:00Z'
+    ],
+    [
+        'America/New_York',
+        '2026-11-02T05:30:00Z',
+        '2026-11-02T05:15:00Z',
+        '2026-11-01T04:15:00Z'
+    ],
+    [
+        'America/New_York',
+        '2026-03-09T04:30:00Z',
+        '2026-03-09T04:15:00Z',
+        '2026-03-08T05:15:00Z'
+    ]
 ])(
-    'groups notifications by display timezone and finds yesterday across DST at %s',
-    (now, today, yesterday) => {
+    'groups notifications by display timezone and finds yesterday across DST in %s at %s',
+    (zone, now, today, yesterday) => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(now));
-        setDisplayTimeZone('America/New_York');
+        setDisplayTimeZone(zone);
         const rows = [
             { id: 'today', createdAt: Date.parse(today) / 1000 },
             {

@@ -3,8 +3,8 @@ use serde_json::json;
 use super::test_support::*;
 use crate::game_log::{
     get_previous_instances_by_group_id, get_previous_instances_by_world_id,
-    previous_instance_event_rows_query, write_batch, GameLogJoinLeaveEntry, GameLogLocationEntry,
-    GameLogWriteBatch,
+    get_user_id_from_display_name, previous_instance_event_rows_query, write_batch,
+    GameLogJoinLeaveEntry, GameLogLocationEntry, GameLogWriteBatch,
 };
 use crate::ownership::OwnerId;
 use crate::player_list::{instance_activity_dates_get, instance_activity_rows_get};
@@ -167,6 +167,100 @@ fn user_stats_match_names_only_on_rows_without_a_user_id() -> Result<(), crate::
     let mut owners = row_texts(&all_stats, "userId");
     owners.sort();
     assert_eq!(owners, vec![String::new(), "usr_friend".to_string()]);
+    Ok(())
+}
+
+#[test]
+fn all_user_stats_keep_the_latest_last_seen_after_importing_an_older_log(
+) -> Result<(), crate::Error> {
+    let test_db = test_db("local-query-last-seen-import")?;
+    for created_at in [1778745600, 1747209600] {
+        write_batch(
+            &test_db.db,
+            &OwnerId::new("usr_test"),
+            &GameLogWriteBatch {
+                join_leave: vec![GameLogJoinLeaveEntry {
+                    created_at,
+                    event_type: "OnPlayerLeft".into(),
+                    display_name: "Friend".into(),
+                    location: "wrld_alpha:1".into(),
+                    user_id: "usr_friend".into(),
+                    world_name: "Alpha World".into(),
+                    time: 60_000,
+                }],
+                ..Default::default()
+            },
+        )?;
+    }
+
+    let stats = rows(query(
+        &test_db.db,
+        "allUserStats",
+        json!({ "userIds": ["usr_friend"], "displayNames": [] }),
+    )?);
+    assert_eq!(row_texts(&stats, "lastSeen"), ["1778745600"]);
+    Ok(())
+}
+
+#[test]
+fn name_lookups_keep_the_latest_visit_after_importing_an_older_log() -> Result<(), crate::Error> {
+    let test_db = test_db("local-query-name-lookup-import")?;
+    let owner = OwnerId::new("usr_test");
+    for (created_at, world_name, user_id) in [
+        (1778745600, "New Name", "usr_current"),
+        (1778832000, "", "usr_current"),
+        (1747209600, "Old Name", "usr_former"),
+    ] {
+        write_batch(
+            &test_db.db,
+            &owner,
+            &GameLogWriteBatch {
+                locations: vec![GameLogLocationEntry {
+                    created_at,
+                    location: "wrld_alpha:1".into(),
+                    world_id: "wrld_alpha".into(),
+                    world_name: world_name.into(),
+                    time: 0,
+                    group_name: String::new(),
+                }],
+                join_leave: vec![GameLogJoinLeaveEntry {
+                    created_at,
+                    event_type: "OnPlayerJoined".into(),
+                    display_name: "Maple".into(),
+                    location: "wrld_alpha:1".into(),
+                    user_id: user_id.into(),
+                    world_name: world_name.into(),
+                    time: 0,
+                }],
+                ..Default::default()
+            },
+        )?;
+    }
+
+    assert_eq!(
+        query(
+            &test_db.db,
+            "worldNameByWorldId",
+            json!({ "worldId": "wrld_alpha" }),
+        )?,
+        "New Name"
+    );
+    assert_eq!(
+        crate::realtime::lookup_game_log_world_name(&test_db.db, "wrld_alpha")?,
+        "New Name"
+    );
+    assert_eq!(
+        query(
+            &test_db.db,
+            "userIdFromDisplayName",
+            json!({ "displayName": "Maple" }),
+        )?,
+        "usr_current"
+    );
+    assert_eq!(
+        get_user_id_from_display_name(&test_db.db, &owner, "Maple")?,
+        "usr_current"
+    );
     Ok(())
 }
 
@@ -401,5 +495,47 @@ fn activity_and_session_queries_cover_empty_and_cursor_edges() -> Result<(), cra
         json!("usr_vip")
     );
 
+    Ok(())
+}
+
+#[test]
+fn previous_instances_stay_newest_first_after_importing_an_older_log() -> Result<(), crate::Error> {
+    let test_db = test_db("local-query-previous-instances-import")?;
+    let owner = OwnerId::new("usr_test");
+    for created_at in [1778745600, 1747209600] {
+        write_batch(
+            &test_db.db,
+            &owner,
+            &GameLogWriteBatch {
+                locations: vec![GameLogLocationEntry {
+                    created_at,
+                    location: format!("wrld_alpha:{}~group(grp_alpha)", created_at),
+                    world_id: "wrld_alpha".into(),
+                    world_name: "Alpha World".into(),
+                    time: 60_000,
+                    group_name: "Group Alpha".into(),
+                }],
+                ..Default::default()
+            },
+        )?;
+    }
+    let newest_first = [1778745600, 1747209600];
+
+    let world_rows = get_previous_instances_by_world_id(&test_db.db, &owner, "wrld_alpha")?;
+    assert_eq!(
+        world_rows
+            .iter()
+            .map(|row| row.created_at)
+            .collect::<Vec<_>>(),
+        newest_first
+    );
+    let group_rows = get_previous_instances_by_group_id(&test_db.db, &owner, "grp_alpha")?;
+    assert_eq!(
+        group_rows
+            .iter()
+            .map(|row| row.created_at)
+            .collect::<Vec<_>>(),
+        newest_first
+    );
     Ok(())
 }
