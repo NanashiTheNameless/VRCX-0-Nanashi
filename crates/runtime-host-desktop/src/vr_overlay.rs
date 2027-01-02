@@ -26,6 +26,7 @@ pub struct VrOverlayRuntimeSnapshot {
 }
 
 /// Fork: live subtitles for the headset and the wrist menu.
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 pub(crate) struct VrSubtitleView {
     /// `None` while there is nothing to subtitle, which removes the surface.
     pub(crate) hud: Option<VrSubtitleHud>,

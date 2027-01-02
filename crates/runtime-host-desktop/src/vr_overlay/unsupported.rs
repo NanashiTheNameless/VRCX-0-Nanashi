@@ -27,9 +27,7 @@ impl Overlay {
 
     pub(super) fn clear_hmd_notifications(&self) {}
 
-    pub(super) fn set_subtitles(&self, view: VrSubtitleView) {
-        let VrSubtitleView { hud: _, log: _ } = view;
-    }
+    pub(super) fn set_subtitles(&self, _view: VrSubtitleView) {}
 
     pub(super) fn stop_detached(&self) {}
 
