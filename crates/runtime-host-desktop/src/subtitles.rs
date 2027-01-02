@@ -37,6 +37,8 @@ use crate::GameIsolationRuntime;
 
 mod history;
 mod local_server;
+mod queue;
+mod recognition;
 mod segmenter;
 mod settings;
 mod voices;
@@ -44,6 +46,8 @@ mod voices;
 pub use history::SubtitleLogPage;
 use history::{SubtitleHistory, PRUNE_INTERVAL};
 use local_server::LocalSpeechServer;
+use queue::SpeechQueue;
+use recognition::Recognition;
 use segmenter::PhraseSegmenter;
 use settings::{base_language, StoredSettings};
 pub use settings::{
@@ -55,9 +59,6 @@ use voices::VoiceBook;
 
 const MAX_LOG_LINES: usize = 200;
 const MAX_HUD_LINES: usize = 3;
-/// Phrases waiting for text. When the engine is slower than the talking, new
-/// phrases are skipped so subtitles stay close to live.
-const PHRASE_QUEUE: usize = 4;
 const TRANSLATION_QUEUE: usize = 16;
 const TRANSLATION_TIMEOUT: Duration = Duration::from_secs(20);
 const RETRY_AFTER: Duration = Duration::from_secs(15);
@@ -180,6 +181,44 @@ struct SubtitleLine {
 }
 
 #[derive(Default)]
+struct SubtitleLines {
+    finished: VecDeque<SubtitleLine>,
+    preview: Option<SubtitleLine>,
+}
+
+impl SubtitleLines {
+    fn visible(&self, limit: usize) -> impl Iterator<Item = &SubtitleLine> {
+        let total = self.finished.len() + usize::from(self.preview.is_some());
+        self.finished
+            .iter()
+            .chain(&self.preview)
+            .skip(total.saturating_sub(limit))
+    }
+
+    fn update_preview(&mut self, text: String, hud_until: Instant) {
+        let preview = self.preview.get_or_insert_with(|| SubtitleLine {
+            id: 0,
+            created_at: vrcx_0_core::time::now_unix_seconds(),
+            text: String::new(),
+            translation: String::new(),
+            voice: None,
+            hud_until,
+            saved_id: None,
+        });
+        preview.text = text;
+        preview.hud_until = hud_until;
+    }
+
+    fn finish(&mut self, line: SubtitleLine) {
+        self.preview = None;
+        if self.finished.len() >= MAX_LOG_LINES {
+            self.finished.pop_front();
+        }
+        self.finished.push_back(line);
+    }
+}
+
+#[derive(Default)]
 struct DownloadState {
     model: Option<&'static SpeechModel>,
     received: Arc<AtomicU64>,
@@ -196,7 +235,7 @@ struct Inner {
     isolation: GameIsolationRuntime,
     settings: Mutex<StoredSettings>,
     status: Mutex<LiveSubtitlesStatus>,
-    lines: Mutex<VecDeque<SubtitleLine>>,
+    lines: Mutex<SubtitleLines>,
     next_line: AtomicU64,
     voices: Mutex<VoiceBook>,
     voice_error: Mutex<Option<String>>,
@@ -373,7 +412,7 @@ impl LiveSubtitlesRuntime {
             (stored.settings.enabled, stored.settings.separate_voices)
         };
         if !enabled {
-            lock(&inner.lines).clear();
+            *lock(&inner.lines) = SubtitleLines::default();
         }
         if !enabled || !separate_voices {
             lock(&inner.voices).clear();
@@ -541,6 +580,7 @@ impl Inner {
     }
 
     fn set_state(&self, state: LiveSubtitlesState, message: Option<String>) {
+        lock(&self.lines).preview = None;
         *lock(&self.status) = LiveSubtitlesStatus {
             state,
             message,
@@ -615,7 +655,7 @@ impl Inner {
         let now = Instant::now();
         let lines = lock(&self.lines);
         let log = lines
-            .iter()
+            .visible(MAX_LOG_LINES)
             .map(|line| {
                 let (text, translation) =
                     settings.wrist_content.lines(&line.text, &line.translation);
@@ -628,14 +668,12 @@ impl Inner {
             })
             .collect();
         let hud = (settings.enabled && settings.hud_enabled && self.is_listening()).then(|| {
-            let recent = lines.len().saturating_sub(MAX_HUD_LINES);
             VrSubtitleHud {
                 position: settings.hud_position,
                 text_percent: settings.hud_text_percent,
                 opacity_percent: settings.hud_opacity_percent,
                 lines: lines
-                    .iter()
-                    .skip(recent)
+                    .visible(MAX_HUD_LINES)
                     .filter(|line| line.hud_until > now)
                     .map(|line| {
                         let (text, translation) =
@@ -659,36 +697,90 @@ impl Inner {
         Instant::now() + Duration::from_secs(u64::from(seconds))
     }
 
-    fn add_line(&self, text: String, voice: Option<u32>) -> u64 {
-        let id = self.next_line.fetch_add(1, Ordering::Relaxed);
-        let hud_until = self.hud_until();
-        let created_at = vrcx_0_core::time::now_unix_seconds();
-        let history = lock(&self.settings).settings.history.clone();
-        let saved_id = self.history.save(&history, &text, voice, created_at);
+    fn show_preview(&self, parts: &[SpokenPart]) {
+        if parts.is_empty() {
+            return;
+        }
+        let text = parts
+            .iter()
+            .map(|part| part.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
         {
-            let mut lines = lock(&self.lines);
-            while lines.len() >= MAX_LOG_LINES {
-                lines.pop_front();
+            let stored = lock(&self.settings);
+            let settings = &stored.settings;
+            if !settings.enabled || settings.engine != SubtitleEngine::Download {
+                return;
             }
-            lines.push_back(SubtitleLine {
-                id,
-                created_at,
-                text,
-                translation: String::new(),
-                voice,
-                hud_until,
-                saved_id,
-            });
+            let until = Instant::now() + Duration::from_secs(u64::from(settings.hud_seconds));
+            lock(&self.lines).update_preview(text, until);
         }
         self.show();
-        id
+    }
+
+    fn publish(&self, parts: &[SpokenPart]) -> Option<(u64, i64)> {
+        let stored = lock(&self.settings);
+        if !stored.settings.enabled {
+            return None;
+        }
+        let hud_until =
+            Instant::now() + Duration::from_secs(u64::from(stored.settings.hud_seconds));
+        let created_at = vrcx_0_core::time::now_unix_seconds();
+        let first_id = self
+            .next_line
+            .fetch_add(parts.len() as u64, Ordering::Relaxed);
+        let mut lines = lock(&self.lines);
+        let had_preview = lines.preview.take().is_some();
+        for (index, part) in parts.iter().enumerate() {
+            lines.finish(SubtitleLine {
+                id: first_id + index as u64,
+                created_at,
+                text: part.text.clone(),
+                translation: String::new(),
+                voice: None,
+                hud_until,
+                saved_id: None,
+            });
+        }
+        drop(lines);
+        drop(stored);
+        if had_preview || !parts.is_empty() {
+            self.show();
+        }
+        Some((first_id, created_at))
+    }
+
+    fn finish_line(&self, id: u64, text: &str, voice: Option<u32>, created_at: i64) {
+        let history = {
+            let stored = lock(&self.settings);
+            if !stored.settings.enabled {
+                return;
+            }
+            stored.settings.history.clone()
+        };
+        let saved_id = self.history.save(&history, text, voice, created_at);
+        if let Some(line) = lock(&self.lines)
+            .finished
+            .iter_mut()
+            .find(|line| line.id == id)
+        {
+            line.voice = voice;
+            line.saved_id = saved_id;
+        }
+        if voice.is_some() {
+            self.show();
+        }
     }
 
     /// Adds a translation and gives the reader the full time to read it.
     fn add_translation(&self, id: u64, translation: String) {
         let hud_until = self.hud_until();
         let mut saved_id = None;
-        if let Some(line) = lock(&self.lines).iter_mut().find(|line| line.id == id) {
+        if let Some(line) = lock(&self.lines)
+            .finished
+            .iter_mut()
+            .find(|line| line.id == id)
+        {
             line.translation.clone_from(&translation);
             line.hud_until = hud_until;
             saved_id = line.saved_id;
@@ -862,40 +954,52 @@ impl Inner {
         };
         let stop = Arc::new(AtomicBool::new(false));
         let _stop_recording = StopOnDrop(Arc::clone(&stop));
-        let (phrase_sender, mut phrases) = mpsc::channel::<Vec<f32>>(PHRASE_QUEUE);
-        let skipped = Arc::new(AtomicU64::new(0));
+        let phrases = Arc::new(SpeechQueue::default());
+        let local = server.is_some();
         let recorder = tokio::task::spawn_blocking({
-            let skipped = Arc::clone(&skipped);
-            move || record(&stop, &phrase_sender, &skipped)
+            let phrases = Arc::clone(&phrases);
+            move || record(&stop, &phrases, local)
         });
         self.set_state(LiveSubtitlesState::Listening, None);
 
         let (translation_sender, mut translations) = mpsc::channel(TRANSLATION_QUEUE);
         let write = async {
-            while let Some(phrase) = phrases.recv().await {
-                let phrase = Arc::new(phrase);
-                match client.transcribe(&phrase, VOICE_SAMPLE_RATE as u32).await {
-                    Ok(parts) => {
-                        self.set_message(None);
-                        for part in parts {
-                            let voice = match &fingerprinter {
-                                Some(fingerprinter) => {
-                                    self.identify_voice(fingerprinter, &phrase, &part).await
-                                }
-                                None => None,
-                            };
-                            let id = self.add_line(part.text.clone(), voice);
-                            if lock(&self.settings).settings.translate {
-                                let _ = translation_sender.try_send((id, part.text));
-                            }
-                        }
+            let mut recognition = Recognition::default();
+            loop {
+                let (speech, skipped) = phrases.next().await;
+                lock(&self.status).skipped_phrases = skipped;
+                let request = client.transcribe(&speech.samples, VOICE_SAMPLE_RATE as u32);
+                let parts = match recognition.recognize(&speech, request).await {
+                    Ok(parts) => parts,
+                    Err(error) => {
+                        self.set_message(Some(error.to_string()));
+                        self.publish(&[]);
+                        continue;
                     }
-                    Err(error) => self.set_message(Some(error.to_string())),
+                };
+                if !speech.finished {
+                    self.show_preview(&parts);
+                    continue;
                 }
-                lock(&self.status).skipped_phrases = skipped.load(Ordering::Relaxed) as u32;
+                self.set_message(None);
+                let Some((first_id, created_at)) = self.publish(&parts) else {
+                    continue;
+                };
+                let phrase = Arc::new(speech.samples);
+                for (index, part) in parts.into_iter().enumerate() {
+                    let id = first_id + index as u64;
+                    let voice = match &fingerprinter {
+                        Some(fingerprinter) => {
+                            self.identify_voice(fingerprinter, &phrase, &part).await
+                        }
+                        None => None,
+                    };
+                    self.finish_line(id, &part.text, voice, created_at);
+                    if lock(&self.settings).settings.translate {
+                        let _ = translation_sender.try_send((id, part.text));
+                    }
+                }
             }
-            // The recorder is gone; its result says why.
-            std::future::pending::<()>().await;
         };
         let translate = async {
             while let Some((id, text)) = translations.recv().await {
@@ -969,22 +1073,23 @@ fn sample_range(part: &SpokenPart, length: usize) -> std::ops::Range<usize> {
 /// Records VRChat and queues its phrases; runs on a blocking thread.
 fn record(
     stop: &AtomicBool,
-    phrases: &mpsc::Sender<Vec<f32>>,
-    skipped: &AtomicU64,
+    phrases: &SpeechQueue,
+    local: bool,
 ) -> std::result::Result<(), String> {
     let process_id = vrchat_process_ids()
         .into_iter()
         .next()
         .ok_or("VRChat is not running")?;
-    let mut segmenter = PhraseSegmenter::new();
+    let mut segmenter = PhraseSegmenter::new(local);
     capture_process_voice(
         process_id,
         &|| stop.load(Ordering::Acquire),
         &mut |samples| {
             for phrase in segmenter.push(samples) {
-                if phrases.try_send(phrase).is_err() {
-                    skipped.fetch_add(1, Ordering::Relaxed);
-                }
+                phrases.push(phrase);
+            }
+            if let Some(preview) = segmenter.take_preview() {
+                phrases.push(preview);
             }
         },
     )
@@ -1000,6 +1105,44 @@ mod tests {
             text: text.into(),
             source_language: source.map(Into::into),
         }
+    }
+
+    #[test]
+    fn one_live_line_is_revised_then_replaced_in_both_views() {
+        let mut lines = SubtitleLines::default();
+        let until = Instant::now() + Duration::from_secs(6);
+        let finished = |id, text: &str| SubtitleLine {
+            id,
+            created_at: 1,
+            text: text.into(),
+            translation: String::new(),
+            voice: Some(2),
+            hud_until: until,
+            saved_id: Some(id as i64),
+        };
+        lines.finish(finished(1, "first"));
+        lines.finish(finished(2, "second"));
+        lines.finish(finished(3, "third"));
+        lines.update_preview("how".into(), until);
+        lines.update_preview("how are".into(), until);
+        assert_eq!(lines.finished.len(), 3);
+        let preview = lines.preview.as_ref().unwrap();
+        assert!(preview.voice.is_none() && preview.saved_id.is_none());
+        assert_eq!(lines.visible(MAX_LOG_LINES).count(), 4);
+        assert_eq!(
+            lines
+                .visible(MAX_HUD_LINES)
+                .map(|line| line.text.as_str())
+                .collect::<Vec<_>>(),
+            ["second", "third", "how are"]
+        );
+        lines.finish(finished(4, "How are you?"));
+        assert!(lines.preview.is_none());
+        assert_eq!(lines.visible(MAX_LOG_LINES).count(), 4);
+        assert_eq!(
+            lines.visible(MAX_HUD_LINES).last().unwrap().text,
+            "How are you?"
+        );
     }
 
     #[test]

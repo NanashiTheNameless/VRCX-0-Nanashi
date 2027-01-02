@@ -4097,7 +4097,7 @@
                     "enabled": "Live subtitles",
                     "enabled_description": "Other people may not expect their words to be written down. Tell them, or only use this where it is fine.",
                     "engine": "Speech recognition",
-                    "engine_description": "Models on this PC keep the sound here. A server or online service gets the sound of every phrase.",
+                    "engine_description": "Downloaded models keep sound on this PC and update the line as people speak. Ollama and other servers receive short clips. More frequent requests may cost more.",
                     "engines": {
                         "download": "On this PC (downloaded by the app)",
                         "ollama": "Ollama",

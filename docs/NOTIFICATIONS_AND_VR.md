@@ -183,6 +183,17 @@ A menu on your wrist in VR, opened with a controller button.
 into text. The text shows in the headset and on the **Subtitles** page of the wrist menu, which
 you turn on under Wrist Overlay > Pages.
 
+With a downloaded model, the app starts recognizing speech after about 360 milliseconds.
+The newest line updates in place as more words come in. A pause ends the line. During
+continuous speech, the app finishes a line about every 3.6 seconds. Only finished lines
+get voice numbers, go to translation or enter saved history.
+
+Ollama and other servers receive separate clips. During continuous speech, the app
+looks for a word break after about 1.2 seconds and sends the clip after about 1.8 seconds
+if there is no break. Each part of the audio goes to the service only once. Services
+that charge per request or round up short clips may cost more. How soon you see the
+words also depends on how fast the model or service responds.
+
 - **What is heard**: only VRChat's own sound, while VRChat is running and Game Isolation is off.
   Your microphone and other programs are never recorded. Sound is never saved. The last 200
   lines of text stay in memory and are gone when you turn subtitles off or close the app,
@@ -238,10 +249,10 @@ you turn on under Wrist Overlay > Pages.
 - **Downloaded files** lists the models and programs on this PC with a delete button for each.
   Turning subtitles off keeps them.
 
-A line appears when someone pauses, or after about 12 seconds of talking without a pause. Loud
-music and several people talking at once make the text worse. VRChat mixes every voice into one
-sound, so subtitles never name who is speaking. If the model cannot keep up, phrases are skipped
-and the status says how many.
+Loud music and several people talking at once make the text less accurate. VRChat mixes
+every voice into one stream, so subtitles never name who is speaking. If the model cannot
+keep up, the app drops older queued phrases to catch up. The status shows how many were
+skipped. Try a smaller model if this happens often.
 
 Saved subtitles and these settings stay on this PC: neither is part of History Sync or Settings
 Sync. A data export you make yourself contains saved subtitles, but not the downloaded files. The AI Assistant can link to them but not change them.
