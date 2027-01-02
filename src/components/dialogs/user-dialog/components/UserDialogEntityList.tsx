@@ -12,6 +12,7 @@ import {
     presencePlace,
     resolveFriendPresenceLocation
 } from '@/domain/friends/presence';
+import { timeToText } from '@/lib/dateTime';
 import { useNowMs } from '@/lib/useNowMs';
 import { userStatusLabel } from '@/shared/utils/userStatus';
 import { HintTooltip } from '@/ui/hint-tooltip';
@@ -23,6 +24,7 @@ import {
     summarizeEntityRow,
     userIdForRow,
     entityDescriptionSubtitle,
+    userRowElapsedSinceMs,
     userRowSubtitle,
     worldOccupantCount
 } from '../userDialogRows';
@@ -33,6 +35,11 @@ import {
     UserGroupCard,
     type UserGroupCardMarkers
 } from './UserDialogGroupCard';
+
+// Ticks on its own so the clock never redraws the whole list.
+function ElapsedSubtitle({ sinceMs }: { sinceMs: number }) {
+    return timeToText(useNowMs() - sinceMs);
+}
 
 export function EntityList({
     rows,
@@ -52,7 +59,6 @@ export function EntityList({
     groupMarkers?: UserGroupCardMarkers;
 }) {
     const { t } = useTranslation();
-    const nowMs = useNowMs({ active: kind === 'user' });
 
     if (error) {
         return <EntityListState kind={kind} error={error} />;
@@ -96,12 +102,18 @@ export function EntityList({
                     typeof rawLabel === 'string'
                         ? rawLabel
                         : String(rawLabel ?? '');
+                const elapsedSinceMs =
+                    kind === 'user' ? userRowElapsedSinceMs(row) : null;
                 const subtitle =
-                    kind === 'user'
-                        ? userRowSubtitle(row, nowMs, t)
-                        : kind === 'world'
-                          ? ''
-                          : entityDescriptionSubtitle(row.description, label);
+                    elapsedSinceMs !== null ? (
+                        <ElapsedSubtitle sinceMs={elapsedSinceMs} />
+                    ) : kind === 'user' ? (
+                        userRowSubtitle(row, t)
+                    ) : kind === 'world' ? (
+                        ''
+                    ) : (
+                        entityDescriptionSubtitle(row.description, label)
+                    );
                 const occupants =
                     kind === 'world' ? worldOccupantCount(row) : 0;
                 const userId = kind === 'user' ? userIdForRow(row) : '';

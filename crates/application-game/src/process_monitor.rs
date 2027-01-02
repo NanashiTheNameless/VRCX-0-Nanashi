@@ -173,6 +173,7 @@ impl ProcessMonitor {
         self.shared.started.store(false, Ordering::Release);
         if let Ok(mut handle) = self.handle.lock() {
             if let Some(handle) = handle.take() {
+                handle.thread().unpark();
                 let _ = handle.join();
             }
         }

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useNowMs } from '@/lib/useNowMs';
 import { cn } from '@/lib/utils';
 import { commands } from '@/platform/tauri/bindings';
 import { openExternalLink } from '@/services/shellIntegrationService';
@@ -12,7 +13,6 @@ import { useRuntimeStore } from '@/state/runtimeStore';
 import { realtimeRecoveryLabel } from './realtimeRecovery';
 import { formatStatusDate } from './statusBarFormat';
 import { StatusSegment } from './StatusBarParts';
-import { useStatusNowMs } from './statusBarTicker';
 
 export function ServersSegment() {
     const { t } = useTranslation();
@@ -111,9 +111,9 @@ export function RealtimeConnectionSegment() {
     );
     const showRecovery = interrupted && !websocketConnected;
     const retryAtMs = retryAt ? parseAbsoluteDateMs(retryAt) : Number.NaN;
-    const nowMs = useStatusNowMs(
-        showRecovery && retryWaiting && Number.isFinite(retryAtMs)
-    );
+    const nowMs = useNowMs({
+        active: showRecovery && retryWaiting && Number.isFinite(retryAtMs)
+    });
     const canRetryNow = showRecovery && retryWaiting;
 
     const recovery = showRecovery

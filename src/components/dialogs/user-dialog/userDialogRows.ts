@@ -363,14 +363,10 @@ export function resolveStatusStateText(
     return stateLabel;
 }
 
-export function userRowSubtitle(
-    row: UserDialogRow,
-    nowMs: number,
-    t: TranslateFn
-) {
-    const explicit = row?.$subtitle || row?.subtitle;
-    if (explicit) {
-        return explicit;
+/** When a row's subtitle is a running time, the moment it counts from. */
+export function userRowElapsedSinceMs(row: UserDialogRow): number | null {
+    if (row?.$subtitle || row?.subtitle) {
+        return null;
     }
     const joinedAt = normalizedText(
         row?.$location_at ||
@@ -380,10 +376,16 @@ export function userRowSubtitle(
             row?.createdAt
     );
     const timestamp = joinedAt ? parseAbsoluteDateMs(joinedAt) : Number.NaN;
-    if (!Number.isNaN(timestamp) && Number.isFinite(nowMs)) {
-        return timeToText(nowMs - timestamp);
-    }
-    return row?.statusDescription || userStatusLabel(row, t);
+    return Number.isNaN(timestamp) ? null : timestamp;
+}
+
+export function userRowSubtitle(row: UserDialogRow, t: TranslateFn) {
+    return (
+        row?.$subtitle ||
+        row?.subtitle ||
+        row?.statusDescription ||
+        userStatusLabel(row, t)
+    );
 }
 
 export { resolveTabValue } from './userDialogTabs';

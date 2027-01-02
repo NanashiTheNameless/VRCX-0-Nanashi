@@ -189,7 +189,9 @@ jobs:
               with:
                   components: ${{ runner.os == 'macOS' && 'clippy' || '' }}
                   target: ${{ matrix.rust_target }}
-                  cache-key: desktop${{ matrix.rust_target && format('-{0}', matrix.rust_target) || '' }}
+                  # GitHub allows 10 GB of caches per repository, and the
+                  # nightly package caches need most of it.
+                  cache-key: ${{ runner.os != 'Windows' && !matrix.rust_target && 'desktop' || '' }}
             - run: mkdir -p dist && printf '<!doctype html><html><body></body></html>' > dist/index.html
             - name: Build Tauri crate
               env:
@@ -257,9 +259,8 @@ jobs:
             - uses: actions/setup-node@v7
               with:
                   node-version: 26.x
+            # Not cached, to leave room for the nightly package caches.
             - uses: ./.github/actions/setup-rust
-              with:
-                  cache-key: tests
             - env:
                   RUST_TEST_ARGS: ${{ matrix.rust_test_args }}
               run: npm run rust:test:ci -- $RUST_TEST_ARGS

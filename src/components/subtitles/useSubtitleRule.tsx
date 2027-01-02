@@ -29,9 +29,10 @@ type RuleTarget = {
     label: string;
 };
 
-/** Fork: a subtitle keeping rule for this user, group or world. Only shown
- * while subtitles are saved. */
-export function SubtitleRuleButton({ kind, id, label }: RuleTarget) {
+/** Fork: a subtitle keeping rule for this user, group or world, opened from a
+ * dialog's action menu. `menuLabel` is null while subtitles are not saved.
+ * Render `dialog` outside the menu, which unmounts its items when it closes. */
+export function useSubtitleRule({ kind, id, label }: RuleTarget) {
     const { t } = useTranslation();
     const [saving, setSaving] = useState(false);
     const [rule, setRule] = useState<SubtitleHistoryRule | null>(null);
@@ -46,6 +47,9 @@ export function SubtitleRuleButton({ kind, id, label }: RuleTarget) {
         setSaving(false);
         setRule(null);
         setOpen(false);
+        if (!id) {
+            return undefined;
+        }
         async function load() {
             try {
                 const view = await commands.appLiveSubtitlesGet();
@@ -66,10 +70,6 @@ export function SubtitleRuleButton({ kind, id, label }: RuleTarget) {
             active = false;
         };
     }, [kind, id]);
-
-    if (!saving) {
-        return null;
-    }
 
     async function save(next: SubtitleHistoryRule | null) {
         setBusy(true);
@@ -101,23 +101,18 @@ export function SubtitleRuleButton({ kind, id, label }: RuleTarget) {
         }
     }
 
-    return (
-        <>
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-pressed={rule !== null}
-                onClick={() => {
-                    const saved = rule?.keepHours;
-                    setKeepHours(
-                        saved === undefined ? DEFAULT_KEEP_HOURS : saved
-                    );
-                    setOpen(true);
-                }}
-            >
-                {t(`${P}.${rule ? 'rule_edit_here' : 'rule_add_here'}`)}
-            </Button>
+    function openDialog() {
+        const saved = rule?.keepHours;
+        setKeepHours(saved === undefined ? DEFAULT_KEEP_HOURS : saved);
+        setOpen(true);
+    }
+
+    return {
+        menuLabel: saving
+            ? t(`${P}.${rule ? 'rule_edit_here' : 'rule_add_here'}`)
+            : null,
+        openDialog,
+        dialog: saving ? (
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent>
                     <DialogHeader>
@@ -156,6 +151,6 @@ export function SubtitleRuleButton({ kind, id, label }: RuleTarget) {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
-        </>
-    );
+        ) : null
+    };
 }

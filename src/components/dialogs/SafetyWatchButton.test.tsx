@@ -38,20 +38,20 @@ afterEach(cleanup);
 it('flags and unflags an avatar with its exact ID and name', async () => {
     render(<SafetyWatchButton kind="avatar" id="avtr_test" label="Avatar" />);
     await waitFor(() =>
-        expect((screen.getByText('watch') as HTMLButtonElement).disabled).toBe(
-            false
-        )
+        expect(
+            (screen.getByLabelText('watch') as HTMLButtonElement).disabled
+        ).toBe(false)
     );
-    fireEvent.click(screen.getByText('watch'));
-    await screen.findByText('unwatch');
+    fireEvent.click(screen.getByLabelText('watch'));
+    await screen.findByLabelText('unwatch');
     expect(mocks.set).toHaveBeenLastCalledWith(
         'avatar',
         'avtr_test',
         'Avatar',
         true
     );
-    fireEvent.click(screen.getByText('unwatch'));
-    await screen.findByText('watch');
+    fireEvent.click(screen.getByLabelText('unwatch'));
+    await screen.findByLabelText('watch');
     expect(mocks.set).toHaveBeenLastCalledWith(
         'avatar',
         'avtr_test',
@@ -69,11 +69,11 @@ it('keeps the original watch state after a failed write', async () => {
     mocks.set.mockRejectedValue(new Error('Disk error'));
     render(<SafetyWatchButton kind="group" id="grp_test" label="Group" />);
     await waitFor(() =>
-        expect((screen.getByText('watch') as HTMLButtonElement).disabled).toBe(
-            false
-        )
+        expect(
+            (screen.getByLabelText('watch') as HTMLButtonElement).disabled
+        ).toBe(false)
     );
-    fireEvent.click(screen.getByText('watch'));
+    fireEvent.click(screen.getByLabelText('watch'));
     await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
-    expect(screen.queryByText('unwatch')).toBeNull();
+    expect(screen.queryByLabelText('unwatch')).toBeNull();
 });

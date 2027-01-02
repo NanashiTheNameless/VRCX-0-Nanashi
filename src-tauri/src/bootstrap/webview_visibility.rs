@@ -40,9 +40,14 @@ pub(crate) fn attach(window: &tauri::WebviewWindow) {
 }
 
 mod platform {
+    use std::cell::Cell;
     use std::sync::OnceLock;
 
-    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Controller, ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows_core::Interface;
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -56,14 +61,50 @@ mod platform {
 
     struct VisibilitySync {
         controller: ICoreWebView2Controller,
+        low_memory: Cell<bool>,
     }
 
     impl VisibilitySync {
         fn apply(&self, visible: bool) {
+            if visible {
+                self.set_low_memory(false);
+            }
             // SAFETY: the controller is a live COM interface owned by this subclass and is only
             // touched on the window's UI thread.
             if let Err(error) = unsafe { self.controller.SetIsVisible(visible) } {
                 tracing::warn!(?error, visible, "failed to set webview visibility");
+                return;
+            }
+            if !visible {
+                self.set_low_memory(true);
+            }
+        }
+
+        /// Lets WebView2 give memory back while nobody sees the page. Scripts
+        /// keep running. Runtimes without this interface are left alone.
+        fn set_low_memory(&self, low: bool) {
+            // Every resize step lands here, so skip calls that change nothing.
+            if self.low_memory.get() == low {
+                return;
+            }
+            let level = if low {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+            } else {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+            };
+            // SAFETY: as in `apply`, a live COM interface used on the window's UI thread.
+            let Ok(webview) = (unsafe { self.controller.CoreWebView2() }) else {
+                return;
+            };
+            let Ok(webview) = webview.cast::<ICoreWebView2_19>() else {
+                return;
+            };
+            // SAFETY: same as above.
+            match unsafe { webview.SetMemoryUsageTargetLevel(level) } {
+                Ok(()) => self.low_memory.set(low),
+                Err(error) => {
+                    tracing::warn!(?error, low, "failed to set the webview memory target");
+                }
             }
         }
     }
@@ -98,7 +139,10 @@ mod platform {
 
     pub(super) fn attach(hwnd: isize, controller: ICoreWebView2Controller) {
         let hwnd = hwnd as HWND;
-        let sync = Box::new(VisibilitySync { controller });
+        let sync = Box::new(VisibilitySync {
+            controller,
+            low_memory: Cell::new(false),
+        });
         let (minimized, visible) = window_state(hwnd);
         sync.apply(visible && !minimized);
         let data = Box::into_raw(sync);

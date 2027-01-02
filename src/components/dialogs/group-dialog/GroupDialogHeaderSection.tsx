@@ -3,6 +3,7 @@ import {
     BellIcon,
     BellOffIcon,
     CalendarPlusIcon,
+    CaptionsIcon,
     CopyIcon,
     CrownIcon,
     ExternalLinkIcon,
@@ -32,7 +33,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { SubtitleRuleButton } from '@/components/subtitles/SubtitleRuleButton';
+import { useSubtitleRule } from '@/components/subtitles/useSubtitleRule';
 import type { GroupProfileRecord } from '@/domain/entities/group';
 import { userFacingErrorMessage } from '@/lib/errorDisplay';
 import type { GroupMemberVisibility } from '@/platform/tauri/bindings';
@@ -245,6 +246,11 @@ export function GroupDialogHeaderSection({
                     variant: isRepresenting ? 'secondary' : 'outline'
                 };
     const PrimaryIcon = primaryAction.icon;
+    const subtitleRule = useSubtitleRule({
+        kind: 'group',
+        id: group.id ?? '',
+        label: group.name || ''
+    });
 
     const groupLinks = Array.isArray(group.links) ? group.links : [];
     const notableJoinState = Boolean(joinState) && joinState !== 'open';
@@ -331,11 +337,16 @@ export function GroupDialogHeaderSection({
                     </span>
                 ) : null}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
                 <Button
                     type="button"
                     size="lg"
-                    className="min-w-0 flex-1"
+                    // Only the short join label fits beside the icon buttons.
+                    className={
+                        isMember || memberStatus === 'requested'
+                            ? 'min-w-0 basis-full'
+                            : 'min-w-0 flex-1'
+                    }
                     variant={primaryAction.variant}
                     disabled={primaryAction.disabled}
                     onClick={primaryAction.onClick}
@@ -351,13 +362,9 @@ export function GroupDialogHeaderSection({
                             id={group.id}
                             label={group.name || ''}
                         />
-                        <SubtitleRuleButton
-                            kind="group"
-                            id={group.id}
-                            label={group.name || ''}
-                        />
                     </>
                 ) : null}
+                {subtitleRule.dialog}
                 <EntityActionDropdown busy={actionStatus !== 'idle'}>
                     <EntityActionItem
                         icon={RefreshCwIcon}
@@ -366,6 +373,14 @@ export function GroupDialogHeaderSection({
                     >
                         {t('common.actions.refresh')}
                     </EntityActionItem>
+                    {subtitleRule.menuLabel ? (
+                        <EntityActionItem
+                            icon={CaptionsIcon}
+                            onClick={subtitleRule.openDialog}
+                        >
+                            {subtitleRule.menuLabel}
+                        </EntityActionItem>
+                    ) : null}
                     {groupUrl ? (
                         <>
                             <EntityActionItem

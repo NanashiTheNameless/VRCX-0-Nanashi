@@ -4,6 +4,7 @@ use super::{
     AppLauncherStopPolicy, Command, HashSet, Inner, Path, Pid, ProcessesToUpdate, System,
     SystemTime, UNIX_EPOCH,
 };
+use crate::process_status::process_list_refresh_kind;
 
 const UNTRACKED_CLOSE_PROCESS_DENYLIST: &[&str] = &["steam", "steam.sh"];
 
@@ -374,7 +375,7 @@ fn is_process_name_running(name: &str) -> bool {
         return false;
     }
     let mut sys = System::new().expect("sysinfo supports this platform");
-    sys.refresh_processes(ProcessesToUpdate::All, true);
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, process_list_refresh_kind());
     sys.processes()
         .values()
         .any(|process| normalize_process_name(&process.name().to_string_lossy()) == expected)
@@ -393,7 +394,11 @@ pub(super) fn refresh_runs(inner: &mut Inner) {
     let mut system =
         has_running_process.then(|| System::new().expect("sysinfo supports this platform"));
     if let Some(system) = system.as_mut() {
-        system.refresh_processes(ProcessesToUpdate::All, true);
+        system.refresh_processes_specifics(
+            ProcessesToUpdate::All,
+            true,
+            process_list_refresh_kind(),
+        );
     }
     if let Some(session) = inner.active_session.as_mut() {
         for run in &mut session.runs {
@@ -427,7 +432,7 @@ fn refresh_run_tracking(run: &mut AppLauncherRun) {
         return;
     }
     let mut system = System::new().expect("sysinfo supports this platform");
-    system.refresh_processes(ProcessesToUpdate::All, true);
+    system.refresh_processes_specifics(ProcessesToUpdate::All, true, process_list_refresh_kind());
     refresh_run_tracking_with_system(run, &system);
 }
 

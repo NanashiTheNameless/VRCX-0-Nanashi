@@ -164,6 +164,11 @@ opt-level = "s"
 panic = "abort"
 strip = true
 
+# Proc macros and build tools only run while building; unoptimized, Tauri's
+# brotli compression of the frontend alone takes about twice as long.
+[profile.release.build-override]
+opt-level = 3
+
 # The binary stays size-optimized, but CPU-bound hot paths get full
 # optimization: VR overlay software rendering and text shaping, VRChat API
 # JSON, image decoding/resizing, and SQLite. Only these crates rebuild at -O3,

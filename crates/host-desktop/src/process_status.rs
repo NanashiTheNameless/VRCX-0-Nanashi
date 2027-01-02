@@ -19,6 +19,12 @@ pub struct VrcProcessStatus {
     pub is_steamvr_running: bool,
 }
 
+/// Enough to read process names, parents and start times. sysinfo also walks
+/// every thread of every process on Linux unless told not to.
+pub(crate) fn process_list_refresh_kind() -> ProcessRefreshKind {
+    ProcessRefreshKind::nothing().without_tasks()
+}
+
 pub struct ProcessStatusDetector {
     sys: System,
     #[cfg(windows)]
@@ -47,7 +53,7 @@ impl ProcessStatusDetector {
             self.sys.refresh_processes_specifics(
                 ProcessesToUpdate::All,
                 true,
-                ProcessRefreshKind::nothing(),
+                process_list_refresh_kind(),
             );
             self.process_handles.update_from_processes(
                 self.sys
@@ -63,7 +69,7 @@ impl ProcessStatusDetector {
             self.sys.refresh_processes_specifics(
                 ProcessesToUpdate::All,
                 true,
-                ProcessRefreshKind::nothing(),
+                process_list_refresh_kind(),
             );
             let mut status = detect_process_status_from_names(
                 self.sys
@@ -107,7 +113,7 @@ impl ProcessStatusDetector {
             self.sys.refresh_processes_specifics(
                 ProcessesToUpdate::All,
                 true,
-                ProcessRefreshKind::nothing(),
+                process_list_refresh_kind(),
             );
             detect_process_status_from_names(
                 self.sys
@@ -309,7 +315,7 @@ pub fn vrchat_process_ids() -> Vec<u32> {
 
     #[cfg(not(target_os = "macos"))]
     {
-        sys.refresh_processes(ProcessesToUpdate::All, true);
+        sys.refresh_processes_specifics(ProcessesToUpdate::All, true, process_list_refresh_kind());
         sys.processes()
             .values()
             .filter(|process| is_vrchat_process_name(&process.name().to_string_lossy()))
@@ -631,7 +637,7 @@ fn select_linux_vrchat_process_id(
 
 pub fn detect_legacy_vrcx_running() -> bool {
     let mut sys = System::new().expect("sysinfo supports this platform");
-    sys.refresh_processes(ProcessesToUpdate::All, true);
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, process_list_refresh_kind());
     sys.processes()
         .values()
         .any(|process| is_legacy_vrcx_process_name(&process.name().to_string_lossy()))
@@ -639,8 +645,13 @@ pub fn detect_legacy_vrcx_running() -> bool {
 
 pub fn is_process_running(pid: u32) -> bool {
     let mut sys = System::new().expect("sysinfo supports this platform");
-    sys.refresh_processes(ProcessesToUpdate::All, true);
-    sys.process(Pid::from_u32(pid)).is_some()
+    let pid = Pid::from_u32(pid);
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[pid]),
+        true,
+        process_list_refresh_kind(),
+    );
+    sys.process(pid).is_some()
 }
 
 fn is_legacy_vrcx_process_name(name: &str) -> bool {

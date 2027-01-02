@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { instanceLocationKey } from '@/domain/presence/instancePresence';
 import { formatDateFilter } from '@/lib/dateTime';
-import { useNowMs } from '@/lib/useNowMs';
+import { useMinuteNowMs } from '@/lib/useMinuteNowMs';
 import { cn } from '@/lib/utils';
 import { HOUR_MS, MINUTE_MS } from '@/shared/constants/time';
 import { useInstanceJoinHistoryStore } from '@/state/instanceJoinHistoryStore';
@@ -20,7 +20,7 @@ function VisitedAgoBadge({
     className?: string;
 }) {
     const { t } = useTranslation();
-    const nowMs = useNowMs();
+    const nowMs = useMinuteNowMs();
     const elapsedMs = Math.max(0, nowMs - lastJoinedAtMs);
 
     if (elapsedMs > VISITED_BADGE_TTL_MS) {

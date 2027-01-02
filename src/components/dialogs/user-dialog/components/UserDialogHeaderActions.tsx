@@ -1,5 +1,6 @@
 import {
     BanIcon,
+    CaptionsIcon,
     EyeIcon,
     EyeOffIcon,
     FlagIcon,
@@ -36,7 +37,7 @@ import {
     UserBadgeCreateDialog
 } from '@/components/badges/UserBadgeMenu';
 import { FavoriteActionSub } from '@/components/favorites/FavoriteActionMenu';
-import { SubtitleRuleButton } from '@/components/subtitles/SubtitleRuleButton';
+import { useSubtitleRule } from '@/components/subtitles/useSubtitleRule';
 
 import {
     EntityActionDropdown,
@@ -155,17 +156,16 @@ export function UserDialogHeaderActions({
     const hasAvatarOverride =
         avatarOverrideState.hideAvatar || avatarOverrideState.showAvatar;
     const [createBadgeOpen, setCreateBadgeOpen] = useState(false);
+    const subtitleRule = useSubtitleRule({
+        kind: 'user',
+        id: isCurrentUser ? '' : (profile.id ?? ''),
+        label: profile.displayName ?? ''
+    });
 
     return (
         <>
             <SafetySourceBadge kind="user" id={profile.id ?? ''} />
-            {profile.id && !isCurrentUser ? (
-                <SubtitleRuleButton
-                    kind="user"
-                    id={profile.id}
-                    label={profile.displayName ?? ''}
-                />
-            ) : null}
+            {subtitleRule.dialog}
             <EntityActionDropdown
                 busy={isBusy}
                 dangerous={moderationState.block}
@@ -196,6 +196,14 @@ export function UserDialogHeaderActions({
                 <EntityActionItem icon={NotebookPenIcon} onClick={onEditMemo}>
                     {t('dialog.user.actions.edit_note_memo')}
                 </EntityActionItem>
+                {subtitleRule.menuLabel ? (
+                    <EntityActionItem
+                        icon={CaptionsIcon}
+                        onClick={subtitleRule.openDialog}
+                    >
+                        {subtitleRule.menuLabel}
+                    </EntityActionItem>
+                ) : null}
                 <UserBadgeActionSub
                     userId={profile.id ?? ''}
                     onCreateBadge={() => setCreateBadgeOpen(true)}

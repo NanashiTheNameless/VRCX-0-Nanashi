@@ -239,8 +239,8 @@ words also depends on how fast the model or service responds.
       type such as Public. A matching rule replaces **Keep for**. When several match, the longest
       one counts, but **Do not save** always wins. To save only what a rule matches, set
       **Keep for** to Do not save.
-    - While saving is on, the user, group and world dialogs have a **Subtitle rule** button that
-      adds, changes or removes the rule for that user, group or world.
+    - While saving is on, the `...` menus of the user, group and world dialogs have a
+      **Subtitle rule** item that adds, changes or removes the rule for that user, group or world.
     - Changes also apply to lines that are already saved, so a shorter time or a new rule can
       delete some; the app asks first. Lines that have run out are deleted while the app runs, also
       while saving is off.

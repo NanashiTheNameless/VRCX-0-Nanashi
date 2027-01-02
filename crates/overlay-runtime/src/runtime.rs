@@ -304,8 +304,12 @@ impl VrOverlayRuntime {
             let mut next_animation: Option<Instant> = None;
             while !stop_token.is_stop_requested() {
                 let observed_sequence = refresh_wake_sequence;
-                let mut wait = WRIST_STATE_POLL_INTERVAL
-                    .min(next_refresh.saturating_duration_since(Instant::now()));
+                let mut wait = next_refresh.saturating_duration_since(Instant::now());
+                // Nothing can be shown or pressed while the overlay is stopped,
+                // and starting it wakes this loop.
+                if runtime.running_mirror.load(Ordering::Acquire) {
+                    wait = wait.min(WRIST_STATE_POLL_INTERVAL);
+                }
                 if let Some(next_animation) = next_animation {
                     wait = wait.min(next_animation.saturating_duration_since(Instant::now()));
                 }

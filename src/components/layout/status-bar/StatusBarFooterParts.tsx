@@ -1,6 +1,6 @@
+import { useNowMs } from '@/lib/useNowMs';
 import { parseAbsoluteDateMs } from '@/shared/utils/displayTimeZone';
 
-import { useStatusNowMs } from './statusBarTicker';
 import type { DurationValueProps, StatusBarNowPlaying } from './statusBarTypes';
 
 export function DurationValue({
@@ -10,7 +10,7 @@ export function DurationValue({
 }: DurationValueProps) {
     const enabled =
         active === true && Number.isFinite(startAtMs) && startAtMs > 0;
-    const nowMs = useStatusNowMs(enabled);
+    const nowMs = useNowMs({ active: enabled });
 
     if (!enabled) {
         return '-';
@@ -26,7 +26,7 @@ export function AppUptimeValue({
     formatter: (ms: number) => string;
     startedAtMs: number;
 }) {
-    const nowMs = useStatusNowMs(true);
+    const nowMs = useNowMs();
     return formatter(nowMs - startedAtMs);
 }
 
@@ -37,7 +37,7 @@ export function ClockValue({
     formatter: (nowMs: number, offset: number) => string;
     offset: number;
 }) {
-    const nowMs = useStatusNowMs(true);
+    const nowMs = useNowMs();
     return formatter(nowMs, offset);
 }
 
@@ -51,7 +51,7 @@ export function NowPlayingProgress({
     const lengthSeconds = nowPlaying.length ?? 0;
     const hasLength = lengthSeconds > 0;
     const running = !nowPlaying.paused && Boolean(nowPlaying.startedAt);
-    const nowMs = useStatusNowMs(hasLength && running);
+    const nowMs = useNowMs({ active: hasLength && running });
     if (!hasLength) {
         return null;
     }

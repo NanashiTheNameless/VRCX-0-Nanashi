@@ -147,6 +147,7 @@ impl LogWatcher {
         self.inner.started.store(false, Ordering::Release);
         if let Ok(mut handle) = self.inner.handle.lock() {
             if let Some(handle) = handle.take() {
+                handle.thread().unpark();
                 let _ = handle.join();
             }
         }

@@ -1,5 +1,6 @@
 import {
     ArmchairIcon,
+    CaptionsIcon,
     CopyIcon,
     DatabaseIcon,
     DownloadIcon,
@@ -28,7 +29,7 @@ import { useTranslation } from 'react-i18next';
 
 import { FavoriteActionMenu } from '@/components/favorites/FavoriteActionMenu';
 import { FadeInImage } from '@/components/media/FadeInImage';
-import { SubtitleRuleButton } from '@/components/subtitles/SubtitleRuleButton';
+import { useSubtitleRule } from '@/components/subtitles/useSubtitleRule';
 import { TranslatableText } from '@/components/translation/TranslatableText';
 import type { WorldProfileRecord } from '@/domain/entities/world';
 import { formatDateTime } from '@/lib/dateTime';
@@ -292,6 +293,11 @@ function WorldOverviewActions({
     const newInstanceFollowUpLabelKey = canOpenInstanceInGame
         ? 'dialog.world.actions.new_instance_and_open_ingame'
         : 'dialog.world.actions.new_instance_and_self_invite';
+    const subtitleRule = useSubtitleRule({
+        kind: 'world',
+        id: world.id,
+        label: world.name || ''
+    });
 
     return (
         <div className="flex flex-wrap items-center gap-2">
@@ -313,13 +319,7 @@ function WorldOverviewActions({
                 entity={world}
                 iconOnly
             />
-            {world.id ? (
-                <SubtitleRuleButton
-                    kind="world"
-                    id={world.id}
-                    label={world.name || ''}
-                />
-            ) : null}
+            {subtitleRule.dialog}
             <EntityActionDropdown busy={actionStatus !== 'idle'}>
                 <EntityActionItem
                     icon={RefreshCwIcon}
@@ -362,6 +362,14 @@ function WorldOverviewActions({
                     {t('dialog.world.actions.show_previous_instances')}
                 </EntityActionItem>
                 {world.id ? <WorldRatingMenuItems worldId={world.id} /> : null}
+                {subtitleRule.menuLabel ? (
+                    <EntityActionItem
+                        icon={CaptionsIcon}
+                        onClick={subtitleRule.openDialog}
+                    >
+                        {subtitleRule.menuLabel}
+                    </EntityActionItem>
+                ) : null}
                 {canManageWorld ? (
                     <>
                         <EntityActionSeparator />

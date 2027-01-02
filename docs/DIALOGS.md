@@ -100,8 +100,12 @@ back preserves their controls and scroll position. Hidden tabs catch up when you
 - Copy the user ID, VRChat URL, display name, or open **Show Discord Connections** and
   **Show Mutual Friends**.
 
-While [live subtitles](NOTIFICATIONS_AND_VR.md#live-subtitles) are saved, the headers of the user,
-world and group dialogs have a **Subtitle rule** button that sets how long their lines are kept.
+While [live subtitles](NOTIFICATIONS_AND_VR.md#live-subtitles) are saved, the `...` menus of the
+user, world and group dialogs have a **Subtitle rule** item that sets how long their lines are kept.
+It reads **Edit subtitle rule** when a rule exists. Your own user dialog does not have it.
+
+Group and avatar headers have a **Watch** button (eye icon) that adds them to your safety
+watchlist. It changes to **Stop watching** (crossed-out eye) while they are watched.
 
 The developer's own user dialog always uses a black, white and red color scheme.
 

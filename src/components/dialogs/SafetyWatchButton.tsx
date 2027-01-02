@@ -1,8 +1,10 @@
+import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { commands } from '@/platform/tauri/bindings';
 import { toast } from '@/services/toastService';
+import { HintTooltip } from '@/ui/hint-tooltip';
 import { Button } from '@/ui/shadcn/button';
 
 export function SafetyWatchButton({
@@ -55,17 +57,23 @@ export function SafetyWatchButton({
             setBusy(false);
         }
     }
+    const actionLabel = t(
+        `view.settings.safety.${enabled ? 'unwatch' : 'watch'}`
+    );
     return (
         <>
-            <Button
-                variant="outline"
-                size="sm"
-                disabled={enabled === null || busy}
-                aria-pressed={enabled === true}
-                onClick={() => void toggle()}
-            >
-                {t(`view.settings.safety.${enabled ? 'unwatch' : 'watch'}`)}
-            </Button>
+            <HintTooltip label={actionLabel}>
+                <Button
+                    type="button"
+                    variant={enabled ? 'secondary' : 'outline'}
+                    size="icon-lg"
+                    disabled={enabled === null || busy}
+                    aria-pressed={enabled === true}
+                    onClick={() => void toggle()}
+                >
+                    {enabled ? <EyeOffIcon /> : <EyeIcon />}
+                </Button>
+            </HintTooltip>
             <SafetySourceBadge kind={kind} id={id} />
         </>
     );
