@@ -244,7 +244,7 @@ jobs:
                       rust_test_args: --features vrcx-0-vr-overlay/slint-ui
                     - label: Windows
                       os: windows-latest
-                      rust_test_args: ''
+                      rust_test_args: --features vrcx-0-overlay-runtime/steamvr-overlay,vrcx-0-overlay-runtime/openxr-overlay
                     - label: macOS
                       os: macos-latest
                       rust_test_args: --exclude vrcx-0-overlay-runtime

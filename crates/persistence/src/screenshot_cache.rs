@@ -11,6 +11,7 @@ use vrcx_0_core::screenshots::{
 };
 use vrcx_0_core::time::now_unix_seconds;
 
+use crate::database::functions::register_functions;
 use crate::{Error, Result};
 
 const TAKEN_BY: &str = "(CASE WHEN json_valid(metadata_json)
@@ -109,54 +110,6 @@ impl MetadataCacheDb {
             }
             result => result,
         }
-    }
-
-    pub fn is_cached(&self, file_path: &str) -> bool {
-        let conn = self.inner.conn.lock().unwrap();
-        conn.query_row(
-            "SELECT 1 FROM cache WHERE file_path = ?1 LIMIT 1",
-            [file_path],
-            |_| Ok(()),
-        )
-        .is_ok()
-    }
-
-    pub fn get_metadata(&self, file_path: &str) -> Option<String> {
-        let conn = self.inner.conn.lock().unwrap();
-        conn.query_row(
-            "SELECT metadata FROM cache WHERE file_path = ?1 LIMIT 1",
-            [file_path],
-            |row| row.get::<_, Option<String>>(0),
-        )
-        .ok()
-        .flatten()
-    }
-
-    pub fn bulk_add(&self, entries: &[(String, Option<String>)]) -> Result<()> {
-        self.with_conn(|conn| {
-        let tx = conn.unchecked_transaction().map_err(|error| {
-            Error::sqlite_with_context("start screenshot metadata cache transaction", error)
-        })?;
-        {
-            let mut stmt = tx
-                .prepare(
-                    "INSERT OR IGNORE INTO cache (file_path, metadata, cached_at) VALUES (?1, ?2, ?3)",
-                )
-                .map_err(|error| {
-                    Error::sqlite_with_context("prepare screenshot metadata cache insert", error)
-                })?;
-            let now = now_unix_seconds();
-            for (path, meta) in entries {
-                stmt.execute(rusqlite::params![path, meta.as_deref(), now])
-                    .map_err(|error| {
-                        Error::sqlite_with_context("insert screenshot metadata cache row", error)
-                    })?;
-            }
-        }
-        tx.commit().map_err(|error| {
-            Error::sqlite_with_context("commit screenshot metadata cache transaction", error)
-        })
-        })
     }
 
     pub fn scan_status(&self) -> ScreenshotLibraryScanStatus {
@@ -978,7 +931,7 @@ impl MetadataCacheDb {
 fn open_cache_connection(db_path: &Path) -> Result<Connection> {
     let mut conn = Connection::open(db_path)
         .map_err(|error| Error::sqlite_with_context("open cache db", error))?;
-    filter::register_functions(&conn)?;
+    register_functions(&conn)?;
     conn.execute_batch(
         "PRAGMA locking_mode=NORMAL;
          PRAGMA busy_timeout=5000;

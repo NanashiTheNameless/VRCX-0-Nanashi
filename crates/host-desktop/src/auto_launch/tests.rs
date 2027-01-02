@@ -325,18 +325,6 @@ fn app_launcher_always_policy_does_not_skip_existing_process() {
 }
 
 #[test]
-fn app_launcher_stop_pids_merge_root_pid_with_tracked_pids() {
-    let mut run = new_run("run", &local_entry("local"), false);
-    run.root_pid = Some(42);
-    run.tracked_pids = vec![10, 42, 99];
-    assert_eq!(tracked_stop_pids(&run), vec![10, 42, 99]);
-
-    run.root_pid = Some(7);
-    run.tracked_pids = vec![99, 10];
-    assert_eq!(tracked_stop_pids(&run), vec![7, 10, 99]);
-}
-
-#[test]
 fn app_launcher_shell_launch_skips_reused_shell_process() {
     assert!(shell_launch_pid_is_trackable("Tool.exe", 1_000, 1_000));
     assert!(shell_launch_pid_is_trackable("Tool.exe", 999, 1_000));
@@ -466,6 +454,45 @@ fn app_launcher_editing_entry_preserves_old_run_tracking_while_starting_new_conf
     assert_eq!(runs[0].root_pid, Some(pid));
     assert!(runs[0].tracked_pids.contains(&pid));
     assert_eq!(runs[1].target, "C:\\Tools\\Edited.exe");
+}
+
+fn exited_process_id() -> u32 {
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .arg("--list")
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    child.wait().unwrap();
+    child.id()
+}
+
+#[test]
+fn app_launcher_does_not_stop_the_pid_of_an_exited_root_process() {
+    let exited = exited_process_id();
+    let mut run = new_run("run", &local_entry("local"), false);
+    run.status = AppLauncherRunStatus::Running;
+    run.root_pid = Some(exited);
+    run.tracked_pids = vec![exited, std::process::id()];
+
+    refresh_run_tracking(&mut run);
+
+    assert_eq!(run.status, AppLauncherRunStatus::Running);
+    assert!(run.tracked_pids.contains(&std::process::id()));
+    assert!(!run.tracked_pids.contains(&exited));
+}
+
+#[test]
+fn app_launcher_has_nothing_to_stop_after_the_app_was_closed() {
+    let exited = exited_process_id();
+    let mut run = new_run("run", &local_entry("local"), false);
+    run.status = AppLauncherRunStatus::Running;
+    run.root_pid = Some(exited);
+    run.tracked_pids = vec![exited];
+
+    refresh_run_tracking(&mut run);
+
+    assert_eq!(run.status, AppLauncherRunStatus::Completed);
+    assert!(run.tracked_pids.is_empty());
 }
 
 #[test]

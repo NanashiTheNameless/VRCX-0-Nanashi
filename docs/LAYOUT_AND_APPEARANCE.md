@@ -51,7 +51,9 @@ The sidebar lists your friends and groups in tabs.
   from recent statuses and saved presets, clear the status text or switch accounts), then
   favorites, friends in the same instance, online friends, friends online on the website or
   another platform, and offline friends. Friends who may have just gone offline show as
-  **Possibly Offline**.
+  **Possibly Offline**. The first line of your local note about a friend shows as a nickname
+  after their display name, for example "Ada (Whale)". Hide these under Settings > Appearance
+  with **Friend Local Note Nicknames**.
 - **Groups** shows your groups' open instances.
 - Its settings can group friends in the same instance, split favorites by favorite group, also
   show grouped friends in other sections (on by default), place the same-instance section above favorites,

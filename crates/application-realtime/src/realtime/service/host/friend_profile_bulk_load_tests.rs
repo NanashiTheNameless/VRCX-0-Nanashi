@@ -9,7 +9,7 @@ use super::friend_profile_bulk_load::{
     select_friend_profile_bulk_load_targets, FriendProfileBioLoader,
     FriendProfileBulkLoadInitialProgress, FriendProfileBulkLoadItemOutcome,
     FriendProfileBulkLoadStatus, FriendProfileBulkLoadTarget, FRIEND_PROFILE_BULK_LOAD_CONCURRENCY,
-    FRIEND_PROFILE_BULK_LOAD_REQUEST_INTERVAL, FRIEND_PROFILE_BULK_LOAD_REQUEST_SPACING,
+    FRIEND_PROFILE_BULK_LOAD_REQUEST_SPACING,
 };
 use super::test_support::*;
 use super::*;
@@ -131,13 +131,17 @@ fn select_targets_excludes_fully_loaded_roster() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn pacer_releases_concurrency_slots_within_one_interval() {
+async fn pacer_spaces_every_request_evenly() {
     let pacer = RequestPacer::new(FRIEND_PROFILE_BULK_LOAD_REQUEST_SPACING);
     let start = tokio::time::Instant::now();
     for _ in 0..FRIEND_PROFILE_BULK_LOAD_CONCURRENCY {
         pacer.acquire_slot().await;
     }
-    assert!(start.elapsed() < FRIEND_PROFILE_BULK_LOAD_REQUEST_INTERVAL);
+    assert_eq!(
+        start.elapsed(),
+        FRIEND_PROFILE_BULK_LOAD_REQUEST_SPACING
+            * (FRIEND_PROFILE_BULK_LOAD_CONCURRENCY as u32 - 1)
+    );
 
     pacer.acquire_slot().await;
     assert_eq!(
@@ -350,7 +354,7 @@ async fn refresh_all_bypasses_cached_profiles_even_when_details_are_complete() -
 
 async fn park_bulk_worker_on_the_transport_gate() {
     tokio::time::sleep(
-        super::friend_profile_bulk_load::FRIEND_PROFILE_BULK_LOAD_REQUEST_INTERVAL
+        super::friend_profile_bulk_load::FRIEND_PROFILE_BULK_LOAD_REQUEST_SPACING
             + Duration::from_millis(500),
     )
     .await;

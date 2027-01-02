@@ -116,7 +116,8 @@ auto-delete your oldest non-favorite prints on VRChat when you have more than a 
 ## VRChat & System
 
 - **VRChat Config**: edit VRChat's configuration file (cache size and location, and other
-  options).
+  options). If `config.json` cannot be read, the dialog says why and turns saving off so your
+  settings are not overwritten. Use **Open Folder** to fix the file, then **Retry**.
 - **VRChat Log Viewer**: read VRChat's own output logs live, filtered by level, category and
   text.
 - **Launch Options**: VRChat launch arguments the app uses when it starts VRChat.
@@ -218,7 +219,8 @@ approve each request.
   the newest backup plus 1-29 older backups, up to 30 total.
 - **VRChat Registry Backup** (above).
 - **Discord Names**: find the Discord usernames your VRChat friends list in their profiles.
-- **Export Local Notes to VRChat**: copy your local notes into VRChat's own notes.
+- **Export Local Notes to VRChat**: copy your local notes into VRChat's own notes, which
+  hold up to 256 characters. Longer notes are cut without splitting an emoji.
 - **Export Friends List** and **Export My Avatars**: save them as files.
 
 Settings > Advanced > Export & import data exports all of your data and imports or restores it,

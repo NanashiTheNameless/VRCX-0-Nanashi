@@ -53,8 +53,7 @@ async function runFriendBootstrap({
     userId,
     endpoint = '',
     websocket,
-    currentUserSnapshot,
-    preserveLoadedState = false
+    currentUserSnapshot
 }: FriendBootstrapOptions): Promise<FriendBootstrapResult> {
     const currentSnapshot = isRecord(currentUserSnapshot)
         ? currentUserSnapshot
@@ -83,9 +82,7 @@ async function runFriendBootstrap({
             'running',
             `Loading the friend roster baseline for ${displayName}.`
         );
-    if (!preserveLoadedState) {
-        useSessionStore.getState().setFriendsLoaded(false);
-    }
+    useSessionStore.getState().setFriendsLoaded(false);
 
     const result: SocialFriendRosterBaselineOutput =
         await commands.appSocialFriendRosterBaselineGet({
@@ -93,7 +90,7 @@ async function runFriendBootstrap({
             endpoint: normalizedEndpoint,
             websocket: realtimeWebsocket,
             currentUserSnapshot: currentSnapshot,
-            isFirstLoad: !preserveLoadedState
+            isFirstLoad: true
         });
 
     const snapshot = result.snapshot;
@@ -107,13 +104,9 @@ async function runFriendBootstrap({
                 realtimeWebsocket
             )
         ) {
-            if (!preserveLoadedState) {
-                throw new Error(
-                    `Friend roster baseline was stale for ${normalizedUserId}.`
-                );
-            }
-            useFriendRosterStore.getState().setRosterReady(detail);
-            syncStartupServicesTask([detail]);
+            throw new Error(
+                `Friend roster baseline was stale for ${normalizedUserId}.`
+            );
         }
 
         return {
@@ -139,16 +132,12 @@ async function runFriendBootstrap({
         };
     }
 
-    if (preserveLoadedState) {
-        useFriendRosterStore.getState().setRosterReady(detail);
-    } else {
-        flushRealtimeRosterUpdates();
-        useFriendRosterStore
-            .getState()
-            .setRosterSnapshot(
-                rosterSnapshotInput(normalizedUserId, snapshot, detail)
-            );
-    }
+    flushRealtimeRosterUpdates();
+    useFriendRosterStore
+        .getState()
+        .setRosterSnapshot(
+            rosterSnapshotInput(normalizedUserId, snapshot, detail)
+        );
     hydrateFriendUserFacts(snapshot, normalizedEndpoint);
     useSessionStore.getState().setFriendsLoaded(true);
     syncStartupServicesTask([detail]);
@@ -175,7 +164,6 @@ export function bootstrapFriendRoster(
     const currentUserSnapshot = isRecord(options?.currentUserSnapshot)
         ? options.currentUserSnapshot
         : null;
-    const preserveLoadedState = Boolean(options?.preserveLoadedState);
     if (!normalizedUserId || !currentUserSnapshot) {
         return Promise.reject(
             new Error('Friend bootstrap requires an authenticated user id.')
@@ -195,8 +183,7 @@ export function bootstrapFriendRoster(
     const promise = runFriendBootstrap({
         ...options,
         userId: normalizedUserId,
-        currentUserSnapshot,
-        preserveLoadedState
+        currentUserSnapshot
     })
         .catch((error: unknown) => {
             if (
@@ -212,9 +199,7 @@ export function bootstrapFriendRoster(
                     .setRosterError(
                         error instanceof Error ? error.message : String(error)
                     );
-                if (!preserveLoadedState) {
-                    useSessionStore.getState().setFriendsLoaded(false);
-                }
+                useSessionStore.getState().setFriendsLoaded(false);
                 useRuntimeStore
                     .getState()
                     .setStartupTask(

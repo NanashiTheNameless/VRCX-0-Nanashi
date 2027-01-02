@@ -118,6 +118,8 @@ vi.mock('@/ui/shadcn/spinner', () => ({
     Spinner: () => null
 }));
 
+import { offlinePresence } from '@/test/presenceFixtures';
+
 import { getFavoritesDensityConfig } from '../favoritesDensity';
 import { FavoriteCard, type FavoriteCardItem } from './FavoriteCard';
 
@@ -287,7 +289,7 @@ describe('FavoriteCard friend actions', () => {
             kind: 'friend',
             source: 'remote',
             title: 'Offline friend',
-            seedData: { state: 'offline' }
+            seedData: { $presence: offlinePresence }
         };
         const html = renderToStaticMarkup(
             <FavoriteCard

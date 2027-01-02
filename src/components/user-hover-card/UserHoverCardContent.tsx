@@ -95,7 +95,7 @@ export function UserHoverCardContent({
     const isFriend = useFriendRosterStore((state) =>
         Boolean(state.friendsById[userId])
     );
-    const showMutuals =
+    const isNonFriend =
         !isFriend && Boolean(userId) && userId !== currentUserId;
     const worldDialogTarget = model.location.tag || model.location.worldId;
 
@@ -108,9 +108,10 @@ export function UserHoverCardContent({
         model.userColour || getTrustColor(model.trustSource, trustColor)
     );
     const statusText = model.statusKey ? t(model.statusKey) : '';
-    const statusDotClassName = model.statusDotClassName || '';
     const hasStatusDescription = Boolean(model.statusDescription);
     const isOffline = model.variant === 'offline';
+    const statusDotClassName =
+        isNonFriend && isOffline ? '' : model.statusDotClassName;
     const showInlineStatus = Boolean(statusText) && !hasStatusDescription;
     const showThumbnailBanner = model.variant === 'in-instance';
     const iconFrameId = showAvatarFrame ? model.decorations.iconFrame : '';
@@ -344,7 +345,7 @@ export function UserHoverCardContent({
                     </div>
                 ) : null}
 
-                {showMutuals ? <UserHoverCardMutuals userId={userId} /> : null}
+                {isNonFriend ? <UserHoverCardMutuals userId={userId} /> : null}
 
                 {memo || model.note ? (
                     <div className="space-y-1.5 border-t pt-2.5 text-xs">

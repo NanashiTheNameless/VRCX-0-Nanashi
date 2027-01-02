@@ -102,7 +102,6 @@ type ShellStore = {
     setTaskbarIconNotify(taskbarIconNotify: boolean): void;
     notifyMenu(index: string): void;
     removeNotify(index: string): void;
-    clearAllNotifications(): void;
 };
 
 type ShellStoreState = Omit<
@@ -131,7 +130,6 @@ type ShellStoreState = Omit<
     | 'setTaskbarIconNotify'
     | 'notifyMenu'
     | 'removeNotify'
-    | 'clearAllNotifications'
 >;
 
 const initialState: ShellStoreState = {
@@ -294,8 +292,5 @@ export const useShellStore = create<ShellStore>((set, get) => ({
         set((state) => ({
             notifiedMenus: state.notifiedMenus.filter((item) => item !== index)
         }));
-    },
-    clearAllNotifications() {
-        set({ notifiedMenus: [] });
     }
 }));

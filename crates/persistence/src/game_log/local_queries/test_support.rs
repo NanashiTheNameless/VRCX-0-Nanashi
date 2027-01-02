@@ -57,12 +57,6 @@ pub(super) fn rows(value: Value) -> Vec<Value> {
     value.as_array().cloned().unwrap_or_default()
 }
 
-pub(super) fn row_epochs(rows: &[Value], key: &str) -> Vec<i64> {
-    rows.iter()
-        .filter_map(|row| row.get(key).and_then(Value::as_i64))
-        .collect()
-}
-
 pub(super) fn row_texts(rows: &[Value], key: &str) -> Vec<String> {
     rows.iter()
         .filter_map(|row| {

@@ -27,7 +27,8 @@ from VRChat.
 - **Current location** with the world's thumbnail, the instance, its creator, whether it is
   age-restricted or closed, and who else is there. From here you can join (Launch/Invite) or
   invite yourself; the instance actions are labeled buttons such as **Join**.
-- **Info**: bio (with **Translate Bio** when translation is set up, and clickable bio links),
+- **Info**: bio (with **Translate Bio** when translation is set up, and clickable bio links;
+  right-click it and choose **Copy** to copy the selected text, or the whole bio),
   languages, the group they represent, avatar info, home world, VRChat note and your **local
   note**, previous display names, status history, last seen, join count, **time together**
   (how long you have played together), play time, when they joined VRChat, when you became
@@ -205,7 +206,8 @@ only covers the 50 loaded visits.
   your membership, URL and ID.
 - **Overview** shows only what the group has: a link to its open instances, the
   announcement, rules, recent and upcoming events, and basics (creation date, your last
-  visit, roles and tags).
+  visit, roles and tags). Right-click the group's description and choose **Copy** to copy the
+  selected text, or all of it.
 - **Instances**: the group's open instances, with their count on the tab and a **Hide
   closed or full** toggle.
 - **Events**, **Posts** and **Photos**.

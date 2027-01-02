@@ -4,10 +4,10 @@ use serde_json::json;
 
 use super::types::AppNotification;
 use super::{
-    notification_add_v1, notification_add_v2, notification_delete,
-    notification_friend_requests_sync, notification_has_unseen_action_required,
-    notification_list_query, notification_mark_read_bulk, NotificationListCursor,
-    NotificationListItemOutput, NotificationListQueryInput, NotificationRead,
+    notification_add_v1, notification_delete, notification_friend_requests_sync,
+    notification_has_unseen_action_required, notification_list_query, notification_mark_read_bulk,
+    seed_notification_v2, NotificationListCursor, NotificationListItemOutput,
+    NotificationListQueryInput, NotificationRead,
 };
 use crate::{DatabaseService, Error};
 
@@ -83,9 +83,9 @@ fn add_v2(
     seen: bool,
     expires_at: &str,
 ) -> Result<(), Error> {
-    notification_add_v2(
+    seed_notification_v2(
         db,
-        user_id.into(),
+        user_id,
         json!({
             "id": id,
             "createdAt": created_at,
@@ -425,6 +425,42 @@ fn app_notifications_list_with_their_message_key_and_can_be_deleted() -> Result<
 }
 
 #[test]
+fn search_ignores_the_case_of_non_ascii_names() -> Result<(), Error> {
+    let (_dir, db) = test_db("search-non-ascii")?;
+    let user_id = "usr_owner";
+    for (id, sender) in [("notif_a", "École ＡＢＣ"), ("notif_b", "Other")] {
+        notification_add_v1(
+            &db,
+            user_id.into(),
+            json!({
+                "id": id,
+                "createdAt": "2026-09-01T00:00:00Z",
+                "type": "invite",
+                "senderUsername": sender
+            }),
+        )?;
+    }
+
+    for search in ["École", "éCOLE", "ＡＢＣ"] {
+        let rows = notification_list_query(
+            &db,
+            NotificationListQueryInput {
+                user_id: user_id.into(),
+                search: search.into(),
+                filters: Vec::new(),
+                per_table_limit: 10,
+                limit: 10,
+                include_unseen: false,
+                cursor: None,
+            },
+        )?;
+        let ids: Vec<_> = rows.iter().map(|row| row.id.as_str()).collect();
+        assert_eq!(ids, ["notif_a"], "{search}");
+    }
+    Ok(())
+}
+
+#[test]
 fn unseen_indicator_matches_frontend_action_required_rules() -> Result<(), Error> {
     let (_dir, db) = test_db("unseen-indicator")?;
     let user_id = "usr_owner";
@@ -474,9 +510,9 @@ fn notification_list_attaches_group_keys_only_to_groupable_rows() -> Result<(), 
     let (_dir, db) = test_db("group-key")?;
     let user_id = "usr_owner";
     add_v1(&db, user_id, "notif_invite", 1767355200, "join")?;
-    notification_add_v2(
+    seed_notification_v2(
         &db,
-        user_id.into(),
+        user_id,
         json!({
             "id": "notif_announcement",
             "createdAt": "2026-01-02T12:00:00Z",

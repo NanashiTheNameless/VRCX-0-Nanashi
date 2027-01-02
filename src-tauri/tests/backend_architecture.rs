@@ -196,6 +196,13 @@ fn composition_state_does_not_leak_through_public_fields_or_deref() {
         std::fs::read_to_string(workspace_file("crates/runtime-host-desktop/src/state.rs"))
             .expect("read desktop runtime host state");
     assert!(!desktop_state.contains("impl Deref for DesktopRuntimeHostState"));
+    let desktop_state_fields = braced_body(&desktop_state, "pub struct DesktopRuntimeHostState {");
+    assert!(
+        !desktop_state_fields
+            .lines()
+            .any(|line| line.trim().starts_with("pub ")),
+        "desktop runtime host state publicly exposes its feature graph fields"
+    );
 
     let context = std::fs::read_to_string(workspace_file("crates/composition/src/context.rs"))
         .expect("read runtime host context");
@@ -226,21 +233,11 @@ fn composition_state_does_not_leak_through_public_fields_or_deref() {
 fn tauri_app_state_keeps_feature_graph_private() {
     let source = std::fs::read_to_string(workspace_file("src-tauri/src/state.rs"))
         .expect("read Tauri application state");
-    for field in [
-        "runtime",
-        "mcp_controller",
-        "database_upgrade",
-        "favorite_details",
-        "group_moderation_batches",
-        "friend_log_name_resolutions",
-        "user_dialog_tab_counts",
-        "quick_search",
-    ] {
-        assert!(
-            !source.contains(&format!("pub {field}:")),
-            "Tauri application state publicly exposes feature graph field {field}"
-        );
-    }
+    let fields = braced_body(&source, "pub struct AppState {");
+    assert!(
+        !fields.lines().any(|line| line.trim().starts_with("pub ")),
+        "Tauri application state publicly exposes feature graph fields"
+    );
     assert!(!source.contains("impl Deref for AppState"));
 }
 
@@ -627,7 +624,16 @@ fn runtime_event_contract_stays_narrow_for_integration_api() {
         integration_api.contains("vrcx-0-runtime-event"),
         "integration-api must reach runtime event payloads through the narrow contract crate"
     );
-    for forbidden in ["vrcx-0-contracts", "vrcx-0-application-core", "vrcx-0-core"] {
+    for forbidden in [
+        "vrcx-0-contracts",
+        "vrcx-0-application-core",
+        "vrcx-0-application-realtime",
+        "vrcx-0-application-game",
+        "vrcx-0-composition",
+        "vrcx-0-core",
+        "vrcx-0-persistence",
+        "tauri",
+    ] {
         assert!(
             !integration_api.contains(forbidden),
             "integration-api depends on {forbidden}; keep its contract surface narrow"
@@ -843,10 +849,40 @@ fn production_source(path: &std::path::Path) -> Option<String> {
         return None;
     }
     let source = std::fs::read_to_string(path).expect("read production source");
-    Some(match source.find("#[cfg(test)]\nmod ") {
-        Some(index) => source[..index].to_string(),
-        None => source,
-    })
+    Some(without_test_modules(&source))
+}
+
+fn without_test_modules(source: &str) -> String {
+    const TEST_MODULE: &str = "#[cfg(test)]\nmod ";
+    let mut production = String::new();
+    let mut rest = source;
+    while let Some(index) = rest.find(TEST_MODULE) {
+        production.push_str(&rest[..index]);
+        let module = &rest[index + TEST_MODULE.len()..];
+        let body_start = module
+            .find(['{', ';'])
+            .expect("test module body or semicolon");
+        rest = if module[body_start..].starts_with(';') {
+            &module[body_start + 1..]
+        } else {
+            match module[body_start..].find("\n}") {
+                Some(end) => &module[body_start + end + 2..],
+                None => "",
+            }
+        };
+    }
+    production.push_str(rest);
+    production
+}
+
+#[test]
+fn production_source_keeps_code_after_a_test_module() {
+    assert_eq!(
+        without_test_modules(
+            "use a;\n#[cfg(test)]\nmod tests;\nfn one() {}\n#[cfg(test)]\nmod more {\n    fn two() {}\n}\nfn three() {}\n"
+        ),
+        "use a;\n\nfn one() {}\n\nfn three() {}\n"
+    );
 }
 
 fn swallowed_error_statements(source: &str) -> Vec<String> {
@@ -1004,8 +1040,54 @@ fn function_body<'a>(source: &'a str, name: &str) -> Option<&'a str> {
     Some(braced_body(&source[open + 1..], ""))
 }
 
+fn names_a_path(name: &str) -> bool {
+    const PATH_SEGMENTS: &[&str] = &[
+        "path",
+        "paths",
+        "dir",
+        "directory",
+        "directories",
+        "folder",
+        "file",
+        "files",
+    ];
+    name.trim()
+        .split('_')
+        .any(|segment| PATH_SEGMENTS.contains(&segment))
+}
+
+fn structs_holding_local_paths() -> BTreeSet<String> {
+    let mut structs = BTreeSet::new();
+    for root in ["crates", "src-tauri/src"] {
+        for path in rust_sources_below(root) {
+            let source = std::fs::read_to_string(&path).expect("read input struct source");
+            for (index, declaration) in source.match_indices("struct ") {
+                let tail = &source[index + declaration.len()..];
+                let name = &tail[..identifier_end(tail)];
+                let attributes = source[..index].rsplit("\n\n").next().unwrap_or_default();
+                if !tail[name.len()..].starts_with(" {") || !attributes.contains("Deserialize") {
+                    continue;
+                }
+                let holds_path = braced_body(tail, "{").lines().any(|line| {
+                    line.trim().split_once(':').is_some_and(|(field, kind)| {
+                        let field = field.rsplit(' ').next().unwrap_or_default();
+                        names_a_path(field)
+                            && !field.starts_with("file_id")
+                            && !field.starts_with("base64_")
+                            && (kind.contains("String") || kind.contains("Path"))
+                    })
+                });
+                if holds_path {
+                    structs.insert(name.to_string());
+                }
+            }
+        }
+    }
+    structs
+}
+
 fn path_taking_commands() -> BTreeSet<String> {
-    const PATH_SEGMENTS: &[&str] = &["path", "paths", "dir", "folder", "file", "files"];
+    let path_structs = structs_holding_local_paths();
     let mut commands = BTreeSet::new();
     for path in rust_sources_below("src-tauri/src/commands") {
         let source = std::fs::read_to_string(&path).expect("read command source");
@@ -1020,11 +1102,10 @@ fn path_taking_commands() -> BTreeSet<String> {
                 let Some((parameter_name, parameter_type)) = parameter.split_once(':') else {
                     return false;
                 };
-                !parameter_type.contains("bool")
-                    && parameter_name
-                        .trim()
-                        .split('_')
-                        .any(|segment| PATH_SEGMENTS.contains(&segment))
+                (!parameter_type.contains("bool") && names_a_path(parameter_name))
+                    || parameter_type
+                        .split(|character: char| character != '_' && !character.is_alphanumeric())
+                        .any(|kind| path_structs.contains(kind))
             });
             if takes_path {
                 commands.insert(name.to_string());
@@ -1063,6 +1144,12 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
             "crates/host-desktop/src/clipboard.rs",
             "copy_image_to_clipboard",
             "validate_image_path",
+        ),
+        (
+            "app__copy_screenshot_print",
+            DESKTOP_SCREENSHOTS,
+            "render_print",
+            "ensure_read_allowed",
         ),
         (
             "app__crop_all_prints",
@@ -1221,6 +1308,12 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
             "ensure_host_read_allowed",
         ),
         (
+            "app__profile_backup_set_settings",
+            "crates/runtime-host-desktop/src/profile_backup.rs",
+            "set_settings",
+            "ensure_write_allowed",
+        ),
+        (
             "app__profile_restore_validate",
             "crates/runtime-host-desktop/src/profile_backup.rs",
             "validate_restore",
@@ -1251,6 +1344,12 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
             "ensure_write_allowed",
         ),
         (
+            "app__save_screenshot_prints",
+            DESKTOP_SCREENSHOTS,
+            "save_print",
+            "ensure_write_allowed",
+        ),
+        (
             "app__save_sticker_to_file",
             DESKTOP_MEDIA,
             "save_ugc_category",
@@ -1260,6 +1359,12 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
             "app__set_screenshot_favorite",
             DESKTOP_SCREENSHOTS,
             "set_favorite",
+            "ensure_read_allowed",
+        ),
+        (
+            "app__share_screenshots",
+            DESKTOP_SCREENSHOTS,
+            "share",
             "ensure_read_allowed",
         ),
         (
@@ -1274,8 +1379,24 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
             "app__vrcx_world_data_import",
             "ensure_host_read_allowed",
         ),
+        (
+            "app__vrchat_log_entries_read",
+            "crates/host-desktop/src/vrchat_log.rs",
+            "read_log_entries",
+            "validate_log_file_name",
+        ),
+        (
+            "app__vrchat_log_tail_read",
+            "crates/host-desktop/src/vrchat_log.rs",
+            "read_log_tail",
+            "validate_log_file_name",
+        ),
     ];
     const NOT_A_FILE_ACCESS: &[(&str, &str)] = &[
+        (
+            "app__app_launcher_entries_set",
+            "only saves which programs the user chose to start; no file content is read or written",
+        ),
         (
             "app__file_metadata_get",
             "the argument is a VRChat file id or URL, not a local path",
@@ -1303,6 +1424,10 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
         (
             "app__save_vrc_reg_json_file",
             "the path only seeds the native picker; the user chooses the target",
+        ),
+        (
+            "app__vrcx_ipc_set_settings",
+            "the path is the socket VRCX IPC listens on; anything there that is not a socket is refused",
         ),
     ];
 
